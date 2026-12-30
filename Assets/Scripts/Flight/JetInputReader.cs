@@ -8,10 +8,12 @@ namespace JetWars.Flight
     /// Reads the arcade control scheme:
     /// - W/S: pitch (W = nose down, S = nose up; press I to swap)
     /// - A/D: bank left/right; the jet turns by itself while banked
+    /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll)
     /// - Shift: afterburner, R: reset, I: invert pitch
     /// - Left mouse button: fire, right mouse button: aim
     /// Throttle is automatic (spools up to 100%).
-    /// Gamepad: left stick pitch/roll, right stick X yaw, RT fire, LT aim, RB afterburner, Start reset.
+    /// Gamepad: left stick pitch/roll, right stick X yaw, D-pad left/right roll,
+    /// RT fire, LT aim, RB afterburner, Start reset.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class JetInputReader : MonoBehaviour
@@ -30,6 +32,10 @@ namespace JetWars.Flight
         [Tooltip("When enabled, W / stick up makes the nose go up (arcade style) instead of down (joystick style).")]
         [SerializeField] private bool invertPitch;
 
+        [Header("Barrel roll")]
+        [Tooltip("Maximum time between two taps of A or D that triggers a full 360-degree roll (seconds; 0 = double-tap off). Q/E and the D-pad always roll.")]
+        [SerializeField, Range(0f, 0.5f)] private float rollDoubleTapWindow = 0.3f;
+
         /// <summary>Nose up (+1) / nose down (-1).&lt;/summary&gt;
         public float Pitch { get; private set; }
         /// <summary>Bank right (+1) / bank left (-1).&lt;/summary&gt;
@@ -46,6 +52,21 @@ namespace JetWars.Flight
         public event Action ResetRequested;
         public event Action InvertPitchToggled;
 
+        private float _lastRollTapTime = -100f;
+        private float _lastRollTapDirection;
+        private float _pendingRollRequest;
+
+        /// <summary>
+        /// Returns a pending full-roll request (-1 left, +1 right, 0 none) and clears it.
+        /// The request is latched until the flight model consumes it in FixedUpdate.
+        /// &lt;/summary&gt;
+        public float ConsumeRollRequest()
+        {
+            float request = _pendingRollRequest;
+            _pendingRollRequest = 0f;
+            return request;
+        }
+
         private void Awake()
         {
             Throttle = startThrottle;
@@ -59,6 +80,8 @@ namespace JetWars.Flight
         private void OnDisable()
         {
             SetCursorLocked(false);
+            _lastRollTapDirection = 0f;
+            _pendingRollRequest = 0f;
         }
 
         private void OnApplicationFocus(bool hasFocus)
@@ -81,6 +104,8 @@ namespace JetWars.Flight
             bool aim = false;
             bool reset = false;
             bool invertPressed = false;
+            bool rollLeftTap = false;
+            bool rollRightTap = false;
 
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
@@ -96,6 +121,12 @@ namespace JetWars.Flight
 
                 if (kb.rKey.wasPressedThisFrame) reset = true;
                 if (kb.iKey.wasPressedThisFrame) invertPressed = true;
+
+                // Roll maneuver: double-tap A/D (keeps WASD-only flying) or Q/E as direct keys.
+                if (kb.aKey.wasPressedThisFrame) rollLeftTap = true;
+                if (kb.dKey.wasPressedThisFrame) rollRightTap = true;
+                if (kb.qKey.wasPressedThisFrame) _pendingRollRequest = -1f;
+                if (kb.eKey.wasPressedThisFrame) _pendingRollRequest = 1f;
             }
 
             // --- Mouse: only fire / aim, no flight input -----------------------
@@ -124,6 +155,8 @@ namespace JetWars.Flight
                 aim |= gp.leftTrigger.ReadValue() > gamepadTriggerThreshold;
                 afterburner |= gp.rightShoulder.isPressed;
 
+                if (gp.dpad.left.wasPressedThisFrame) _pendingRollRequest = -1f;
+                if (gp.dpad.right.wasPressedThisFrame) _pendingRollRequest = 1f;
                 if (gp.startButton.wasPressedThisFrame) reset = true;
             }
 
@@ -132,6 +165,9 @@ namespace JetWars.Flight
                 invertPitch = !invertPitch;
                 InvertPitchToggled?.Invoke();
             }
+
+            if (rollLeftTap) RegisterRollTap(-1f);
+            if (rollRightTap) RegisterRollTap(1f);
 
             Throttle = Mathf.MoveTowards(Throttle, 1f, autoThrottleRate * dt);
             Afterburner = afterburner;
@@ -142,6 +178,25 @@ namespace JetWars.Flight
             Yaw = Mathf.Clamp(yaw, -1f, 1f);
 
             if (reset) ResetRequested?.Invoke();
+        }
+
+        private void RegisterRollTap(float direction)
+        {
+            if (rollDoubleTapWindow <= 0f) return;
+
+            float now = Time.unscaledTime;
+            if (_lastRollTapDirection == direction && now - _lastRollTapTime <= rollDoubleTapWindow)
+            {
+                _pendingRollRequest = direction;
+                // Consume the pair so a third quick tap starts a new pair instead of
+                // chaining another roll request.
+                _lastRollTapDirection = 0f;
+                _lastRollTapTime = -100f;
+                return;
+            }
+
+            _lastRollTapDirection = direction;
+            _lastRollTapTime = now;
         }
 
         private static void SetCursorLocked(bool locked)

@@ -223,9 +223,13 @@ namespace JetWars.UI
             DrawRect(new Rect(cx + 140f, cy - 1.5f, 190f, 3f), bankColor);
             GUI.matrix = old;
 
-            if (aiming)
+            if (flight.IsBarrelRolling)
             {
-                Text(new Rect(cx - 150f, cy + 78f, 300f, 26f), "AIM", _medium, _mediumShadow);
+                Text(new Rect(cx - 150f, cy + 64f, 300f, 26f), "ROLL", _center, _centerShadow);
+            }
+            else if (aiming)
+            {
+                Text(new Rect(cx - 150f, cy + 64f, 300f, 26f), "AIM", _medium, _mediumShadow);
             }
 
             DrawHitMarker(cx, cy);
@@ -330,8 +334,8 @@ namespace JetWars.UI
             DrawRect(new Rect(x, h - 106f, panelWidth, 82f), PanelBack);
             DrawRect(new Rect(x, h - 106f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Nase runter / hoch   ·   A/D Links / Rechts kurven   ·   Shift Nachbrenner   ·   R Reset   ·   F1 Hilfe";
-            const string line2 = "Linke Maustaste Feuer   ·   Rechte Maustaste Zielen   ·   I Pitch umkehren   ·   Gamepad: LS Nicken/Rollen, RT Feuer, LT Zielen, RB Nachbrenner, Start Reset";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  A/D 2× oder Q/E = Rolle  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
+            const string line2 = "LMB Feuer  ·  RMB Zielen  ·  I Pitch umkehren  ·  Gamepad: LS Nicken/Banken, D-Pad links/rechts Rolle, RT Feuer, LT Zielen, RB Nachbrenner, Start Reset";
 
             Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
             Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line2, _small, _smallShadow);

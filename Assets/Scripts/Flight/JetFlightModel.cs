@@ -9,6 +9,9 @@ namespace JetWars.Flight
     /// - Climb bleeds speed, dives gain speed.
     /// - Velocity follows the nose with a slight lag; below stall speed the jet sinks.
     /// - Pitch/roll/yaw authority scales with speed.
+    /// - A roll maneuver (double-tap A/D, Q/E or D-pad) rolls a full 360 degrees and
+    ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew;
+    ///   the opposite bank key or a new roll request mid-roll reverses back to level.
     ///
     /// Attitude is driven directly from explicit heading / pitch / roll state instead of
     /// physics torques or horizon feedback. That keeps rolling, banking and looping fully
@@ -59,6 +62,14 @@ namespace JetWars.Flight
         [Tooltip("How quickly the velocity vector swings behind the nose (per second).")]
         [SerializeField] private float velocityAlignRate = 7f;
 
+        [Header("Barrel Roll")]
+        [Tooltip("Enable full 360-degree roll maneuvers.")]
+        [SerializeField] private bool enableRollManeuver = true;
+        [Tooltip("Roll rate during the maneuver in deg/s at full control authority.")]
+        [SerializeField] private float rollManeuverRate = 320f;
+        [Tooltip("Ease-out angle before the wings come level (degrees). Larger = softer stop.")]
+        [SerializeField] private float rollManeuverEaseAngle = 60f;
+
         /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
         public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
@@ -71,6 +82,8 @@ namespace JetWars.Flight
         public float BankAngle { get; private set; }
         /// <summary>Pitch angle in degrees, positive = nose up.&lt;/summary&gt;
         public float PitchAngle => Mathf.DeltaAngle(0f, _pitch);
+        /// <summary>True while a full 360-degree roll maneuver is in progress.&lt;/summary&gt;
+        public bool IsBarrelRolling => _rollManeuverDirection != 0f;
 
         private Rigidbody _rb;
         private float _dragCoefficient;
@@ -84,6 +97,11 @@ namespace JetWars.Flight
         private float _pitchRateNow;
         private float _rollRateNow;
         private float _yawRateNow;
+
+        // Roll maneuver state: -1 left / +1 right / 0 idle. Remaining is the signed roll
+        // angle left until the wings are level again (target is always a multiple of 360).
+        private float _rollManeuverDirection;
+        private float _rollManeuverRemaining;
 
         private void Awake()
         {
@@ -114,18 +132,45 @@ namespace JetWars.Flight
             if (input == null) return;
             float dt = Time.fixedDeltaTime;
 
+            float rollRequest = input.ConsumeRollRequest();
+            if (rollRequest != 0f) StartRollManeuver(rollRequest);
+            if (!enableRollManeuver && _rollManeuverDirection != 0f) EndRollManeuver();
+
+            // Holding the opposite bank key mid-roll cancels it by rolling back to level.
+            if (_rollManeuverDirection != 0f && input.Roll * _rollManeuverDirection < -0.2f)
+            {
+                StartRollManeuver(-_rollManeuverDirection);
+            }
+
             // --- Rotation rates -------------------------------------------------
             float authority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
 
             float pitchTarget = input.Pitch * pitchRate * authority;
 
-            // A/D commands a bank angle (A = left, D = right); no input commands wings level.
-            float rollTarget = Mathf.Clamp((input.Roll * maxBankAngle - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
+            float rollTarget;
+            if (_rollManeuverDirection != 0f)
+            {
+                // Full roll: hold the maneuver rate and ease out over the last few degrees
+                // so the wings settle exactly level.
+                float remaining = Mathf.Max(0f, _rollManeuverRemaining * _rollManeuverDirection);
+                float ease = rollManeuverEaseAngle > 0.01f
+                    ? Mathf.Clamp01(remaining / rollManeuverEaseAngle)
+                    : 1f;
+                rollTarget = _rollManeuverDirection * rollManeuverRate * ease * authority;
+            }
+            else
+            {
+                // A/D commands a bank angle (A = left, D = right); no input commands wings level.
+                rollTarget = Mathf.Clamp((input.Roll * maxBankAngle - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
+            }
 
             // Banking turns the jet. Fades out when the nose points steeply up or down,
-            // so loops and vertical climbs stay straight.
+            // so loops and vertical climbs stay straight. A full roll is a pure roll, so
+            // bank-to-turn is off until the wings are level again.
             float turnFactor = Mathf.Clamp01((Mathf.Cos(_pitch * Mathf.Deg2Rad) - 0.2f) / 0.6f);
-            float bankToTurn = Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnFactor;
+            float bankToTurn = _rollManeuverDirection != 0f
+                ? 0f
+                : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnFactor;
             float yawTarget = (input.Yaw * yawRate + bankToTurn) * authority;
 
             float response = 1f - Mathf.Exp(-rotationResponse * dt);
@@ -136,6 +181,18 @@ namespace JetWars.Flight
             _pitch += _pitchRateNow * dt;
             _roll += _rollRateNow * dt;
             _heading += _yawRateNow * dt;
+
+            if (_rollManeuverDirection != 0f)
+            {
+                _rollManeuverRemaining -= _rollRateNow * dt;
+                if (_rollManeuverRemaining * _rollManeuverDirection <= 1.5f)
+                {
+                    // Land exactly on the wings-level target and stop the roll cleanly.
+                    _roll -= _rollManeuverRemaining;
+                    _rollRateNow = 0f;
+                    EndRollManeuver();
+                }
+            }
 
             // Heading around world up, then pitch around the right axis, then bank around forward.
             Quaternion targetRotation = Quaternion.Euler(0f, _heading, 0f) *
@@ -178,7 +235,44 @@ namespace JetWars.Flight
             _rb.linearVelocity = newVelocity;
 
             ForwardSpeed = speed;
-            BankAngle = _roll;
+            BankAngle = Mathf.DeltaAngle(0f, _roll);
+        }
+
+        /// <summary>
+        /// Starts a full 360-degree roll in the given direction (-1 left, +1 right) that
+        /// finishes wings level. The same direction while already rolling is ignored; the
+        /// opposite direction reverses the roll and returns to level by the shortest way.
+        /// </summary>
+        public void StartRollManeuver(float direction)
+        {
+            if (!enableRollManeuver || Mathf.Approximately(direction, 0f)) return;
+
+            float sign = direction > 0f ? 1f : -1f;
+            if (_rollManeuverDirection == sign) return;
+
+            if (_rollManeuverDirection == 0f)
+            {
+                // Full turn from the current bank angle back to wings level.
+                _rollManeuverDirection = sign;
+                _rollManeuverRemaining = sign * 360f - _roll;
+            }
+            else
+            {
+                // Reversal mid-roll: roll back to the nearest wings-level orientation.
+                float level = sign > 0f
+                    ? Mathf.Ceil(_roll / 360f) * 360f
+                    : Mathf.Floor(_roll / 360f) * 360f;
+                _rollManeuverDirection = sign;
+                _rollManeuverRemaining = level - _roll;
+                if (_rollManeuverRemaining * sign <= 0.01f) EndRollManeuver();
+            }
+        }
+
+        private void EndRollManeuver()
+        {
+            _rollManeuverDirection = 0f;
+            _rollManeuverRemaining = 0f;
+            _roll = Mathf.DeltaAngle(0f, _roll);
         }
 
         /// <summary>Hard-set position, heading and speed (used for spawning and respawning).&lt;/summary&gt;
@@ -198,6 +292,9 @@ namespace JetWars.Flight
             _pitchRateNow = 0f;
             _rollRateNow = 0f;
             _yawRateNow = 0f;
+            _rollManeuverDirection = 0f;
+            _rollManeuverRemaining = 0f;
+            if (input != null) input.ConsumeRollRequest();
 
             Quaternion levelRotation = Quaternion.Euler(0f, _heading, 0f);
             transform.SetPositionAndRotation(position, levelRotation);
@@ -222,6 +319,8 @@ namespace JetWars.Flight
             maxRollRate = Mathf.Max(1f, maxRollRate);
             fullAuthoritySpeed = Mathf.Max(1f, fullAuthoritySpeed);
             stallSpeed = Mathf.Max(1f, stallSpeed);
+            rollManeuverRate = Mathf.Max(30f, rollManeuverRate);
+            rollManeuverEaseAngle = Mathf.Max(0f, rollManeuverEaseAngle);
             if (input == null) input = GetComponent<JetInputReader>();
         }
     }
