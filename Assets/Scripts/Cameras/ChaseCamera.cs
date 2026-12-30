@@ -1,3 +1,4 @@
+using JetWars.Flight;
 using UnityEngine;
 
 namespace JetWars.Cameras
@@ -19,20 +20,23 @@ namespace JetWars.Cameras
         [SerializeField] private float lookAhead = 80f;
 
         [Header("Smoothing")]
-        [SerializeField] private float positionSmoothTime = 0.16f;
+        [SerializeField] private float positionSmoothTime = 0.12f;
         [Tooltip("How quickly the camera rotation catches up (higher = tighter).")]
-        [SerializeField] private float rotationSharpness = 9f;
+        [SerializeField] private float rotationSharpness = 10f;
         [Tooltip("0 = camera stays perfectly level, 1 = camera rolls fully with the jet.")]
-        [SerializeField, Range(0f, 1f)] private float rollFollow = 0.3f;
+        [SerializeField, Range(0f, 1f)] private float rollFollow = 0.25f;
 
         [Header("Field of view")]
         [SerializeField] private float baseFov = 60f;
+        [Tooltip("Field of view while the aim button (right mouse / LT) is held.")]
+        [SerializeField] private float aimFov = 36f;
         [Tooltip("Extra degrees of FOV per m/s of speed.")]
-        [SerializeField] private float fovPerSpeed = 0.035f;
-        [SerializeField] private float maxSpeedForFov = 600f;
-        [SerializeField] private float fovSharpness = 4f;
+        [SerializeField] private float fovPerSpeed = 0.03f;
+        [SerializeField] private float maxSpeedForFov = 500f;
+        [SerializeField] private float fovSharpness = 6f;
 
         private Camera _camera;
+        private JetInputReader _input;
         private Vector3 _smoothedPosition;
         private Vector3 _positionVelocity;
 
@@ -42,12 +46,14 @@ namespace JetWars.Cameras
         {
             target = newTarget;
             targetBody = newTarget != null ? newTarget.GetComponent<Rigidbody>() : null;
+            _input = newTarget != null ? newTarget.GetComponent<JetInputReader>() : null;
         }
 
         private void Awake()
         {
             _camera = GetComponent<Camera>();
             if (target != null && targetBody == null) targetBody = target.GetComponent<Rigidbody>();
+            if (target != null && _input == null) _input = target.GetComponent<JetInputReader>();
         }
 
         private void Start()
@@ -102,7 +108,9 @@ namespace JetWars.Cameras
             transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, rotationBlend);
 
             float speed = targetBody != null ? targetBody.linearVelocity.magnitude : 0f;
-            float targetFov = baseFov + Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;
+            float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;
+            bool aiming = _input != null && _input.AimHeld;
+            float targetFov = aiming ? aimFov + speedFov * 0.25f : baseFov + speedFov;
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, targetFov, 1f - Mathf.Exp(-fovSharpness * dt));
         }
     }

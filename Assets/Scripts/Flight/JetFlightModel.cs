@@ -3,13 +3,17 @@ using UnityEngine;
 namespace JetWars.Flight
 {
     /// <summary>
-    /// Arcade flight model for a jet.
-    /// Design goals: always predictable, no physics tuning rabbit hole, still feels like a jet.
+    /// Arcade flight model for a jet, tuned for WASD-only flying.
+    /// - W/S pitches the nose, A/D banks the jet: it holds the bank and turns by itself,
+    ///   releasing A/D rolls back to level flight.
     /// - Climb bleeds speed, dives gain speed.
     /// - Velocity follows the nose with a slight lag; below stall speed the jet sinks.
-    /// - Pitch/roll/yaw are rate commands with a speed-dependent authority.
-    /// - Bank-to-turn assist and gentle auto-levelling make keyboard and gamepad flying easy.
-    /// </summary>
+    /// - Pitch/roll/yaw authority scales with speed.
+    ///
+    /// Attitude is driven directly from explicit heading / pitch / roll state instead of
+    /// physics torques or horizon feedback. That keeps rolling, banking and looping fully
+    /// decoupled, so the jet can never start spinning on its own.
+    /// &lt;/summary&gt;
     [RequireComponent(typeof(Rigidbody))]
     [RequireComponent(typeof(JetInputReader))]
     public sealed class JetFlightModel : MonoBehaviour
@@ -19,36 +23,43 @@ namespace JetWars.Flight
 
         [Header("Speed (m/s)")]
         [Tooltip("Level top speed at full throttle without afterburner.")]
-        [SerializeField] private float topSpeed = 400f;
+        [SerializeField] private float topSpeed = 340f;
+        [Tooltip("Thrust acceleration at zero throttle.")]
         [SerializeField] private float minThrustAcceleration = 2.5f;
+        [Tooltip("Thrust acceleration at full throttle.")]
         [SerializeField] private float maxThrustAcceleration = 36f;
-        [SerializeField] private float afterburnerAcceleration = 22f;
+        [SerializeField] private float afterburnerAcceleration = 18f;
         [Tooltip("0 = gravity does not change speed, 1 = full energy exchange (climb costs speed, dive gains speed).")]
         [SerializeField, Range(0f, 1f)] private float gravityInfluence = 0.7f;
         [Tooltip("Below this forward speed the jet loses authority and starts to sink.")]
         [SerializeField] private float stallSpeed = 80f;
         [SerializeField] private float stallSinkFactor = 1f;
 
-        [Header("Handling (deg/s at full speed)")]
+        [Header("Handling")]
+        [Tooltip("Pitch rate at full deflection and full speed (deg/s).")]
         [SerializeField] private float pitchRate = 80f;
-        [SerializeField] private float yawRate = 30f;
-        [SerializeField] private float rollRate = 170f;
+        [Tooltip("Direct yaw rate from the gamepad's right stick (deg/s at full speed).")]
+        [SerializeField] private float yawRate = 25f;
+        [Tooltip("Bank angle commanded by holding A or D (degrees).")]
+        [SerializeField, Range(10f, 80f)] private float maxBankAngle = 60f;
+        [Tooltip("Maximum roll rate used to reach the commanded bank angle (deg/s).")]
+        [SerializeField] private float maxRollRate = 130f;
+        [Tooltip("How aggressively the jet rolls toward the commanded bank angle.")]
+        [SerializeField] private float bankRollGain = 6.5f;
         [Tooltip("Fraction of control authority that remains at zero speed.")]
         [SerializeField, Range(0f, 1f)] private float lowSpeedAuthority = 0.2f;
         [Tooltip("Speed at which full control authority is reached.")]
         [SerializeField] private float fullAuthoritySpeed = 130f;
-        [Tooltip("How quickly angular velocity follows the commanded rate.")]
+        [Tooltip("How quickly the commanded rotation rates are reached (higher = snappier).")]
         [SerializeField] private float rotationResponse = 10f;
 
         [Header("Assists")]
-        [Tooltip("Extra yaw rate at 90 degrees of bank, so rolling and pulling turns the jet.")]
-        [SerializeField] private float bankToTurnRate = 50f;
-        [Tooltip("Roll rate back to level (at 90 deg bank) when no roll input is given. 0 = off.")]
-        [SerializeField] private float autoLevelRate = 70f;
+        [Tooltip("Turn rate at 60 degrees of bank (deg/s), so banking with A/D turns the jet.")]
+        [SerializeField] private float bankToTurnRate = 55f;
         [Tooltip("How quickly the velocity vector swings behind the nose (per second).")]
-        [SerializeField] private float velocityAlignRate = 5f;
+        [SerializeField] private float velocityAlignRate = 7f;
 
-        /// <summary>Signed forward speed in m/s.</summary>
+        /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
         public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
         public bool IsStalling => ForwardSpeed > 1f && ForwardSpeed < stallSpeed;
@@ -56,19 +67,23 @@ namespace JetWars.Flight
         public float Throttle => input != null ? input.Throttle : 0f;
         public bool AfterburnerActive { get; private set; }
         public float ForwardAcceleration { get; private set; }
-        /// <summary>Bank angle in degrees, positive = right wing down.</summary>
+        /// <summary>Bank angle in degrees, positive = right wing down.&lt;/summary&gt;
         public float BankAngle { get; private set; }
-        public float PitchAngle
-        {
-            get
-            {
-                float pitch = transform.eulerAngles.x;
-                return pitch > 180f ? pitch - 360f : pitch;
-            }
-        }
+        /// <summary>Pitch angle in degrees, positive = nose up.&lt;/summary&gt;
+        public float PitchAngle => Mathf.DeltaAngle(0f, _pitch);
 
         private Rigidbody _rb;
         private float _dragCoefficient;
+
+        // Attitude state in degrees.
+        private float _heading;
+        private float _pitch;
+        private float _roll;
+
+        // Smoothed rotation rates in deg/s.
+        private float _pitchRateNow;
+        private float _rollRateNow;
+        private float _yawRateNow;
 
         private void Awake()
         {
@@ -76,6 +91,12 @@ namespace JetWars.Flight
             _rb = GetComponent<Rigidbody>();
             ConfigureRigidbody();
             _dragCoefficient = maxThrustAcceleration / Mathf.Pow(Mathf.Max(1f, topSpeed), 2f);
+
+            // Start from whatever pose the object has in the scene.
+            Vector3 fwd = transform.forward;
+            _heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            _pitch = 0f;
+            _roll = 0f;
         }
 
         private void ConfigureRigidbody()
@@ -85,74 +106,82 @@ namespace JetWars.Flight
             _rb.angularDamping = 0f;
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            _rb.maxAngularVelocity = 20f;
+            _rb.angularVelocity = Vector3.zero;
         }
 
         private void FixedUpdate()
         {
             if (input == null) return;
-
             float dt = Time.fixedDeltaTime;
-            Vector3 forward = transform.forward;
-            Vector3 velocity = _rb.linearVelocity;
-            float forwardSpeed = Vector3.Dot(velocity, forward);
 
-            // --- Thrust, drag and gravity along the nose ----------------------
+            // --- Rotation rates -------------------------------------------------
+            float authority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
+
+            float pitchTarget = input.Pitch * pitchRate * authority;
+
+            // A/D commands a bank angle (A = left, D = right); no input commands wings level.
+            float rollTarget = Mathf.Clamp((input.Roll * maxBankAngle - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
+
+            // Banking turns the jet. Fades out when the nose points steeply up or down,
+            // so loops and vertical climbs stay straight.
+            float turnFactor = Mathf.Clamp01((Mathf.Cos(_pitch * Mathf.Deg2Rad) - 0.2f) / 0.6f);
+            float bankToTurn = Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnFactor;
+            float yawTarget = (input.Yaw * yawRate + bankToTurn) * authority;
+
+            float response = 1f - Mathf.Exp(-rotationResponse * dt);
+            _pitchRateNow = Mathf.Lerp(_pitchRateNow, pitchTarget, response);
+            _rollRateNow = Mathf.Lerp(_rollRateNow, rollTarget, response);
+            _yawRateNow = Mathf.Lerp(_yawRateNow, yawTarget, response);
+
+            _pitch += _pitchRateNow * dt;
+            _roll += _rollRateNow * dt;
+            _heading += _yawRateNow * dt;
+
+            // Heading around world up, then pitch around the right axis, then bank around forward.
+            Quaternion targetRotation = Quaternion.Euler(0f, _heading, 0f) *
+                                        Quaternion.Euler(-_pitch, 0f, 0f) *
+                                        Quaternion.Euler(0f, 0f, -_roll);
+            Vector3 forward = targetRotation * Vector3.forward;
+
+            // --- Thrust, drag and gravity along the nose -------------------------
             float throttle = input.Throttle;
             AfterburnerActive = input.Afterburner;
 
             float thrustAccel = Mathf.Lerp(minThrustAcceleration, maxThrustAcceleration, throttle);
             if (AfterburnerActive) thrustAccel += afterburnerAcceleration;
 
-            float dragAccel = forwardSpeed * Mathf.Abs(forwardSpeed) * _dragCoefficient;
+            float dragAccel = ForwardSpeed * ForwardSpeed * _dragCoefficient;
             float gravityAlongNose = -9.81f * forward.y * gravityInfluence;
             ForwardAcceleration = thrustAccel - dragAccel + gravityAlongNose;
-            forwardSpeed = Mathf.Max(0f, forwardSpeed + ForwardAcceleration * dt);
+            float speed = Mathf.Max(0f, ForwardSpeed + ForwardAcceleration * dt);
 
-            // --- Velocity follows the nose -------------------------------------
-            float controlAuthority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(forwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
+            // --- Velocity follows the nose ---------------------------------------
+            // Only the direction is steered; the speed magnitude is kept, so turning
+            // and looping does not bleed energy (climbing and diving still do).
+            float newAuthority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(speed / Mathf.Max(1f, fullAuthoritySpeed)));
 
-            Vector3 direction = velocity.sqrMagnitude > 1f ? velocity.normalized : forward;
-            float align = 1f - Mathf.Exp(-velocityAlignRate * controlAuthority * dt);
+            Vector3 velocity = _rb.linearVelocity;
+            Vector3 direction = velocity.sqrMagnitude > 0.01f ? velocity.normalized : forward;
+            float align = 1f - Mathf.Exp(-velocityAlignRate * newAuthority * dt);
             direction = Vector3.Slerp(direction, forward, align).normalized;
 
-            Vector3 newVelocity = direction * forwardSpeed;
+            Vector3 newVelocity = direction * speed;
 
             // Not enough speed: the nose points where you want, the jet sinks anyway.
-            float stall = 1f - Mathf.Clamp01(forwardSpeed / Mathf.Max(1f, stallSpeed));
+            float stall = 1f - Mathf.Clamp01(speed / Mathf.Max(1f, stallSpeed));
             if (stall > 0f) newVelocity += Vector3.down * (9.81f * stall * stallSinkFactor * dt);
 
+            // Rotation is fully driven by the state above; discard any physics spin
+            // (collisions) so it can never feed back into the attitude.
+            _rb.angularVelocity = Vector3.zero;
+            _rb.MoveRotation(targetRotation);
             _rb.linearVelocity = newVelocity;
-            ForwardSpeed = forwardSpeed;
 
-            // --- Rotation ------------------------------------------------------
-            float bankSin = Vector3.Dot(transform.right, Vector3.up); // + when right wing is up (bank left)
-            BankAngle = -Mathf.Asin(Mathf.Clamp(bankSin, -1f, 1f)) * Mathf.Rad2Deg; // + = right wing down
-
-            float pitchCmd = input.Pitch;
-            float yawCmd = input.Yaw;
-            float rollCmd = input.Roll;
-
-            float yawAssist = -bankSin * bankToTurnRate;
-
-            float rollAssist = 0f;
-            if (Mathf.Abs(rollCmd) < 0.05f && transform.up.y > 0.1f)
-            {
-                rollAssist = (BankAngle / 90f) * autoLevelRate;
-            }
-
-            // Unity axes: +X pitches the nose down, +Y yaws right, +Z rolls left.
-            Vector3 localRate = new Vector3(
-                -pitchCmd * pitchRate,
-                yawCmd * yawRate + yawAssist,
-                -rollCmd * rollRate + rollAssist) * controlAuthority;
-
-            Vector3 targetAngularVelocity = transform.TransformDirection(localRate);
-            float response = 1f - Mathf.Exp(-rotationResponse * dt);
-            _rb.angularVelocity = Vector3.Lerp(_rb.angularVelocity, targetAngularVelocity, response);
+            ForwardSpeed = speed;
+            BankAngle = _roll;
         }
 
-        /// <summary>Hard-set position, heading and speed (used for spawning and respawning).</summary>
+        /// <summary>Hard-set position, heading and speed (used for spawning and respawning).&lt;/summary&gt;
         public void Teleport(Vector3 position, Quaternion rotation, float startSpeed)
         {
             if (_rb == null)
@@ -162,12 +191,23 @@ namespace JetWars.Flight
                 _dragCoefficient = maxThrustAcceleration / Mathf.Pow(Mathf.Max(1f, topSpeed), 2f);
             }
 
-            transform.SetPositionAndRotation(position, rotation);
+            Vector3 fwd = rotation * Vector3.forward;
+            _heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            _pitch = 0f;
+            _roll = 0f;
+            _pitchRateNow = 0f;
+            _rollRateNow = 0f;
+            _yawRateNow = 0f;
+
+            Quaternion levelRotation = Quaternion.Euler(0f, _heading, 0f);
+            transform.SetPositionAndRotation(position, levelRotation);
             _rb.position = position;
-            _rb.rotation = rotation;
-            _rb.linearVelocity = rotation * Vector3.forward * startSpeed;
+            _rb.rotation = levelRotation;
+            _rb.linearVelocity = levelRotation * Vector3.forward * startSpeed;
             _rb.angularVelocity = Vector3.zero;
+
             ForwardSpeed = startSpeed;
+            ForwardAcceleration = 0f;
             BankAngle = 0f;
             AfterburnerActive = false;
             Physics.SyncTransforms();
@@ -179,7 +219,7 @@ namespace JetWars.Flight
             maxThrustAcceleration = Mathf.Max(1f, maxThrustAcceleration);
             pitchRate = Mathf.Max(1f, pitchRate);
             yawRate = Mathf.Max(1f, yawRate);
-            rollRate = Mathf.Max(1f, rollRate);
+            maxRollRate = Mathf.Max(1f, maxRollRate);
             fullAuthoritySpeed = Mathf.Max(1f, fullAuthoritySpeed);
             stallSpeed = Mathf.Max(1f, stallSpeed);
             if (input == null) input = GetComponent<JetInputReader>();

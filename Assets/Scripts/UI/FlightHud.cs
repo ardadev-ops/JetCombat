@@ -6,9 +6,9 @@ namespace JetWars.UI
 {
     /// <summary>
     /// Minimal immediate-mode HUD for the flight prototype: speed, altitude, throttle,
-    /// reticle, bank indicator and a few warning lights. Drawn at a virtual 1080p height
-    /// so it scales with the window. Will be replaced by a proper UI canvas later.
-    /// </summary>
+    /// gun status, reticle, bank indicator and a few warning lights. Drawn at a virtual
+    /// 1080p height so it scales with the window. Will be replaced by a proper UI canvas later.
+    /// &lt;/summary&gt;
     public sealed class FlightHud : MonoBehaviour
     {
         [SerializeField] private JetFlightModel flight;
@@ -24,6 +24,10 @@ namespace JetWars.UI
         private GUIStyle _smallShadow;
         private GUIStyle _medium;
         private GUIStyle _mediumShadow;
+        private GUIStyle _status;
+        private GUIStyle _statusShadow;
+        private GUIStyle _statusFire;
+        private GUIStyle _statusFireShadow;
         private GUIStyle _center;
         private GUIStyle _centerShadow;
         private Texture2D _white;
@@ -31,7 +35,6 @@ namespace JetWars.UI
 
         private static readonly Color Accent = new Color(0.55f, 0.95f, 0.88f, 1f);
         private static readonly Color Warn = new Color(1f, 0.55f, 0.18f, 1f);
-        private static readonly Color Danger = new Color(1f, 0.32f, 0.25f, 1f);
         private static readonly Color Muted = new Color(0.72f, 0.86f, 0.84f, 0.9f);
         private static readonly Color PanelBack = new Color(0.01f, 0.04f, 0.06f, 0.58f);
         private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.7f);
@@ -63,6 +66,10 @@ namespace JetWars.UI
             _smallShadow = MakeShadow(_small);
             _medium = MakeStyle(24, FontStyle.Bold, TextAnchor.MiddleCenter, Accent);
             _mediumShadow = MakeShadow(_medium);
+            _status = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleLeft, Accent);
+            _statusShadow = MakeShadow(_status);
+            _statusFire = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleLeft, Warn);
+            _statusFireShadow = MakeShadow(_statusFire);
             _center = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleCenter, Warn);
             _centerShadow = MakeShadow(_center);
         }
@@ -116,8 +123,8 @@ namespace JetWars.UI
 
         private void DrawMainPanel()
         {
-            DrawRect(new Rect(36f, 32f, 380f, 190f), PanelBack);
-            DrawRect(new Rect(36f, 32f, 5f, 190f), Accent);
+            DrawRect(new Rect(36f, 32f, 380f, 238f), PanelBack);
+            DrawRect(new Rect(36f, 32f, 5f, 238f), Accent);
 
             // SPD
             Text(new Rect(56f, 44f, 70f, 30f), "SPD", _label, _labelShadow);
@@ -136,24 +143,51 @@ namespace JetWars.UI
             DrawRect(new Rect(132f, 155f, 200f * Mathf.Clamp01(flight.Throttle), 10f), barColor);
             DrawRect(new Rect(132f + 200f * 0.5f, 152f, 2f, 16f), new Color(1f, 1f, 1f, 0.35f));
             Text(new Rect(336f, 146f, 72f, 28f), (flight.Throttle * 100f).ToString("0") + "%", _label, _labelShadow);
+
+            // GUN
+            bool firing = input != null && input.FireHeld;
+            Text(new Rect(56f, 196f, 70f, 28f), "GUN", _label, _labelShadow);
+            Text(new Rect(126f, 196f, 200f, 28f), firing ? "FIRING" : "READY", firing ? _statusFire : _status, firing ? _statusFireShadow : _statusShadow);
         }
 
         private void DrawReticle(float cx, float cy)
         {
+            bool aiming = input != null && input.AimHeld;
             Color line = new Color(0.85f, 1f, 0.97f, 0.8f);
-            DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), line);
-            DrawRect(new Rect(cx - 130f, cy - 1f, 80f, 2f), line);
-            DrawRect(new Rect(cx + 50f, cy - 1f, 80f, 2f), line);
-            DrawRect(new Rect(cx - 50f, cy - 11f, 2f, 22f), line);
-            DrawRect(new Rect(cx + 48f, cy - 11f, 2f, 22f), line);
+            Color bright = new Color(0.55f, 0.95f, 0.88f, 0.95f);
+
+            DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), aiming ? bright : line);
+
+            if (aiming)
+            {
+                // Tight gunnery reticle.
+                const float gap = 16f;
+                const float length = 26f;
+                DrawRect(new Rect(cx - gap - length, cy - 1f, length, 2f), bright);
+                DrawRect(new Rect(cx + gap, cy - 1f, length, 2f), bright);
+                DrawRect(new Rect(cx - 1f, cy - gap - length, 2f, length), bright);
+                DrawRect(new Rect(cx - 1f, cy + gap, 2f, length), bright);
+            }
+            else
+            {
+                DrawRect(new Rect(cx - 130f, cy - 1f, 80f, 2f), line);
+                DrawRect(new Rect(cx + 50f, cy - 1f, 80f, 2f), line);
+                DrawRect(new Rect(cx - 50f, cy - 11f, 2f, 22f), line);
+                DrawRect(new Rect(cx + 48f, cy - 11f, 2f, 22f), line);
+            }
 
             // Bank indicator: rotates with the jet's bank angle (-angle = GUI counter-clockwise).
             Matrix4x4 old = GUI.matrix;
             GUIUtility.RotateAroundPivot(-flight.BankAngle, new Vector2(cx, cy));
-            Color bankColor = new Color(0.85f, 1f, 0.97f, 0.35f);
+            Color bankColor = new Color(0.85f, 1f, 0.97f, aiming ? 0.55f : 0.35f);
             DrawRect(new Rect(cx - 330f, cy - 1.5f, 190f, 3f), bankColor);
             DrawRect(new Rect(cx + 140f, cy - 1.5f, 190f, 3f), bankColor);
             GUI.matrix = old;
+
+            if (aiming)
+            {
+                Text(new Rect(cx - 150f, cy + 78f, 300f, 26f), "AIM", _medium, _mediumShadow);
+            }
         }
 
         private void DrawWarnings(float cx, float cy)
@@ -175,7 +209,7 @@ namespace JetWars.UI
             if (flight.IsStalling)
             {
                 GUI.color = new Color(1f, 1f, 1f, blink);
-                Text(new Rect(cx - 200f, cy + 126f, 400f, 30f), "STALL - ADD THROTTLE", _center, _centerShadow);
+                Text(new Rect(cx - 200f, cy + 126f, 400f, 30f), "STALL - DIVE TO GAIN SPEED", _center, _centerShadow);
                 GUI.color = Color.white;
             }
         }
@@ -188,13 +222,13 @@ namespace JetWars.UI
                 return;
             }
 
-            float panelWidth = 1180f;
+            float panelWidth = 1320f;
             float x = (w - panelWidth) * 0.5f;
             DrawRect(new Rect(x, h - 106f, panelWidth, 82f), PanelBack);
             DrawRect(new Rect(x, h - 106f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Schub   ·   Maus: Rollen/Nicken (C zentriert)   ·   A/D Rollen   ·   Pfeiltasten Nicken/Rollen   ·   Q/E Gieren";
-            const string line2 = "Shift Nachbrenner   ·   R Reset   ·   I Pitch invertieren   ·   F1 Hilfe   ·   Gamepad: LS Rollen/Nicken, RS Gieren, RT/LT Schub, RB Nachbrenner, Start Reset";
+            const string line1 = "W/S Nase runter / hoch   ·   A/D Links / Rechts kurven   ·   Shift Nachbrenner   ·   R Reset   ·   F1 Hilfe";
+            const string line2 = "Linke Maustaste Feuer   ·   Rechte Maustaste Zielen   ·   I Pitch umkehren   ·   Gamepad: LS Nicken/Rollen, RT Feuer, LT Zielen, RB Nachbrenner, Start Reset";
 
             Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
             Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line2, _small, _smallShadow);

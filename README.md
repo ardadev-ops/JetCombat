@@ -4,8 +4,9 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Phase 0 – Flugprototyp (v0.1)**. Ein Platzhalter-Jet fliegt über
-eine Testlandschaft mit Gitter-Boden, Landmarken und Toren. Waffen und Ziele folgen später.
+Aktueller Stand: **Phase 0 – Flugprototyp (v0.2)**. Ein Platzhalter-Jet fliegt über
+eine Testlandschaft mit Gitter-Boden, Landmarken und Toren. Bordkanone und Ziel-Zoom
+sind als Platzhalter dabei; echte Ziele und Schaden folgen in Phase 1.
 
 ## Starten
 
@@ -22,31 +23,48 @@ gefahrlos gelöscht und neu gebaut werden.
 
 ## Steuerung
 
+Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert.
+
 | Aktion | Maus + Tastatur | Gamepad |
 |---|---|---|
-| Nicken (Pitch) | Maus hoch/runter oder Pfeil hoch/runter | Linker Stick hoch/runter |
-| Rollen (Roll) | Maus links/rechts oder `A` / `D` oder Pfeil links/rechts | Linker Stick links/rechts |
-| Gieren (Yaw) | `Q` / `E` | Rechter Stick links/rechts |
-| Schub | `W` / `S` | `RT` / `LT` |
+| Nase runter / Sturz | `W` | Linker Stick hoch |
+| Nase hoch / Steigen | `S` | Linker Stick runter |
+| Links kurven | `A` | Linker Stick links |
+| Rechts kurven | `D` | Linker Stick rechts |
+| Feuer (Bordkanone) | Linke Maustaste | `RT` |
+| Zielen (Zoom + enges Fadenkreuz) | Rechte Maustaste | `LT` |
 | Nachbrenner | `Shift` | `RB` |
-| Maus-Virtual-Stick zentrieren | `C` oder Mittelklick | Rechter Stick-Klick |
 | Reset (Spawn) | `R` | Start |
-| Pitch invertieren | `I` | – |
+| Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
 
-Die Maus wirkt wie ein virtueller Joystick: Sie bleibt in der zuletzt gehaltenen Richtung
-(rollen, bis man zurückbewegt oder `C` drückt). Das ist für den Einstieg bewusst so gewählt;
-wenn dir das nicht gefällt, ist der erste Umbau auf „Maus nur bei Bewegung" schnell gemacht.
+- **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den
+  Nachbrenner dazu.
+- **A/D kurvt, nicht nur rollt**: Der Jet legt sich in die Kurve (bis 60° Schräglage) und
+  dreht sich von selbst in die Richtung; lässt du `A`/`D` los, richtet er sich wieder gerade.
+  Mit `S` ziehst du die Kurve enger.
+- **W = Nase runter** ist die klassische Joystick-/GTA-Belegung. Falls du lieber `W` für
+  Nase hoch willst: `I` drücken (HUD zeigt dann `PITCH INVERTED`) oder `Invert Pitch` im
+  Inspector anhaken. In `JetFlightModel`/`JetInputReader` ist die Zuordnung jederzeit änderbar.
+- Der Gamepad-Rechte-Stick giert zusätzlich direkt (Feintuning, optional).
 
 ## Was der Prototyp kann
 
-- **Flugmodell** (`Assets/Scripts/Flight/JetFlightModel.cs`): arcade-taugliche Physik mit
+- **Flugmodell** (`Assets/Scripts/Flight/JetFlightModel.cs`): arcade-taugliches Flugmodell mit
   Schub, Luftwiderstand, Energieeffekt (Steigen kostet, Sturz bringt Geschwindigkeit),
-  Stall-Sog bei zu wenig Fahrt, Bank-to-Turn-Unterstützung und sanftem Auto-Level.
-- **Kameras** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
-  teilweisem Mitrollen und Sichtfeld-Erweiterung bei hoher Geschwindigkeit.
-- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, Nachbrenner-Anzeige,
-  Fadenkreuz mit Banklinie, Warnungen (PULL UP / STALL), Hilfeeinblendung (`F1`).
+  Stall-Sog bei zu wenig Fahrt, Bank-to-Turn und automatischem Geradeausrichten.
+  Die Fluglage (Kurs, Nickwinkel, Schräglage) wird direkt aus dem Zustand berechnet statt
+  über Physik-Drehmomente, dadurch bleiben Rollen, Kurven und Loops sauber getrennt und der
+  Jet kann nicht ins Trudeln geraten.
+- **Eingabe** (`Assets/Scripts/Flight/JetInputReader.cs`): WASD, Maus für Feuer/Zielen,
+  optionaler Nachbrenner; alles auch per Gamepad.
+- **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-MG mit 15 Schuss/s im
+  Wechsel aus zwei Mündungen, Leuchtspur-Tracern (gepoolt) und HDR-Glühen. Noch ohne
+  Schaden, Munition oder Sound.
+- **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
+  teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed und Zoom beim Zielen.
+- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Fadenkreuz
+  mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), Warnungen (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
 - **Szene**: 9 km × 9 km Gitterboden, 110 Landmarken, 5 Tore, Sonne, Nebel, Bloom.
@@ -63,6 +81,7 @@ Assets/
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
     Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual
+    Combat/   JetGun
     Cameras/  ChaseCamera
     UI/       FlightHud
   Settings/   URP-Konfiguration (nicht löschen)
@@ -72,18 +91,20 @@ Assets/
 
 Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und live ändern):
 
-- **JetFlightModel**: `Top Speed`, `Max Thrust Acceleration` (Beschleunigung 0→Top-Speed),
-  `Afterburner Acceleration`, `Gravity Influence`, `Pitch/Yaw/Roll Rate`, `Bank To Turn Rate`,
-  `Auto Level Rate`, `Velocity Align Rate`, `Stall Speed`.
-- **JetInputReader**: Mausempfindlichkeit (`Mouse Pixels For Full Deflection`), Deadzones,
-  `Invert Pitch`, `Start Throttle`.
-- **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Fov Per Speed`.
+- **JetFlightModel**: `Pitch Rate`, `Max Bank Angle`, `Max Roll Rate`, `Bank Roll Gain`,
+  `Bank To Turn Rate`, `Rotation Response`, `Velocity Align Rate`, `Top Speed`,
+  `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`.
+- **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, Gamepad-Deadzone.
+- **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
+  `Tracer Width`, `Tracer Time`.
+- **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
+  `Fov Per Speed`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
 ## Nächste Schritte (grob)
 
 1. Fluggefühl mit dir abstimmen (Feedback zum Prototyp).
-2. Waffen & Ziele: Bordkanone, Zielerfassung, Platzhalter-Drohnen, Trefferfeedback.
+2. Ziele & Schaden: Platzhalter-Drohnen, Trefferfeedback, Munition/Hitmarker.
 3. Baukasten für Jets (Prefab-Teile) + Hangar.
 4. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
 5. Fraktionen, Eroberung, Missionen, Wingmen, Progression.

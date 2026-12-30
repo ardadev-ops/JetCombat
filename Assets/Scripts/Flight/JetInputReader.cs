@@ -5,46 +5,46 @@ using UnityEngine.InputSystem;
 namespace JetWars.Flight
 {
     /// <summary>
-    /// Reads flight controls from mouse/keyboard and gamepad and exposes them as one
-    /// normalized control state (+Pitch = nose up, +Roll = roll right, +Yaw = yaw right).
-    /// All devices can be used at the same time; inputs simply add up and are clamped.
+    /// Reads the arcade control scheme:
+    /// - W/S: pitch (W = nose down, S = nose up; press I to swap)
+    /// - A/D: bank left/right; the jet turns by itself while banked
+    /// - Shift: afterburner, R: reset, I: invert pitch
+    /// - Left mouse button: fire, right mouse button: aim
+    /// Throttle is automatic (spools up to 100%).
+    /// Gamepad: left stick pitch/roll, right stick X yaw, RT fire, LT aim, RB afterburner, Start reset.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class JetInputReader : MonoBehaviour
     {
-        [Header("Mouse (sticky virtual stick)")]
-        [Tooltip("How far (in pixels) the mouse has to travel from centre for full deflection.")]
-        [SerializeField, Min(50f)] private float mousePixelsForFullDeflection = 260f;
-        [SerializeField, Range(0f, 0.5f)] private float mouseStickDeadzone = 0.06f;
-
-        [Header("Keyboard")]
-        [SerializeField, Min(0.1f)] private float keyboardThrottleRate = 0.7f;
-
         [Header("Gamepad")]
         [SerializeField, Range(0f, 0.5f)] private float gamepadDeadzone = 0.12f;
-        [SerializeField, Min(0.1f)] private float gamepadThrottleRate = 0.9f;
         [SerializeField, Range(1f, 3f)] private float gamepadStickExponent = 1.5f;
+        [SerializeField, Range(0f, 0.5f)] private float gamepadTriggerThreshold = 0.4f;
+
+        [Header("Throttle")]
+        [Tooltip("How fast the automatic throttle spools up to 100% (fraction per second).")]
+        [SerializeField, Min(0.05f)] private float autoThrottleRate = 1.5f;
+        [SerializeField, Range(0f, 1f)] private float startThrottle = 0.5f;
 
         [Header("Options")]
-        [Tooltip("When enabled, pulling the mouse/stick back makes the nose go up (classic sim style).")]
+        [Tooltip("When enabled, W / stick up makes the nose go up (arcade style) instead of down (joystick style).")]
         [SerializeField] private bool invertPitch;
-        [SerializeField, Range(0f, 1f)] private float startThrottle = 0.65f;
 
-        /// <summary>Nose up (+1) / nose down (-1).</summary>
+        /// <summary>Nose up (+1) / nose down (-1).&lt;/summary&gt;
         public float Pitch { get; private set; }
-        /// <summary>Roll right (+1) / roll left (-1).</summary>
+        /// <summary>Bank right (+1) / bank left (-1).&lt;/summary&gt;
         public float Roll { get; private set; }
-        /// <summary>Yaw right (+1) / yaw left (-1).</summary>
+        /// <summary>Yaw right (+1) / yaw left (-1) - gamepad right stick only.&lt;/summary&gt;
         public float Yaw { get; private set; }
-        /// <summary>Persistent throttle lever position 0..1.</summary>
+        /// <summary>Persistent throttle lever position 0..1, driven by the automatic throttle.&lt;/summary&gt;
         public float Throttle { get; private set; }
         public bool Afterburner { get; private set; }
+        public bool FireHeld { get; private set; }
+        public bool AimHeld { get; private set; }
         public bool InvertPitch => invertPitch;
 
         public event Action ResetRequested;
         public event Action InvertPitchToggled;
-
-        private Vector2 _mouseStick;
 
         private void Awake()
         {
@@ -76,47 +76,37 @@ namespace JetWars.Flight
             float pitch = 0f;
             float roll = 0f;
             float yaw = 0f;
-            float throttleRate = 0f;
             bool afterburner = false;
-            bool resetRequested = false;
+            bool fire = false;
+            bool aim = false;
+            bool reset = false;
+            bool invertPressed = false;
 
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
             Gamepad gp = Gamepad.current;
 
-            // --- Mouse: sticky virtual stick -----------------------------------
-            if (mouse != null)
-            {
-                Vector2 delta = mouse.delta.ReadValue();
-                _mouseStick += delta / Mathf.Max(50f, mousePixelsForFullDeflection);
-                if (_mouseStick.sqrMagnitude > 1f) _mouseStick = _mouseStick.normalized;
-
-                if (mouse.middleButton.wasPressedThisFrame) _mouseStick = Vector2.zero;
-                if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) SetCursorLocked(true);
-
-                Vector2 stick = ApplyRadialDeadzone(_mouseStick, mouseStickDeadzone);
-                roll += stick.x;
-                pitch += stick.y;
-            }
-
             // --- Keyboard ------------------------------------------------------
             if (kb != null)
             {
-                if (kb.wKey.isPressed) throttleRate += keyboardThrottleRate;
-                if (kb.sKey.isPressed) throttleRate -= keyboardThrottleRate;
-
+                // W / stick up = nose down, S / stick down = nose up (classic joystick layout).
+                pitch += (kb.sKey.isPressed ? 1f : 0f) - (kb.wKey.isPressed ? 1f : 0f);
                 roll += (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
-                pitch += (kb.upArrowKey.isPressed ? 1f : 0f) - (kb.downArrowKey.isPressed ? 1f : 0f);
-                yaw += (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f);
-
                 afterburner |= kb.leftShiftKey.isPressed;
 
-                if (kb.cKey.wasPressedThisFrame) _mouseStick = Vector2.zero;
-                if (kb.rKey.wasPressedThisFrame) resetRequested = true;
-                if (kb.iKey.wasPressedThisFrame)
+                if (kb.rKey.wasPressedThisFrame) reset = true;
+                if (kb.iKey.wasPressedThisFrame) invertPressed = true;
+            }
+
+            // --- Mouse: only fire / aim, no flight input -----------------------
+            if (mouse != null)
+            {
+                fire |= mouse.leftButton.isPressed;
+                aim |= mouse.rightButton.isPressed;
+
+                if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 {
-                    invertPitch = !invertPitch;
-                    InvertPitchToggled?.Invoke();
+                    SetCursorLocked(true);
                 }
             }
 
@@ -127,26 +117,31 @@ namespace JetWars.Flight
                 Vector2 rs = gp.rightStick.ReadValue();
 
                 roll += Shape(ApplyDeadzone(ls.x, gamepadDeadzone), gamepadStickExponent);
-                pitch += Shape(ApplyDeadzone(ls.y, gamepadDeadzone), gamepadStickExponent);
+                pitch += -Shape(ApplyDeadzone(ls.y, gamepadDeadzone), gamepadStickExponent);
                 yaw += Shape(ApplyDeadzone(rs.x, gamepadDeadzone), gamepadStickExponent);
 
-                float rt = ApplyDeadzone(gp.rightTrigger.ReadValue(), 0.05f);
-                float lt = ApplyDeadzone(gp.leftTrigger.ReadValue(), 0.05f);
-                throttleRate += (rt - lt) * gamepadThrottleRate;
-
+                fire |= gp.rightTrigger.ReadValue() > gamepadTriggerThreshold;
+                aim |= gp.leftTrigger.ReadValue() > gamepadTriggerThreshold;
                 afterburner |= gp.rightShoulder.isPressed;
 
-                if (gp.rightStickButton.wasPressedThisFrame) _mouseStick = Vector2.zero;
-                if (gp.startButton.wasPressedThisFrame) resetRequested = true;
+                if (gp.startButton.wasPressedThisFrame) reset = true;
             }
 
-            Throttle = Mathf.Clamp01(Throttle + throttleRate * dt);
+            if (invertPressed)
+            {
+                invertPitch = !invertPitch;
+                InvertPitchToggled?.Invoke();
+            }
+
+            Throttle = Mathf.MoveTowards(Throttle, 1f, autoThrottleRate * dt);
             Afterburner = afterburner;
+            FireHeld = fire;
+            AimHeld = aim;
             Roll = Mathf.Clamp(roll, -1f, 1f);
             Pitch = Mathf.Clamp(pitch, -1f, 1f) * (invertPitch ? -1f : 1f);
             Yaw = Mathf.Clamp(yaw, -1f, 1f);
 
-            if (resetRequested) ResetRequested?.Invoke();
+            if (reset) ResetRequested?.Invoke();
         }
 
         private static void SetCursorLocked(bool locked)
@@ -160,13 +155,6 @@ namespace JetWars.Flight
             float magnitude = Mathf.Abs(value);
             if (magnitude <= deadzone) return 0f;
             return Mathf.Sign(value) * Mathf.InverseLerp(deadzone, 1f, magnitude);
-        }
-
-        private static Vector2 ApplyRadialDeadzone(Vector2 value, float deadzone)
-        {
-            float magnitude = value.magnitude;
-            if (magnitude <= deadzone) return Vector2.zero;
-            return value / magnitude * Mathf.InverseLerp(deadzone, 1f, magnitude);
         }
 
         private static float Shape(float value, float exponent)

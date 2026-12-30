@@ -1,5 +1,6 @@
 using System.IO;
 using JetWars.Cameras;
+using JetWars.Combat;
 using JetWars.Flight;
 using JetWars.UI;
 using UnityEditor;
@@ -40,6 +41,7 @@ namespace JetWars.EditorTools
             public Material JetCockpit;
             public Material JetEngine;
             public Material JetFlame;
+            public Material Tracer;
             public Material BlockLight;
             public Material BlockDark;
             public Material BlockAccent;
@@ -107,6 +109,8 @@ namespace JetWars.EditorTools
                 JetCockpit = CreateLitMaterial("M_JetCockpit", new Color(0.015f, 0.035f, 0.055f), 0.40f, 0.95f),
                 JetEngine = CreateLitMaterial("M_JetEngine", new Color(0.03f, 0.03f, 0.035f), 0.80f, 0.60f),
                 JetFlame = CreateLitMaterial("M_JetFlame", new Color(0.8f, 0.3f, 0.05f), 0f, 0.2f, new Color(5f, 1.6f, 0.3f)),
+                // HDR colour so the tracer glows through the bloom pass.
+                Tracer = CreateUnlitMaterial("M_Tracer", new Color(6f, 2.6f, 0.55f, 1f)),
                 BlockLight = CreateLitMaterial("M_BlockLight", new Color(0.22f, 0.24f, 0.25f), 0f, 0.12f),
                 BlockDark = CreateLitMaterial("M_BlockDark", new Color(0.10f, 0.11f, 0.12f), 0f, 0.12f),
                 BlockAccent = CreateLitMaterial("M_BlockAccent", new Color(0.65f, 0.16f, 0.03f), 0f, 0.20f),
@@ -153,6 +157,27 @@ namespace JetWars.EditorTools
                 material.SetColor("_EmissionColor", Color.black);
             }
 
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static Material CreateUnlitMaterial(string name, Color baseColor)
+        {
+            string path = "Assets/Art/Materials/" + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
+                if (shader == null)
+                {
+                    Debug.LogError("[JetWars] URP/Unlit shader not found.");
+                    return null;
+                }
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.SetColor("_BaseColor", baseColor);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -369,6 +394,10 @@ namespace JetWars.EditorTools
             Transform flameLeft = CreateFlamePivot(visual, "FlamePivotLeft", new Vector3(-0.55f, 0.05f, -6.32f), palette.JetFlame);
             Transform flameRight = CreateFlamePivot(visual, "FlamePivotRight", new Vector3(0.55f, 0.05f, -6.32f), palette.JetFlame);
 
+            // Cannon muzzles on both sides of the forward fuselage.
+            Transform muzzleLeft = CreateMuzzle(visual, "MuzzleLeft", new Vector3(-0.85f, -0.15f, 3.4f));
+            Transform muzzleRight = CreateMuzzle(visual, "MuzzleRight", new Vector3(0.85f, -0.15f, 3.4f));
+
             // Components.
             Rigidbody rb = root.AddComponent<Rigidbody>();
             rb.mass = 9000f;
@@ -383,10 +412,15 @@ namespace JetWars.EditorTools
             JetFlightModel flight = root.AddComponent<JetFlightModel>();
             JetRespawn respawn = root.AddComponent<JetRespawn>();
             JetVisual jetVisual = root.AddComponent<JetVisual>();
+            JetGun gun = root.AddComponent<JetGun>();
 
             SetObjectReference(flight, "input", input);
             SetObjectReference(jetVisual, "flight", flight);
             SetObjectReferenceArray(jetVisual, "flamePivots", new Object[] { flameLeft, flameRight });
+            SetObjectReference(gun, "input", input);
+            SetObjectReference(gun, "flight", flight);
+            SetObjectReferenceArray(gun, "muzzles", new Object[] { muzzleLeft, muzzleRight });
+            SetObjectReference(gun, "tracerMaterial", palette.Tracer);
             SetObjectReference(respawn, "flight", flight);
             SetObjectReference(respawn, "input", input);
             SetFloat(respawn, "spawnSpeed", 230f);
@@ -422,6 +456,14 @@ namespace JetWars.EditorTools
             mesh.transform.localScale = new Vector3(0.62f, 1f, 0.62f);
             mesh.GetComponent<Renderer>().sharedMaterial = flameMaterial;
             return pivot;
+        }
+
+        private static Transform CreateMuzzle(Transform parent, string name, Vector3 localPosition)
+        {
+            Transform muzzle = new GameObject(name).transform;
+            muzzle.SetParent(parent, false);
+            muzzle.localPosition = localPosition;
+            return muzzle;
         }
 
         private static GameObject CreatePrimitivePart(Transform parent, string name, PrimitiveType type, Vector3 localPosition,
