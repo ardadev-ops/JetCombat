@@ -339,14 +339,16 @@ namespace JetWars.UI
 
             float panelWidth = 1320f;
             float x = (w - panelWidth) * 0.5f;
-            DrawRect(new Rect(x, h - 106f, panelWidth, 82f), PanelBack);
-            DrawRect(new Rect(x, h - 106f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
+            DrawRect(new Rect(x, h - 138f, panelWidth, 114f), PanelBack);
+            DrawRect(new Rect(x, h - 138f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  A/D 2× oder Q/E = Rolle  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
-            const string line2 = "LMB Feuer  ·  RMB Zielen  ·  I Pitch umkehren  ·  Gamepad: LS Nicken/Banken, D-Pad links/rechts Rolle, RT Feuer, LT Zielen, RB Nachbrenner, Start Reset";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
+            const string line2 = "A/D 2× oder Q/E = Rolle  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  RMB Zielen  ·  I Pitch umkehren";
+            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle, Gegenrichtung/erneut = Abbruch  ·  RT Feuer  ·  LT Zielen  ·  RB Nachbrenner  ·  Start Reset";
 
-            Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
-            Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line2, _small, _smallShadow);
+            Text(new Rect(x + 26f, h - 132f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
+            Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line2, _small, _smallShadow);
+            Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line3, _small, _smallShadow);
         }
 
         private void DrawCornerInfo(float w)

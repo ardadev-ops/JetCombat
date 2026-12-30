@@ -10,8 +10,9 @@ namespace JetWars.Flight
     /// - Velocity follows the nose with a slight lag; below stall speed the jet sinks.
     /// - Pitch/roll/yaw authority scales with speed.
     /// - A roll maneuver (double-tap A/D, Q/E or D-pad) rolls a full 360 degrees and
-    ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew;
-    ///   the opposite bank key or a new roll request mid-roll reverses back to level.
+    ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew.
+    ///   Any new roll request or opposite bank input mid-roll interrupts the maneuver and
+    ///   hands manual control back at the current bank angle (skill-based abort).
     /// - Hard turns build G-load (shown in the HUD) and bleed speed; afterburner makes
     ///   up for it. Pure rolls stay at 1 G and do not bleed energy.
     ///
@@ -146,10 +147,11 @@ namespace JetWars.Flight
             if (rollRequest != 0f) StartRollManeuver(rollRequest);
             if (!enableRollManeuver && _rollManeuverDirection != 0f) EndRollManeuver();
 
-            // Holding the opposite bank key mid-roll cancels it by rolling back to level.
+            // Steering against the roll (A/D or stick) interrupts the maneuver: the auto-roll
+            // stops right away and manual bank control takes over from the current angle.
             if (_rollManeuverDirection != 0f && input.Roll * _rollManeuverDirection < -0.2f)
             {
-                StartRollManeuver(-_rollManeuverDirection);
+                CancelRollManeuver();
             }
 
             // --- Rotation rates -------------------------------------------------
@@ -197,8 +199,9 @@ namespace JetWars.Flight
                 _rollManeuverRemaining -= _rollRateNow * dt;
                 if (_rollManeuverRemaining * _rollManeuverDirection <= 1.5f)
                 {
-                    // Land exactly on the wings-level target and stop the roll cleanly.
-                    _roll -= _rollManeuverRemaining;
+                    // Land exactly on the wings-level target and roll rate zeroed cleanly.
+                    // roll + remaining is the target, so adding the remainder lands on it.
+                    _roll += _rollManeuverRemaining;
                     _rollRateNow = 0f;
                     EndRollManeuver();
                 }
@@ -260,32 +263,38 @@ namespace JetWars.Flight
 
         /// <summary>
         /// Starts a full 360-degree roll in the given direction (-1 left, +1 right) that
-        /// finishes wings level. The same direction while already rolling is ignored; the
-        /// opposite direction reverses the roll and returns to level by the shortest way.
+        /// finishes wings level. If a roll is already running, any request interrupts it
+        /// and returns to manual control instead, so a second press cancels a roll.
         /// </summary>
         public void StartRollManeuver(float direction)
         {
             if (!enableRollManeuver || Mathf.Approximately(direction, 0f)) return;
 
-            float sign = direction > 0f ? 1f : -1f;
-            if (_rollManeuverDirection == sign) return;
+            if (_rollManeuverDirection != 0f)
+            {
+                CancelRollManeuver();
+                return;
+            }
 
-            if (_rollManeuverDirection == 0f)
-            {
-                // Full turn from the current bank angle back to wings level.
-                _rollManeuverDirection = sign;
-                _rollManeuverRemaining = sign * 360f - _roll;
-            }
-            else
-            {
-                // Reversal mid-roll: roll back to the nearest wings-level orientation.
-                float level = sign > 0f
-                    ? Mathf.Ceil(_roll / 360f) * 360f
-                    : Mathf.Floor(_roll / 360f) * 360f;
-                _rollManeuverDirection = sign;
-                _rollManeuverRemaining = level - _roll;
-                if (_rollManeuverRemaining * sign <= 0.01f) EndRollManeuver();
-            }
+            // Full turn from the current bank angle to the next wings-level orientation.
+            float sign = direction > 0f ? 1f : -1f;
+            _rollManeuverDirection = sign;
+            _rollManeuverRemaining = sign * 360f - _roll;
+        }
+
+        /// <summary>
+        /// Aborts a running roll maneuver and hands manual bank control back at the current
+        /// bank angle. The roll rate is capped to the manual roll rate so the jet answers
+        /// the player's input immediately instead of coasting on at maneuver speed.
+        /// </summary>
+        public void CancelRollManeuver()
+        {
+            if (_rollManeuverDirection == 0f) return;
+
+            _rollManeuverDirection = 0f;
+            _rollManeuverRemaining = 0f;
+            _roll = Mathf.DeltaAngle(0f, _roll);
+            _rollRateNow = Mathf.Clamp(_rollRateNow, -maxRollRate, maxRollRate);
         }
 
         private void EndRollManeuver()

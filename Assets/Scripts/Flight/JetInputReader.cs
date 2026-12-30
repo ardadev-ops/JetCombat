@@ -8,7 +8,8 @@ namespace JetWars.Flight
     /// Reads the arcade control scheme:
     /// - W/S: pitch (W = nose down, S = nose up; press I to swap)
     /// - A/D: bank left/right; the jet turns by itself while banked
-    /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll)
+    /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll); a new roll
+    ///   input or steering the other way interrupts it and returns to manual control
     /// - Shift: afterburner, R: reset, I: invert pitch
     /// - Left mouse button: fire, right mouse button: aim
     /// Throttle is automatic (spools up to 100%).
