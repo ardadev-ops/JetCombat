@@ -1,3 +1,4 @@
+using JetWars.Combat;
 using JetWars.Flight;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +14,7 @@ namespace JetWars.UI
     {
         [SerializeField] private JetFlightModel flight;
         [SerializeField] private JetInputReader input;
+        [SerializeField] private JetGun gun;
 
         private GUIStyle _label;
         private GUIStyle _labelShadow;
@@ -28,6 +30,8 @@ namespace JetWars.UI
         private GUIStyle _statusShadow;
         private GUIStyle _statusFire;
         private GUIStyle _statusFireShadow;
+        private GUIStyle _statusDanger;
+        private GUIStyle _statusDangerShadow;
         private GUIStyle _center;
         private GUIStyle _centerShadow;
         private Texture2D _white;
@@ -35,6 +39,7 @@ namespace JetWars.UI
 
         private static readonly Color Accent = new Color(0.55f, 0.95f, 0.88f, 1f);
         private static readonly Color Warn = new Color(1f, 0.55f, 0.18f, 1f);
+        private static readonly Color Danger = new Color(1f, 0.24f, 0.16f, 1f);
         private static readonly Color Muted = new Color(0.72f, 0.86f, 0.84f, 0.9f);
         private static readonly Color PanelBack = new Color(0.01f, 0.04f, 0.06f, 0.58f);
         private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.7f);
@@ -70,6 +75,8 @@ namespace JetWars.UI
             _statusShadow = MakeShadow(_status);
             _statusFire = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleLeft, Warn);
             _statusFireShadow = MakeShadow(_statusFire);
+            _statusDanger = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleLeft, Danger);
+            _statusDangerShadow = MakeShadow(_statusDanger);
             _center = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleCenter, Warn);
             _centerShadow = MakeShadow(_center);
         }
@@ -123,8 +130,8 @@ namespace JetWars.UI
 
         private void DrawMainPanel()
         {
-            DrawRect(new Rect(36f, 32f, 380f, 238f), PanelBack);
-            DrawRect(new Rect(36f, 32f, 5f, 238f), Accent);
+            DrawRect(new Rect(36f, 32f, 380f, 252f), PanelBack);
+            DrawRect(new Rect(36f, 32f, 5f, 252f), Accent);
 
             // SPD
             Text(new Rect(56f, 44f, 70f, 30f), "SPD", _label, _labelShadow);
@@ -145,9 +152,35 @@ namespace JetWars.UI
             Text(new Rect(336f, 146f, 72f, 28f), (flight.Throttle * 100f).ToString("0") + "%", _label, _labelShadow);
 
             // GUN
-            bool firing = input != null && input.FireHeld;
-            Text(new Rect(56f, 196f, 70f, 28f), "GUN", _label, _labelShadow);
-            Text(new Rect(126f, 196f, 200f, 28f), firing ? "FIRING" : "READY", firing ? _statusFire : _status, firing ? _statusFireShadow : _statusShadow);
+            bool overheated = gun != null && gun.IsOverheated;
+            bool firing = gun != null ? gun.IsFiring : (input != null && input.FireHeld);
+            Text(new Rect(56f, 188f, 70f, 28f), "GUN", _label, _labelShadow);
+            if (overheated)
+            {
+                float alpha = Mathf.PingPong(Time.unscaledTime * 3f, 1f) > 0.35f ? 1f : 0.35f;
+                Color oldColor = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                Text(new Rect(126f, 188f, 220f, 28f), "OVERHEAT", _statusDanger, _statusDangerShadow);
+                GUI.color = oldColor;
+            }
+            else if (firing)
+            {
+                Text(new Rect(126f, 188f, 220f, 28f), "FIRING", _statusFire, _statusFireShadow);
+            }
+            else
+            {
+                Text(new Rect(126f, 188f, 220f, 28f), "READY", _status, _statusShadow);
+            }
+
+            // HEAT
+            float heat = gun != null ? Mathf.Clamp01(gun.Heat01) : 0f;
+            Color heatColor = heat < 0.7f
+                ? Color.Lerp(Accent, Warn, heat / 0.7f)
+                : Color.Lerp(Warn, Danger, (heat - 0.7f) / 0.3f);
+            Text(new Rect(56f, 220f, 70f, 26f), "HEAT", _label, _labelShadow);
+            DrawRect(new Rect(132f, 229f, 200f, 10f), new Color(0f, 0f, 0f, 0.45f));
+            DrawRect(new Rect(132f, 229f, 200f * heat, 10f), heatColor);
+            Text(new Rect(336f, 220f, 72f, 26f), Mathf.RoundToInt(heat * 100f) + "%", _label, _labelShadow);
         }
 
         private void DrawReticle(float cx, float cy)
@@ -188,6 +221,39 @@ namespace JetWars.UI
             {
                 Text(new Rect(cx - 150f, cy + 78f, 300f, 26f), "AIM", _medium, _mediumShadow);
             }
+
+            DrawHitMarker(cx, cy);
+        }
+
+        private void DrawHitMarker(float cx, float cy)
+        {
+            if (gun == null) return;
+
+            const float hitDuration = 0.18f;
+            const float killDuration = 0.4f;
+            float now = Time.time;
+            float killAge = now - gun.LastKillTime;
+            float hitAge = now - gun.LastHitTime;
+
+            bool kill = killAge >= 0f && killAge < killDuration;
+            if (!kill && (hitAge < 0f || hitAge >= hitDuration)) return;
+
+            float t = kill ? killAge / killDuration : hitAge / hitDuration;
+            float alpha = 1f - t * t;
+            Color color = kill ? new Color(1f, 0.42f, 0.12f, alpha) : new Color(1f, 1f, 1f, alpha);
+            float gap = (kill ? 20f : 16f) + t * 10f;
+            float length = kill ? 16f : 11f;
+            float thickness = kill ? 4f : 3f;
+
+            Matrix4x4 old = GUI.matrix;
+            for (int i = 0; i < 2; i++)
+            {
+                GUI.matrix = old;
+                GUIUtility.RotateAroundPivot(i == 0 ? 45f : -45f, new Vector2(cx, cy));
+                DrawRect(new Rect(cx - gap - length, cy - thickness * 0.5f, length, thickness), color);
+                DrawRect(new Rect(cx + gap, cy - thickness * 0.5f, length, thickness), color);
+            }
+            GUI.matrix = old;
         }
 
         private void DrawWarnings(float cx, float cy)
@@ -236,9 +302,15 @@ namespace JetWars.UI
 
         private void DrawCornerInfo(float w)
         {
+            float y = 36f;
             if (input != null && input.InvertPitch)
             {
-                Text(new Rect(w - 330f, 36f, 294f, 30f), "PITCH INVERTED", _medium, _mediumShadow);
+                Text(new Rect(w - 330f, y, 294f, 30f), "PITCH INVERTED", _medium, _mediumShadow);
+                y += 34f;
+            }
+            if (gun != null)
+            {
+                Text(new Rect(w - 330f, y, 294f, 30f), "KILLS " + gun.Kills.ToString("00"), _medium, _mediumShadow);
             }
         }
 

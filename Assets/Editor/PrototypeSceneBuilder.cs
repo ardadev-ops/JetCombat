@@ -22,7 +22,26 @@ namespace JetWars.EditorTools
     {
         private const string ScenePath = "Assets/Scenes/FlightPrototype.unity";
         private const string JetPrefabPath = "Assets/Prefabs/PlayerJet.prefab";
+        private const string TargetPrefabPath = "Assets/Prefabs/PracticeTarget.prefab";
         private const float GroundHalfSize = 4500f;
+
+        // Practice drones along the route from the spawn point (0, 650, -2500) heading +Z.
+        // They all float well above the tallest landmark.
+        private static readonly Vector3[] TargetPositions =
+        {
+            new Vector3(0f, 650f, -1900f),
+            new Vector3(-55f, 705f, -1450f),
+            new Vector3(70f, 760f, -950f),
+            new Vector3(-85f, 625f, -420f),
+            new Vector3(140f, 720f, 300f),
+            new Vector3(-150f, 800f, 760f),
+            new Vector3(60f, 660f, 1160f),
+            new Vector3(-80f, 740f, 1760f),
+            new Vector3(180f, 820f, 2200f),
+            new Vector3(0f, 900f, 2800f),
+            new Vector3(320f, 700f, -200f),
+            new Vector3(-330f, 860f, 950f),
+        };
 
         private static readonly Vector2[] GateCenters =
         {
@@ -46,6 +65,9 @@ namespace JetWars.EditorTools
             public Material BlockDark;
             public Material BlockAccent;
             public Material Gate;
+            public Material TargetBody;
+            public Material TargetAccent;
+            public Material TargetCore;
         }
 
         [MenuItem("JetWars/Build Flight Prototype Scene")]
@@ -81,6 +103,8 @@ namespace JetWars.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             ConfigureSceneLighting(palette);
             BuildEnvironment(palette);
+            BuildCombatFx();
+            BuildPracticeTargets(palette);
             GameObject jet = InstantiateJet(jetPrefab);
             BuildCamera(jet);
             BuildHud(jet);
@@ -127,6 +151,11 @@ namespace JetWars.EditorTools
                 BlockDark = CreateLitMaterial("M_BlockDark", new Color(0.10f, 0.11f, 0.12f), 0f, 0.12f),
                 BlockAccent = CreateLitMaterial("M_BlockAccent", new Color(0.65f, 0.16f, 0.03f), 0f, 0.20f),
                 Gate = CreateLitMaterial("M_Gate", new Color(0.75f, 0.62f, 0.08f), 0.1f, 0.35f),
+                // Target materials keep the emission keyword enabled (black = no glow) so the
+                // hit flash can drive _EmissionColor through a MaterialPropertyBlock.
+                TargetBody = CreateLitMaterial("M_TargetBody", new Color(0.15f, 0.16f, 0.18f), 0.5f, 0.6f, Color.black),
+                TargetAccent = CreateLitMaterial("M_TargetAccent", new Color(0.62f, 0.13f, 0.03f), 0.25f, 0.5f, Color.black),
+                TargetCore = CreateLitMaterial("M_TargetCore", new Color(0.12f, 0.03f, 0.01f), 0f, 0.3f, new Color(4.5f, 1.3f, 0.28f)),
             };
         }
 
@@ -531,6 +560,81 @@ namespace JetWars.EditorTools
             FlightHud hud = hudGo.AddComponent<FlightHud>();
             SetObjectReference(hud, "flight", jet.GetComponent<JetFlightModel>());
             SetObjectReference(hud, "input", jet.GetComponent<JetInputReader>());
+            SetObjectReference(hud, "gun", jet.GetComponent<JetGun>());
+        }
+
+        // ------------------------------------------------------------------ combat range
+
+        private static void BuildCombatFx()
+        {
+            GameObject fxGo = new GameObject("CombatFx");
+            fxGo.AddComponent<CombatFx>();
+        }
+
+        private static void BuildPracticeTargets(Palette palette)
+        {
+            GameObject prefab = BuildTargetPrefab(palette);
+            if (prefab == null)
+            {
+                Debug.LogError("[JetWars] Failed to build practice target prefab.");
+                return;
+            }
+
+            GameObject root = new GameObject("PracticeTargets");
+            Vector3 spawn = new Vector3(0f, 650f, -2500f);
+
+            for (int i = 0; i < TargetPositions.Length; i++)
+            {
+                Vector3 position = TargetPositions[i];
+                Vector3 toSpawn = spawn - position;
+                toSpawn.y = 0f;
+                Quaternion rotation = toSpawn.sqrMagnitude > 1f ? Quaternion.LookRotation(toSpawn.normalized, Vector3.up) : Quaternion.identity;
+
+                GameObject target = (GameObject)Object.Instantiate(prefab, position, rotation);
+                target.name = "PracticeTarget_" + i.ToString("00");
+                target.transform.SetParent(root.transform, true);
+            }
+        }
+
+        private static GameObject BuildTargetPrefab(Palette palette)
+        {
+            GameObject root = new GameObject("PracticeTarget");
+
+            // Two colliders so the whole silhouette (hull + wings) counts as a hit.
+            SphereCollider hull = root.AddComponent<SphereCollider>();
+            hull.center = new Vector3(0f, 0f, 0.2f);
+            hull.radius = 3.2f;
+            BoxCollider wings = root.AddComponent<BoxCollider>();
+            wings.center = new Vector3(0f, 0.1f, -0.7f);
+            wings.size = new Vector3(20f, 2.6f, 3.6f);
+
+            Transform visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+
+            // Dark hull with a glowing core visible from front and back, red wings and fin.
+            CreatePrimitivePart(visual, "Hull", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(5.6f, 4.4f, 5.0f), palette.TargetBody);
+            CreatePrimitivePart(visual, "Core", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(2.8f, 2.8f, 6.2f), palette.TargetCore);
+            CreatePrimitivePart(visual, "WingLeft", PrimitiveType.Cube, new Vector3(-6.2f, 0f, -0.7f), Vector3.zero, new Vector3(6.4f, 0.45f, 2.8f), palette.TargetBody);
+            CreatePrimitivePart(visual, "WingRight", PrimitiveType.Cube, new Vector3(6.2f, 0f, -0.7f), Vector3.zero, new Vector3(6.4f, 0.45f, 2.8f), palette.TargetBody);
+            CreatePrimitivePart(visual, "WingTipLeft", PrimitiveType.Cube, new Vector3(-9.2f, 0.15f, -1.1f), Vector3.zero, new Vector3(1.4f, 0.55f, 3.0f), palette.TargetAccent);
+            CreatePrimitivePart(visual, "WingTipRight", PrimitiveType.Cube, new Vector3(9.2f, 0.15f, -1.1f), Vector3.zero, new Vector3(1.4f, 0.55f, 3.0f), palette.TargetAccent);
+            CreatePrimitivePart(visual, "Fin", PrimitiveType.Cube, new Vector3(0f, 2.6f, -1.5f), new Vector3(-15f, 0f, 0f), new Vector3(0.4f, 2.6f, 2.2f), palette.TargetAccent);
+
+            PracticeTarget target = root.AddComponent<PracticeTarget>();
+            SetObjectReference(target, "visual", visual);
+            SetFloat(target, "maxHealth", 100f);
+            SetFloat(target, "respawnDelay", 4f);
+
+            bool success;
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, TargetPrefabPath, out success);
+            Object.DestroyImmediate(root);
+
+            if (!success || prefab == null)
+            {
+                Debug.LogError("[JetWars] Failed to save prefab " + TargetPrefabPath);
+                return null;
+            }
+            return prefab;
         }
 
         // ------------------------------------------------------------------ serialized field helpers

@@ -58,9 +58,18 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Jet kann nicht ins Trudeln geraten.
 - **Eingabe** (`Assets/Scripts/Flight/JetInputReader.cs`): WASD, Maus für Feuer/Zielen,
   optionaler Nachbrenner; alles auch per Gamepad.
-- **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-MG mit 15 Schuss/s im
-  Wechsel aus zwei Mündungen, Leuchtspur-Tracern (gepoolt) und HDR-Glühen. Noch ohne
-  Schaden, Munition oder Sound.
+- **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
+  15 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
+  und echten Einschlägen (jede Kugel wird pro Frame gegen die Welt gestrahlt).
+  Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
+  25 % gefallen ist). Noch ohne Sound und Mündungseffekte.
+- **Übungsziele** (`Assets/Scripts/Combat/PracticeTarget.cs`): 12 schwebende Drohnen
+  entlang der Strecke ab dem Start, mit Leuchtkern und roten Flügeln. Treffer lassen sie
+  weiß aufblitzen und kosten Leben (100 LP, 12 Schaden pro Kugel ≈ 9 Treffer); bei 0
+  explodieren sie (Feuerball, Funken, Rauch) und erscheinen nach 4 s neu.
+- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Partikel-
+  Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
+  (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed und Zoom beim Zielen.
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Fadenkreuz
@@ -96,15 +105,19 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`.
 - **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
-  `Tracer Width`, `Tracer Time`.
+  `Tracer Width`, `Tracer Time`, `Damage Per Round`, `Heat Per Round`,
+  `Cooling Per Second`, `Overheat Recovery`.
+- **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
+  `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
   `Fov Per Speed`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
 ## Nächste Schritte (grob)
 
-1. Fluggefühl mit dir abstimmen (Feedback zum Prototyp).
-2. Ziele & Schaden: Platzhalter-Drohnen, Trefferfeedback, Munition/Hitmarker.
-3. Baukasten für Jets (Prefab-Teile) + Hangar.
-4. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-5. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+1. Fluggefühl mit dir abstimmen (Feedback zum Prototyp). – erledigt (v0.2)
+2. Ziele & Schaden: Platzhalter-Drohnen, Trefferfeedback, Überhitzung. – erledigt (v0.3)
+3. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
+4. Baukasten für Jets (Prefab-Teile) + Hangar.
+5. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+6. Fraktionen, Eroberung, Missionen, Wingmen, Progression.

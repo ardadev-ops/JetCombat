@@ -5,9 +5,10 @@ using UnityEngine.Rendering;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Placeholder cannon: fires pooled tracer-only rounds from the muzzle transforms.
-    /// No damage or hit detection yet - rounds fly out and fade. Cosmetic only.
-    /// &lt;/summary&gt;
+    /// Placeholder twin cannon: fires pooled tracer rounds from the muzzle transforms,
+    /// sweeps them against colliders every frame and damages <see cref="PracticeTarget"/>s.
+    /// Continuous fire heats the barrel; at 100% the gun locks up until it has cooled down.
+    /// </summary>
     [RequireComponent(typeof(JetInputReader))]
     public sealed class JetGun : MonoBehaviour
     {
@@ -25,10 +26,32 @@ namespace JetWars.Combat
         [SerializeField, Min(0f)] private float spreadDegrees = 0.2f;
         [SerializeField, Min(0.1f)] private float tracerLifeTime = 1.3f;
 
+        [Header("Damage")]
+        [SerializeField, Min(0f)] private float damagePerRound = 12f;
+
+        [Header("Heat")]
+        [Tooltip("Heat added by each round, in fraction of the heat bar (0..1).")]
+        [SerializeField, Min(0f)] private float heatPerRound = 0.046f;
+        [Tooltip("Heat bar fraction that cools down per second. Applies while firing too.")]
+        [SerializeField, Min(0f)] private float coolingPerSecond = 0.38f;
+        [Tooltip("After overheating, the gun unlocks once heat has dropped to this fraction.")]
+        [SerializeField, Range(0f, 1f)] private float overheatRecovery = 0.25f;
+
         [Header("Tracer look")]
         [SerializeField, Min(4)] private int poolSize = 64;
         [SerializeField, Min(0.01f)] private float tracerWidth = 0.28f;
         [SerializeField, Min(0.01f)] private float tracerTime = 0.1f;
+
+        /// <summary>Heat bar 0..1. At 1 the gun overheats and locks until it cools down.</summary>
+        public float Heat01 => _heat;
+        public bool IsOverheated => _overheated;
+        /// <summary>True while the gun is actually shooting (or just shot).</summary>
+        public bool IsFiring => Time.time - _lastFireTime < 0.15f;
+        /// <summary>Time.time of the last damaging hit / last destroying hit (for the HUD hit marker).</summary>
+        public float LastHitTime { get; private set; } = -10f;
+        public float LastKillTime { get; private set; } = -10f;
+        public int Hits { get; private set; }
+        public int Kills { get; private set; }
 
         private sealed class Tracer
         {
@@ -47,6 +70,9 @@ namespace JetWars.Combat
         private int _nextTracer;
         private int _nextMuzzle;
         private float _cooldown;
+        private float _heat;
+        private bool _overheated;
+        private float _lastFireTime = -10f;
 
         private void Awake()
         {
@@ -97,15 +123,28 @@ namespace JetWars.Combat
             float dt = Time.deltaTime;
 
             _cooldown -= dt;
-            if (input.FireHeld && muzzles != null && muzzles.Length > 0)
+            _heat = Mathf.Max(0f, _heat - coolingPerSecond * dt);
+
+            if (_overheated)
+            {
+                if (_heat <= overheatRecovery) _overheated = false;
+                if (_cooldown < 0f) _cooldown = 0f;
+            }
+            else if (input.FireHeld && muzzles != null && muzzles.Length > 0)
             {
                 float interval = 1f / Mathf.Max(1f, fireRate);
                 int guard = 0;
-                while (_cooldown <= 0f && guard++ < 8)
+                while (_cooldown <= 0f && guard++ < 8 && !_overheated)
                 {
                     FireRound();
                     _cooldown += interval;
+                    if (_heat >= 1f)
+                    {
+                        _heat = 1f;
+                        _overheated = true;
+                    }
                 }
+                if (_overheated) _cooldown = 0f;
             }
             else if (_cooldown < 0f)
             {
@@ -138,6 +177,9 @@ namespace JetWars.Combat
             tracer.Velocity = inherited + direction * muzzleVelocity;
             tracer.Life = tracerLifeTime;
             tracer.Active = true;
+
+            _heat = Mathf.Min(1f, _heat + heatPerRound);
+            _lastFireTime = Time.time;
         }
 
         private void UpdateTracers(float dt)
@@ -147,19 +189,58 @@ namespace JetWars.Combat
                 Tracer t = _pool[i];
                 if (t.Active)
                 {
-                    t.Tr.position += t.Velocity * dt;
-                    t.Life -= dt;
-                    if (t.Life <= 0f)
+                    Vector3 step = t.Velocity * dt;
+                    float distance = step.magnitude;
+                    if (distance > 0.0001f)
                     {
-                        t.Active = false;
-                        t.Trail.emitting = false;
-                        t.HideAt = Time.time + tracerTime + 0.05f;
+                        Vector3 direction = step / distance;
+                        if (Physics.Raycast(t.Tr.position, direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
+                            && !hit.collider.transform.IsChildOf(transform))
+                        {
+                            // Stop the tracer on the surface and apply the hit.
+                            t.Tr.position = hit.point;
+                            HandleHit(hit);
+                            Retire(t);
+                            continue;
+                        }
+                        t.Tr.position += step;
                     }
+
+                    t.Life -= dt;
+                    if (t.Life <= 0f) Retire(t);
                 }
                 else if (t.Go.activeSelf && Time.time >= t.HideAt)
                 {
                     t.Go.SetActive(false);
                 }
+            }
+        }
+
+        private void Retire(Tracer t)
+        {
+            t.Active = false;
+            t.Trail.emitting = false;
+            t.HideAt = Time.time + tracerTime + 0.05f;
+        }
+
+        private void HandleHit(RaycastHit hit)
+        {
+            PracticeTarget target = hit.collider.GetComponentInParent<PracticeTarget>();
+            if (target != null && target.IsAlive)
+            {
+                bool destroyed = target.TakeHit(damagePerRound);
+                LastHitTime = Time.time;
+                Hits++;
+                if (destroyed)
+                {
+                    LastKillTime = Time.time;
+                    Kills++;
+                }
+                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(hit.point, hit.normal, destroyed);
+            }
+            else if (CombatFx.Instance != null)
+            {
+                CombatFx.Instance.PlayImpact(hit.point, hit.normal, false);
             }
         }
     }
