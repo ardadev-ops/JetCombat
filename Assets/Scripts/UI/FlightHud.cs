@@ -1,0 +1,227 @@
+using JetWars.Flight;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace JetWars.UI
+{
+    /// <summary>
+    /// Minimal immediate-mode HUD for the flight prototype: speed, altitude, throttle,
+    /// reticle, bank indicator and a few warning lights. Drawn at a virtual 1080p height
+    /// so it scales with the window. Will be replaced by a proper UI canvas later.
+    /// </summary>
+    public sealed class FlightHud : MonoBehaviour
+    {
+        [SerializeField] private JetFlightModel flight;
+        [SerializeField] private JetInputReader input;
+
+        private GUIStyle _label;
+        private GUIStyle _labelShadow;
+        private GUIStyle _value;
+        private GUIStyle _valueShadow;
+        private GUIStyle _unit;
+        private GUIStyle _unitShadow;
+        private GUIStyle _small;
+        private GUIStyle _smallShadow;
+        private GUIStyle _medium;
+        private GUIStyle _mediumShadow;
+        private GUIStyle _center;
+        private GUIStyle _centerShadow;
+        private Texture2D _white;
+        private bool _showHelp = true;
+
+        private static readonly Color Accent = new Color(0.55f, 0.95f, 0.88f, 1f);
+        private static readonly Color Warn = new Color(1f, 0.55f, 0.18f, 1f);
+        private static readonly Color Danger = new Color(1f, 0.32f, 0.25f, 1f);
+        private static readonly Color Muted = new Color(0.72f, 0.86f, 0.84f, 0.9f);
+        private static readonly Color PanelBack = new Color(0.01f, 0.04f, 0.06f, 0.58f);
+        private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.7f);
+
+        private void Update()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.f1Key.wasPressedThisFrame) _showHelp = !_showHelp;
+        }
+
+        private void EnsureStyles()
+        {
+            if (_white == null)
+            {
+                _white = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                _white.SetPixel(0, 0, Color.white);
+                _white.Apply();
+            }
+
+            if (_label != null) return;
+
+            _label = MakeStyle(20, FontStyle.Normal, TextAnchor.MiddleLeft, Accent);
+            _labelShadow = MakeShadow(_label);
+            _value = MakeStyle(42, FontStyle.Bold, TextAnchor.MiddleRight, Accent);
+            _valueShadow = MakeShadow(_value);
+            _unit = MakeStyle(18, FontStyle.Normal, TextAnchor.MiddleLeft, Muted);
+            _unitShadow = MakeShadow(_unit);
+            _small = MakeStyle(17, FontStyle.Normal, TextAnchor.MiddleLeft, Muted);
+            _smallShadow = MakeShadow(_small);
+            _medium = MakeStyle(24, FontStyle.Bold, TextAnchor.MiddleCenter, Accent);
+            _mediumShadow = MakeShadow(_medium);
+            _center = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleCenter, Warn);
+            _centerShadow = MakeShadow(_center);
+        }
+
+        private static GUIStyle MakeStyle(int fontSize, FontStyle fontStyle, TextAnchor anchor, Color color)
+        {
+            return new GUIStyle(GUI.skin.label)
+            {
+                fontSize = fontSize,
+                fontStyle = fontStyle,
+                alignment = anchor,
+                wordWrap = false,
+                richText = false,
+                normal = { textColor = color }
+            };
+        }
+
+        private static GUIStyle MakeShadow(GUIStyle source)
+        {
+            GUIStyle shadow = new GUIStyle(source);
+            shadow.normal.textColor = ShadowColor;
+            return shadow;
+        }
+
+        private void OnGUI()
+        {
+            if (flight == null) return;
+            EnsureStyles();
+
+            float scale = Mathf.Max(0.5f, Screen.height / 1080f);
+            float w = Screen.width / scale;
+            const float h = 1080f;
+            float cx = w * 0.5f;
+            float cy = h * 0.46f;
+
+            Matrix4x4 previousMatrix = GUI.matrix;
+            Color previousColor = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+
+            DrawMainPanel();
+            DrawReticle(cx, cy);
+            DrawWarnings(cx, cy);
+            DrawHelp(w, h);
+            DrawCornerInfo(w);
+
+            GUI.matrix = previousMatrix;
+            GUI.color = previousColor;
+        }
+
+        // ------------------------------------------------------------------ HUD parts
+
+        private void DrawMainPanel()
+        {
+            DrawRect(new Rect(36f, 32f, 380f, 190f), PanelBack);
+            DrawRect(new Rect(36f, 32f, 5f, 190f), Accent);
+
+            // SPD
+            Text(new Rect(56f, 44f, 70f, 30f), "SPD", _label, _labelShadow);
+            Text(new Rect(120f, 36f, 200f, 46f), Mathf.RoundToInt(flight.SpeedKmh).ToString("0000"), _value, _valueShadow);
+            Text(new Rect(328f, 58f, 70f, 24f), "km/h", _unit, _unitShadow);
+
+            // ALT
+            Text(new Rect(56f, 94f, 70f, 30f), "ALT", _label, _labelShadow);
+            Text(new Rect(120f, 86f, 200f, 46f), Mathf.RoundToInt(flight.Altitude).ToString("0000"), _value, _valueShadow);
+            Text(new Rect(328f, 108f, 70f, 24f), "m", _unit, _unitShadow);
+
+            // THR
+            Text(new Rect(56f, 146f, 70f, 28f), "THR", _label, _labelShadow);
+            Color barColor = flight.AfterburnerActive ? Warn : Accent;
+            DrawRect(new Rect(132f, 155f, 200f, 10f), new Color(0f, 0f, 0f, 0.45f));
+            DrawRect(new Rect(132f, 155f, 200f * Mathf.Clamp01(flight.Throttle), 10f), barColor);
+            DrawRect(new Rect(132f + 200f * 0.5f, 152f, 2f, 16f), new Color(1f, 1f, 1f, 0.35f));
+            Text(new Rect(336f, 146f, 72f, 28f), (flight.Throttle * 100f).ToString("0") + "%", _label, _labelShadow);
+        }
+
+        private void DrawReticle(float cx, float cy)
+        {
+            Color line = new Color(0.85f, 1f, 0.97f, 0.8f);
+            DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), line);
+            DrawRect(new Rect(cx - 130f, cy - 1f, 80f, 2f), line);
+            DrawRect(new Rect(cx + 50f, cy - 1f, 80f, 2f), line);
+            DrawRect(new Rect(cx - 50f, cy - 11f, 2f, 22f), line);
+            DrawRect(new Rect(cx + 48f, cy - 11f, 2f, 22f), line);
+
+            // Bank indicator: rotates with the jet's bank angle (-angle = GUI counter-clockwise).
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-flight.BankAngle, new Vector2(cx, cy));
+            Color bankColor = new Color(0.85f, 1f, 0.97f, 0.35f);
+            DrawRect(new Rect(cx - 330f, cy - 1.5f, 190f, 3f), bankColor);
+            DrawRect(new Rect(cx + 140f, cy - 1.5f, 190f, 3f), bankColor);
+            GUI.matrix = old;
+        }
+
+        private void DrawWarnings(float cx, float cy)
+        {
+            if (flight.AfterburnerActive)
+            {
+                Text(new Rect(cx - 200f, cy + 92f, 400f, 30f), "AFTERBURNER", _medium, _mediumShadow);
+            }
+
+            float blink = Mathf.PingPong(Time.unscaledTime * 2.5f, 1f) > 0.35f ? 1f : 0.25f;
+
+            if (flight.Altitude < 45f && !flight.IsStalling)
+            {
+                GUI.color = new Color(1f, 1f, 1f, blink);
+                Text(new Rect(cx - 200f, cy + 126f, 400f, 30f), "PULL UP", _center, _centerShadow);
+                GUI.color = Color.white;
+            }
+
+            if (flight.IsStalling)
+            {
+                GUI.color = new Color(1f, 1f, 1f, blink);
+                Text(new Rect(cx - 200f, cy + 126f, 400f, 30f), "STALL - ADD THROTTLE", _center, _centerShadow);
+                GUI.color = Color.white;
+            }
+        }
+
+        private void DrawHelp(float w, float h)
+        {
+            if (!_showHelp)
+            {
+                Text(new Rect(w - 150f, h - 38f, 130f, 24f), "F1  HILFE", _small, _smallShadow);
+                return;
+            }
+
+            float panelWidth = 1180f;
+            float x = (w - panelWidth) * 0.5f;
+            DrawRect(new Rect(x, h - 106f, panelWidth, 82f), PanelBack);
+            DrawRect(new Rect(x, h - 106f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
+
+            const string line1 = "W/S Schub   ·   Maus: Rollen/Nicken (C zentriert)   ·   A/D Rollen   ·   Pfeiltasten Nicken/Rollen   ·   Q/E Gieren";
+            const string line2 = "Shift Nachbrenner   ·   R Reset   ·   I Pitch invertieren   ·   F1 Hilfe   ·   Gamepad: LS Rollen/Nicken, RS Gieren, RT/LT Schub, RB Nachbrenner, Start Reset";
+
+            Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
+            Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line2, _small, _smallShadow);
+        }
+
+        private void DrawCornerInfo(float w)
+        {
+            if (input != null && input.InvertPitch)
+            {
+                Text(new Rect(w - 330f, 36f, 294f, 30f), "PITCH INVERTED", _medium, _mediumShadow);
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private void DrawRect(Rect rect, Color color)
+        {
+            Color old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, _white, ScaleMode.StretchToFill);
+            GUI.color = old;
+        }
+
+        private static void Text(Rect rect, string text, GUIStyle style, GUIStyle shadow)
+        {
+            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, shadow);
+            GUI.Label(rect, text, style);
+        }
+    }
+}

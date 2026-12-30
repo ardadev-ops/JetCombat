@@ -1,0 +1,88 @@
+using UnityEngine;
+
+namespace JetWars.Flight
+{
+    /// <summary>
+    /// Small cosmetic layer for the placeholder jet: scales and colours the afterburner
+    /// flames from throttle and afterburner state. Purely visual, no gameplay effect.
+    /// </summary>
+    public sealed class JetVisual : MonoBehaviour
+    {
+        [SerializeField] private JetFlightModel flight;
+
+        [Tooltip("Pivots placed at the engine exhaust. The pivot's local Z scale is the flame length.")]
+        [SerializeField] private Transform[] flamePivots;
+
+        [Header("Look")]
+        [SerializeField] private float cruiseFlameLength = 0.65f;
+        [SerializeField] private float afterburnerFlameLength = 1.7f;
+        [SerializeField] private float flickerAmount = 0.12f;
+        [SerializeField] private float lengthSharpness = 10f;
+        [SerializeField] private Color cruiseFlameColor = new Color(1f, 0.42f, 0.10f);
+        [SerializeField] private Color afterburnerFlameColor = new Color(0.45f, 0.70f, 1f);
+        [SerializeField] private float cruiseEmission = 4f;
+        [SerializeField] private float afterburnerEmission = 9f;
+
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+
+        private Renderer[] _flameRenderers;
+        private MaterialPropertyBlock[] _propertyBlocks;
+        private float _visibleLength;
+
+        private void Awake()
+        {
+            if (flight == null) flight = GetComponent<JetFlightModel>();
+
+            if (flamePivots != null)
+            {
+                _flameRenderers = new Renderer[flamePivots.Length];
+                _propertyBlocks = new MaterialPropertyBlock[flamePivots.Length];
+                for (int i = 0; i < flamePivots.Length; i++)
+                {
+                    _flameRenderers[i] = flamePivots[i] != null ? flamePivots[i].GetComponentInChildren<Renderer>() : null;
+                    _propertyBlocks[i] = new MaterialPropertyBlock();
+                }
+            }
+
+            _visibleLength = cruiseFlameLength * 0.45f;
+        }
+
+        private void LateUpdate()
+        {
+            if (flight == null) return;
+            float dt = Time.deltaTime;
+
+            bool afterburner = flight.AfterburnerActive;
+            float throttle = flight.Throttle;
+
+            float targetLength = afterburner
+                ? Mathf.Lerp(afterburnerFlameLength * 0.8f, afterburnerFlameLength, throttle)
+                : Mathf.Lerp(0.1f, cruiseFlameLength, throttle);
+
+            float blend = 1f - Mathf.Exp(-lengthSharpness * dt);
+            _visibleLength = Mathf.Lerp(_visibleLength, targetLength, blend);
+
+            float flicker = 1f + Mathf.Sin(Time.time * 43f) * flickerAmount * (afterburner ? 1.6f : 1f);
+
+            Color color = afterburner
+                ? Color.Lerp(afterburnerFlameColor, cruiseFlameColor, 0.25f)
+                : cruiseFlameColor;
+            float emission = (afterburner ? afterburnerEmission : cruiseEmission * Mathf.Lerp(0.35f, 1f, throttle)) * flicker;
+            Color hdr = color * emission;
+
+            if (flamePivots == null) return;
+            for (int i = 0; i < flamePivots.Length; i++)
+            {
+                Transform pivot = flamePivots[i];
+                if (pivot == null) continue;
+
+                pivot.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, _visibleLength));
+
+                Renderer r = _flameRenderers[i];
+                if (r == null) continue;
+                _propertyBlocks[i].SetColor(EmissionColorId, hdr);
+                r.SetPropertyBlock(_propertyBlocks[i]);
+            }
+        }
+    }
+}

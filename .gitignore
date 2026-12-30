@@ -38,3 +38,6 @@ sysinfo.txt
 # OS
 .DS_Store
 Thumbs.db
+
+# Unity per-machine package policy
+ProjectSettings/PackageManager.policy
