@@ -51,6 +51,18 @@ namespace JetWars.EditorTools
         [MenuItem("JetWars/Build Flight Prototype Scene")]
         public static void Build()
         {
+            // Replacing the open scene is not allowed while the editor is in Play mode;
+            // abort before touching anything so the project never ends up half-built.
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                Debug.LogWarning("[JetWars] Scene build skipped: stop Play mode first, then run JetWars > Build Flight Prototype Scene again.");
+                EditorUtility.DisplayDialog(
+                    "JetWars",
+                    "Bitte zuerst den Play-Modus beenden und danach 'JetWars > Build Flight Prototype Scene' erneut ausfuehren.",
+                    "OK");
+                return;
+            }
+
             EnsureFolder("Assets/Art");
             EnsureFolder("Assets/Art/Materials");
             EnsureFolder("Assets/Art/Textures");
