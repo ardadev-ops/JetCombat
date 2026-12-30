@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace JetWars.Combat
@@ -25,6 +26,18 @@ namespace JetWars.Combat
         // HDR so the hit flash glows through bloom.
         private static readonly Color FlashColor = new Color(8f, 7.5f, 6f, 1f);
 
+        // Registry of all live-in-the-scene drones so the cannon can find aim-assist targets
+        // without scanning the scene every frame.
+        private static readonly List<PracticeTarget> Active = new List<PracticeTarget>();
+        public static IReadOnlyList<PracticeTarget> All => Active;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetRegistry()
+        {
+            // Needed because "Enter Play Mode Options" keeps domain reload disabled.
+            Active.Clear();
+        }
+
         private Renderer[] _renderers;
         private Collider[] _colliders;
         private MaterialPropertyBlock _block;
@@ -38,6 +51,18 @@ namespace JetWars.Combat
 
         public bool IsAlive => _health > 0f;
         public float Health01 => Mathf.Clamp01(_health / Mathf.Max(1f, maxHealth));
+        /// <summary>Current hover velocity, used by the gun's lead calculation.</summary>
+        public Vector3 Velocity { get; private set; }
+
+        private void OnEnable()
+        {
+            if (!Active.Contains(this)) Active.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            Active.Remove(this);
+        }
 
         private void Awake()
         {
@@ -76,6 +101,7 @@ namespace JetWars.Combat
         {
             _health = 0f;
             _flash = 0f;
+            Velocity = Vector3.zero;
             _respawnAt = Time.time + Mathf.Max(0.1f, respawnDelay);
             SetVisible(false);
             SetColliders(false);
@@ -109,6 +135,7 @@ namespace JetWars.Combat
             Vector3 position = _basePosition;
             position.y += Mathf.Sin(_phase) * hoverAmplitude;
             transform.position = position;
+            Velocity = new Vector3(0f, Mathf.Cos(_phase) * hoverAmplitude * hoverSpeed, 0f);
             if (spinSpeed != 0f) transform.Rotate(0f, spinSpeed * dt, 0f, Space.World);
 
             if (_spawnAnim < 1f)

@@ -35,6 +35,7 @@ namespace JetWars.UI
         private GUIStyle _center;
         private GUIStyle _centerShadow;
         private Texture2D _white;
+        private Camera _camera;
         private bool _showHelp = true;
 
         private static readonly Color Accent = new Color(0.55f, 0.95f, 0.88f, 1f);
@@ -110,6 +111,7 @@ namespace JetWars.UI
             float w = Screen.width / scale;
             const float h = 1080f;
             float cx = w * 0.5f;
+            // Keep in sync with JetGun.reticleViewportY (1 - 0.46 = 0.54).
             float cy = h * 0.46f;
 
             Matrix4x4 previousMatrix = GUI.matrix;
@@ -118,6 +120,7 @@ namespace JetWars.UI
 
             DrawMainPanel();
             DrawReticle(cx, cy);
+            DrawTargetLock(scale);
             DrawWarnings(cx, cy);
             DrawHelp(w, h);
             DrawCornerInfo(w);
@@ -183,13 +186,16 @@ namespace JetWars.UI
             Text(new Rect(336f, 220f, 72f, 26f), Mathf.RoundToInt(heat * 100f) + "%", _label, _labelShadow);
         }
 
+        private bool HasLock => gun != null && gun.LockedTarget != null && gun.LockedTarget.IsAlive;
+
         private void DrawReticle(float cx, float cy)
         {
             bool aiming = input != null && input.AimHeld;
             Color line = new Color(0.85f, 1f, 0.97f, 0.8f);
             Color bright = new Color(0.55f, 0.95f, 0.88f, 0.95f);
+            Color lockColor = new Color(1f, 0.62f, 0.2f, 1f);
 
-            DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), aiming ? bright : line);
+            DrawRect(new Rect(cx - 2f, cy - 2f, 4f, 4f), HasLock ? lockColor : (aiming ? bright : line));
 
             if (aiming)
             {
@@ -254,6 +260,37 @@ namespace JetWars.UI
                 DrawRect(new Rect(cx + gap, cy - thickness * 0.5f, length, thickness), color);
             }
             GUI.matrix = old;
+        }
+
+        /// <summary>Orange tracking brackets around the drone the aim assist is locked on.</summary>
+        private void DrawTargetLock(float scale)
+        {
+            if (!HasLock) return;
+            if (_camera == null) _camera = Camera.main;
+            if (_camera == null) return;
+
+            Vector3 screen = _camera.WorldToScreenPoint(gun.LockedTarget.transform.position);
+            if (screen.z <= 0f) return;
+
+            float gx = screen.x / scale;
+            float gy = (Screen.height - screen.y) / scale;
+            float pulse = 1f + 0.06f * Mathf.Sin(Time.unscaledTime * 10f);
+            float r = 32f * pulse;
+            const float len = 12f;
+            const float th = 3f;
+            Color c = new Color(1f, 0.62f, 0.2f, 0.95f);
+
+            // Four corner brackets.
+            DrawRect(new Rect(gx - r, gy - r, len, th), c);
+            DrawRect(new Rect(gx - r, gy - r, th, len), c);
+            DrawRect(new Rect(gx + r - len, gy - r, len, th), c);
+            DrawRect(new Rect(gx + r - th, gy - r, th, len), c);
+            DrawRect(new Rect(gx - r, gy + r - th, len, th), c);
+            DrawRect(new Rect(gx - r, gy + r - len, th, len), c);
+            DrawRect(new Rect(gx + r - len, gy + r - th, len, th), c);
+            DrawRect(new Rect(gx + r - th, gy + r - len, th, len), c);
+
+            Text(new Rect(gx - 50f, gy + r + 4f, 100f, 24f), "LOCK", _center, _centerShadow);
         }
 
         private void DrawWarnings(float cx, float cy)

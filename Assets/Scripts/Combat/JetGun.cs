@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using JetWars.Flight;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -37,6 +38,18 @@ namespace JetWars.Combat
         [Tooltip("After overheating, the gun unlocks once heat has dropped to this fraction.")]
         [SerializeField, Range(0f, 1f)] private float overheatRecovery = 0.25f;
 
+        [Header("Aim assist")]
+        [Tooltip("Viewport height (0 = bottom, 1 = top) of the HUD reticle. Rounds converge on the point under it.")]
+        [SerializeField, Range(0.05f, 0.95f)] private float reticleViewportY = 0.54f;
+        [Tooltip("Distance at which rounds cross the reticle line when nothing is under the reticle (metres).")]
+        [SerializeField] private float convergenceDistance = 700f;
+        [Tooltip("A drone within this angle of the reticle is tracked automatically (degrees).")]
+        [SerializeField, Range(0f, 15f)] private float aimAssistAngle = 4f;
+        [Tooltip("Maximum distance for target tracking and convergence (metres).")]
+        [SerializeField] private float maxAimRange = 2500f;
+        [Tooltip("Collision radius of a drone, used to measure its angular size for target tracking.")]
+        [SerializeField] private float targetRadius = 3.2f;
+
         [Header("Tracer look")]
         [SerializeField, Min(4)] private int poolSize = 64;
         [SerializeField, Min(0.01f)] private float tracerWidth = 0.28f;
@@ -52,6 +65,10 @@ namespace JetWars.Combat
         public float LastKillTime { get; private set; } = -10f;
         public int Hits { get; private set; }
         public int Kills { get; private set; }
+        /// <summary>Drone currently tracked by the aim assist, or null if none is near the reticle.</summary>
+        public PracticeTarget LockedTarget { get; private set; }
+        /// <summary>World point the rounds are currently converging on.</summary>
+        public Vector3 AimPoint { get; private set; }
 
         private sealed class Tracer
         {
@@ -65,6 +82,7 @@ namespace JetWars.Combat
         }
 
         private Rigidbody _rb;
+        private Camera _camera;
         private Transform _container;
         private Tracer[] _pool;
         private int _nextTracer;
@@ -79,6 +97,7 @@ namespace JetWars.Combat
             if (input == null) input = GetComponent<JetInputReader>();
             if (flight == null) flight = GetComponent<JetFlightModel>();
             _rb = GetComponent<Rigidbody>();
+            _camera = Camera.main;
             BuildPool();
         }
 
@@ -122,6 +141,8 @@ namespace JetWars.Combat
             if (input == null) return;
             float dt = Time.deltaTime;
 
+            UpdateAim();
+
             _cooldown -= dt;
             _heat = Mathf.Max(0f, _heat - coolingPerSecond * dt);
 
@@ -154,6 +175,93 @@ namespace JetWars.Combat
             UpdateTracers(dt);
         }
 
+        // ------------------------------------------------------------------ aiming
+
+        /// <summary>
+        /// Picks where the next rounds should converge: the point under the HUD reticle
+        /// (or the world surface there), overridden by the drone closest to the reticle
+        /// within the aim-assist cone, including a small lead for its hover motion.
+        /// </summary>
+        private void UpdateAim()
+        {
+            LockedTarget = null;
+            if (muzzles == null || muzzles.Length == 0) return;
+
+            if (_camera == null) _camera = Camera.main;
+
+            Vector3 aimPoint;
+            if (_camera != null)
+            {
+                Ray ray = _camera.ViewportPointToRay(new Vector3(0.5f, reticleViewportY, 0f));
+                aimPoint = ray.GetPoint(convergenceDistance);
+
+                // Reticle resting on the ground or a landmark: converge right there.
+                if (Physics.Raycast(ray, out RaycastHit worldHit, maxAimRange, ~0, QueryTriggerInteraction.Ignore)
+                    && !worldHit.collider.transform.IsChildOf(transform))
+                {
+                    aimPoint = worldHit.point;
+                }
+
+                PracticeTarget best = null;
+                float bestAngle = aimAssistAngle;
+                IReadOnlyList<PracticeTarget> targets = PracticeTarget.All;
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    PracticeTarget target = targets[i];
+                    if (target == null || !target.IsAlive) continue;
+
+                    Vector3 center = target.transform.position;
+                    Vector3 toTarget = center - ray.origin;
+                    float along = Vector3.Dot(toTarget, ray.direction);
+                    if (along < 30f || along > maxAimRange) continue;
+
+                    // Angle from the reticle to the nearest edge of the drone's hull.
+                    float lateral = (toTarget - ray.direction * along).magnitude;
+                    float edgeAngle = Mathf.Atan2(Mathf.Max(0f, lateral - targetRadius), along) * Mathf.Rad2Deg;
+                    if (edgeAngle > bestAngle) continue;
+
+                    // Ignore drones hidden behind terrain or landmarks.
+                    if (Physics.Linecast(ray.origin, center, out RaycastHit blocker, ~0, QueryTriggerInteraction.Ignore)
+                        && blocker.collider.GetComponentInParent<PracticeTarget>() != target)
+                    {
+                        continue;
+                    }
+
+                    best = target;
+                    bestAngle = edgeAngle;
+                }
+
+                if (best != null)
+                {
+                    LockedTarget = best;
+                    aimPoint = LeadPoint(best);
+                }
+            }
+            else
+            {
+                // No camera (e.g. headless tests): fire straight ahead from the muzzles.
+                Transform muzzle = muzzles[0] != null ? muzzles[0] : transform;
+                aimPoint = muzzle.position + muzzle.forward * convergenceDistance;
+            }
+
+            AimPoint = aimPoint;
+        }
+
+        private Vector3 LeadPoint(PracticeTarget target)
+        {
+            Transform muzzle = muzzles[0] != null ? muzzles[0] : transform;
+            Vector3 center = target.transform.position;
+            Vector3 toCenter = center - muzzle.position;
+            float distance = toCenter.magnitude;
+            if (distance < 0.01f) return center;
+
+            Vector3 jetVelocity = _rb != null ? _rb.linearVelocity : Vector3.zero;
+            Vector3 direction = toCenter / distance;
+            float worldSpeed = muzzleVelocity + Mathf.Max(0f, Vector3.Dot(jetVelocity, direction));
+            float flightTime = distance / Mathf.Max(1f, worldSpeed);
+            return center + target.Velocity * flightTime;
+        }
+
         private void FireRound()
         {
             if (_pool == null || _pool.Length == 0) return;
@@ -165,16 +273,25 @@ namespace JetWars.Combat
             Tracer tracer = _pool[_nextTracer % _pool.Length];
             _nextTracer++;
 
-            float spread = Mathf.Tan(spreadDegrees * Mathf.Deg2Rad);
-            Vector3 direction = (muzzle.forward + Random.insideUnitSphere * spread).normalized;
             Vector3 inherited = _rb != null ? _rb.linearVelocity : Vector3.zero;
+
+            // Fly from the muzzle to the current aim point instead of straight ahead, so the
+            // rounds actually hit where the reticle is (and the tracked drone).
+            Vector3 direction = AimPoint - muzzle.position;
+            if (direction.sqrMagnitude < 1f) direction = muzzle.forward;
+            direction.Normalize();
+
+            float spread = Mathf.Tan(spreadDegrees * Mathf.Deg2Rad);
+            direction = (direction + Random.insideUnitSphere * spread).normalized;
 
             tracer.Go.SetActive(true);
             tracer.Tr.position = muzzle.position;
             tracer.Trail.Clear();
             tracer.Trail.emitting = true;
 
-            tracer.Velocity = inherited + direction * muzzleVelocity;
+            // The jet's forward speed adds to the round's speed, but the path stays on target.
+            float worldSpeed = muzzleVelocity + Mathf.Max(0f, Vector3.Dot(inherited, direction));
+            tracer.Velocity = direction * worldSpeed;
             tracer.Life = tracerLifeTime;
             tracer.Active = true;
 

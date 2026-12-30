@@ -61,6 +61,11 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
   15 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
   und echten Einschlägen (jede Kugel wird pro Frame gegen die Welt gestrahlt).
+  **Zielhilfe:** Die Kugeln fliegen nicht mehr stur geradeaus, sondern konvergieren auf den
+  Punkt unter dem Fadenkreuz (700 m, bzw. die Weltoberfläche darunter). Kommt eine Drohne
+  ins Visier (bis 4° Abstand zum Fadenkreuz), wird sie automatisch verfolgt – inklusive
+  kleinem Vorhalt wegen der Schwebe-Bewegung – und das HUD markiert sie mit orangen
+  Klammern und `LOCK`.
   Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
   25 % gefallen ist). Noch ohne Sound und Mündungseffekte.
 - **Übungsziele** (`Assets/Scripts/Combat/PracticeTarget.cs`): 12 schwebende Drohnen
@@ -106,7 +111,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
   `Tracer Width`, `Tracer Time`, `Damage Per Round`, `Heat Per Round`,
-  `Cooling Per Second`, `Overheat Recovery`.
+  `Cooling Per Second`, `Overheat Recovery`, `Reticle Viewport Y`, `Convergence Distance`,
+  `Aim Assist Angle`, `Max Aim Range`, `Target Radius`.
 - **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
