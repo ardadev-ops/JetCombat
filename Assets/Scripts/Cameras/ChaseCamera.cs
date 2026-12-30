@@ -35,8 +35,13 @@ namespace JetWars.Cameras
         [SerializeField] private float maxSpeedForFov = 500f;
         [SerializeField] private float fovSharpness = 6f;
 
+        [Header("G-force")]
+        [Tooltip("Fraction the field of view narrows at high G (0 = off). Gives a light tunnel-vision feel in hard turns.")]
+        [SerializeField, Range(0f, 0.25f)] private float highGFovNarrowing = 0.1f;
+
         private Camera _camera;
         private JetInputReader _input;
+        private JetFlightModel _flight;
         private Vector3 _smoothedPosition;
         private Vector3 _positionVelocity;
 
@@ -47,6 +52,7 @@ namespace JetWars.Cameras
             target = newTarget;
             targetBody = newTarget != null ? newTarget.GetComponent<Rigidbody>() : null;
             _input = newTarget != null ? newTarget.GetComponent<JetInputReader>() : null;
+            _flight = newTarget != null ? newTarget.GetComponent<JetFlightModel>() : null;
         }
 
         private void Awake()
@@ -54,6 +60,7 @@ namespace JetWars.Cameras
             _camera = GetComponent<Camera>();
             if (target != null && targetBody == null) targetBody = target.GetComponent<Rigidbody>();
             if (target != null && _input == null) _input = target.GetComponent<JetInputReader>();
+            if (target != null && _flight == null) _flight = target.GetComponent<JetFlightModel>();
         }
 
         private void Start()
@@ -111,6 +118,11 @@ namespace JetWars.Cameras
             float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;
             bool aiming = _input != null && _input.AimHeld;
             float targetFov = aiming ? aimFov + speedFov * 0.25f : baseFov + speedFov;
+
+            // Light tunnel vision from about 4 G upward.
+            float gStress = _flight != null ? Mathf.Clamp01((_flight.GLoad - 4f) / 5f) : 0f;
+            targetFov *= 1f - gStress * highGFovNarrowing;
+
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, targetFov, 1f - Mathf.Exp(-fovSharpness * dt));
         }
     }

@@ -963,6 +963,8 @@ MonoBehaviour:
   enableRollManeuver: 1
   rollManeuverRate: 320
   rollManeuverEaseAngle: 60
+  maxPullG: 8
+  energyBleedPerG: 1.4
 --- !u!114 &4018080454381889342
 MonoBehaviour:
   m_ObjectHideFlags: 0

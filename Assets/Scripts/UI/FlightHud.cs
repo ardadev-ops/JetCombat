@@ -133,8 +133,8 @@ namespace JetWars.UI
 
         private void DrawMainPanel()
         {
-            DrawRect(new Rect(36f, 32f, 380f, 252f), PanelBack);
-            DrawRect(new Rect(36f, 32f, 5f, 252f), Accent);
+            DrawRect(new Rect(36f, 32f, 380f, 288f), PanelBack);
+            DrawRect(new Rect(36f, 32f, 5f, 288f), Accent);
 
             // SPD
             Text(new Rect(56f, 44f, 70f, 30f), "SPD", _label, _labelShadow);
@@ -184,6 +184,14 @@ namespace JetWars.UI
             DrawRect(new Rect(132f, 229f, 200f, 10f), new Color(0f, 0f, 0f, 0.45f));
             DrawRect(new Rect(132f, 229f, 200f * heat, 10f), heatColor);
             Text(new Rect(336f, 220f, 72f, 26f), Mathf.RoundToInt(heat * 100f) + "%", _label, _labelShadow);
+
+            // G-LOAD
+            float g = Mathf.Max(0f, flight.GLoad);
+            Color gColor = g <= 5.5f ? Accent : (g <= 7.5f ? Warn : Danger);
+            Text(new Rect(56f, 252f, 70f, 28f), "G", _label, _labelShadow);
+            DrawRect(new Rect(132f, 261f, 200f, 10f), new Color(0f, 0f, 0f, 0.45f));
+            DrawRect(new Rect(132f, 261f, 200f * Mathf.Clamp01(g / 10f), 10f), gColor);
+            Text(new Rect(336f, 252f, 72f, 28f), g.ToString("0.0") + " g", _label, _labelShadow);
         }
 
         private bool HasLock => gun != null && gun.LockedTarget != null && gun.LockedTarget.IsAlive;

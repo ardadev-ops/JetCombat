@@ -12,6 +12,8 @@ namespace JetWars.Flight
     /// - A roll maneuver (double-tap A/D, Q/E or D-pad) rolls a full 360 degrees and
     ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew;
     ///   the opposite bank key or a new roll request mid-roll reverses back to level.
+    /// - Hard turns build G-load (shown in the HUD) and bleed speed; afterburner makes
+    ///   up for it. Pure rolls stay at 1 G and do not bleed energy.
     ///
     /// Attitude is driven directly from explicit heading / pitch / roll state instead of
     /// physics torques or horizon feedback. That keeps rolling, banking and looping fully
@@ -70,6 +72,12 @@ namespace JetWars.Flight
         [Tooltip("Ease-out angle before the wings come level (degrees). Larger = softer stop.")]
         [SerializeField] private float rollManeuverEaseAngle = 60f;
 
+        [Header("G-Force & Energy")]
+        [Tooltip("Extra G at full turn rate and top speed. Scales down with turn rate and speed.")]
+        [SerializeField] private float maxPullG = 8f;
+        [Tooltip("Speed loss in m/s² for every G above 1 while turning hard.")]
+        [SerializeField] private float energyBleedPerG = 1.4f;
+
         /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
         public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
@@ -84,6 +92,8 @@ namespace JetWars.Flight
         public float PitchAngle => Mathf.DeltaAngle(0f, _pitch);
         /// <summary>True while a full 360-degree roll maneuver is in progress.&lt;/summary&gt;
         public bool IsBarrelRolling => _rollManeuverDirection != 0f;
+        /// <summary>Current G-load: 1 in straight flight, rising with turn rate and speed.&lt;/summary&gt;
+        public float GLoad { get; private set; } = 1f;
 
         private Rigidbody _rb;
         private float _dragCoefficient;
@@ -194,6 +204,14 @@ namespace JetWars.Flight
                 }
             }
 
+            // --- G-load ----------------------------------------------------------
+            // Arcade load factor: turning harder or faster pulls more G, pure rolling
+            // stays at 1 G because only pitch and yaw rates are counted.
+            float turnRate = Mathf.Sqrt(_pitchRateNow * _pitchRateNow + _yawRateNow * _yawRateNow);
+            float rateFactor = Mathf.Clamp01(turnRate / Mathf.Max(1f, pitchRate));
+            float speedFactor = Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, topSpeed));
+            GLoad = 1f + maxPullG * rateFactor * speedFactor;
+
             // Heading around world up, then pitch around the right axis, then bank around forward.
             Quaternion targetRotation = Quaternion.Euler(0f, _heading, 0f) *
                                         Quaternion.Euler(-_pitch, 0f, 0f) *
@@ -209,7 +227,9 @@ namespace JetWars.Flight
 
             float dragAccel = ForwardSpeed * ForwardSpeed * _dragCoefficient;
             float gravityAlongNose = -9.81f * forward.y * gravityInfluence;
-            ForwardAcceleration = thrustAccel - dragAccel + gravityAlongNose;
+            // Induced drag: sustained hard turns bleed speed unless the afterburner helps.
+            float inducedDrag = Mathf.Max(0f, GLoad - 1f) * energyBleedPerG;
+            ForwardAcceleration = thrustAccel - dragAccel + gravityAlongNose - inducedDrag;
             float speed = Mathf.Max(0f, ForwardSpeed + ForwardAcceleration * dt);
 
             // --- Velocity follows the nose ---------------------------------------
@@ -306,6 +326,7 @@ namespace JetWars.Flight
             ForwardSpeed = startSpeed;
             ForwardAcceleration = 0f;
             BankAngle = 0f;
+            GLoad = 1f;
             AfterburnerActive = false;
             Physics.SyncTransforms();
         }
@@ -321,6 +342,8 @@ namespace JetWars.Flight
             stallSpeed = Mathf.Max(1f, stallSpeed);
             rollManeuverRate = Mathf.Max(30f, rollManeuverRate);
             rollManeuverEaseAngle = Mathf.Max(0f, rollManeuverEaseAngle);
+            maxPullG = Mathf.Max(0f, maxPullG);
+            energyBleedPerG = Mathf.Max(0f, energyBleedPerG);
             if (input == null) input = GetComponent<JetInputReader>();
         }
     }

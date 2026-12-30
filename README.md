@@ -4,9 +4,10 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.4)**. Ein Platzhalter-Jet fliegt über eine
+Aktueller Stand: **Flugprototyp (v0.5)**. Ein Platzhalter-Jet fliegt über eine
 Testlandschaft mit Gitter-Boden, Landmarken und Toren, schießt mit Zielhilfe auf
-Übungsdrohnen und kann jetzt volle 360°-Rollen (Barrel Rolls) fliegen.
+Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls) und verliert in harten
+Kurven Fahrt und gewinnt G-Last.
 
 ## Starten
 
@@ -67,6 +68,11 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Die Fluglage (Kurs, Nickwinkel, Schräglage) wird direkt aus dem Zustand berechnet statt
   über Physik-Drehmomente, dadurch bleiben Rollen, Kurven und Loops sauber getrennt und der
   Jet kann nicht ins Trudeln geraten.
+  **G-Last & Energie:** Harte Kurven und enge Loops erzeugen eine G-Last (HUD-Leiste `G`,
+  bis ca. 9 g bei voller Fahrt und vollem Ziehen) und kosten zusätzlich Fahrt
+  (induzierter Widerstand). Reine Rollen bleiben bei 1 g und kosten keine Energie;
+  Nachbrenner gleicht den Verlust in Kurven wieder aus. Wer zu langsam wird, verliert
+  Kurvenleistung wie gehabt über die Geschwindigkeits-Autorität.
 - **Eingabe** (`Assets/Scripts/Flight/JetInputReader.cs`): WASD, Maus für Feuer/Zielen,
   optionaler Nachbrenner; Doppeltipp auf `A`/`D` oder `Q`/`E` für die Rolle, D-Pad am
   Gamepad; alles auch per Gamepad.
@@ -88,8 +94,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
-  teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed und Zoom beim Zielen.
-- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Fadenkreuz
+  teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed, Zoom beim Zielen und leichtem
+  Tunnelblick ab etwa 4 g.
+- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Hitze,
+  G-Last (`G`-Leiste, grün bis 5,5 g, gelb bis 7,5 g, rot darüber), Fadenkreuz
   mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), `ROLL`-Anzeige während einer Rolle,
   `LOCK`-Klammern um das verfolgte Ziel, Warnungen (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
@@ -123,7 +131,9 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Bank To Turn Rate`, `Rotation Response`, `Velocity Align Rate`, `Top Speed`,
   `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`,
   `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 320),
-  `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°).
+  `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
+  `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
+  `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4).
 - **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, `Roll Double Tap Window`
   (Sekunden, Standard 0,3; 0 = Doppeltipp aus), Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
@@ -133,7 +143,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
-  `Fov Per Speed`.
+  `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, 0 = aus).
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
 ## Nächste Schritte (grob)
@@ -141,7 +151,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 1. Fluggefühl mit dir abstimmen (Feedback zum Prototyp). – erledigt (v0.2)
 2. Ziele & Schaden: Platzhalter-Drohnen, Trefferfeedback, Überhitzung. – erledigt (v0.3)
 3. Flugdynamik: 360°-Rollen/Barrel Rolls, Gegensteuerung, HUD- und Hilfe-Update. – erledigt (v0.4)
-4. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
-5. Baukasten für Jets (Prefab-Teile) + Hangar.
-6. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-7. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+4. Flugdynamik II: G-Last, Energieverlust in harten Kurven, G-Anzeige, Tunnelblick. – erledigt (v0.5)
+5. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
+6. Baukasten für Jets (Prefab-Teile) + Hangar.
+7. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+8. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
