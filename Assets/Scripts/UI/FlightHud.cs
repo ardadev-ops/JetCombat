@@ -342,9 +342,9 @@ namespace JetWars.UI
             DrawRect(new Rect(x, h - 138f, panelWidth, 114f), PanelBack);
             DrawRect(new Rect(x, h - 138f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
             const string line2 = "A/D 2× oder Q/E = Rolle  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  RMB Zielen  ·  I Pitch umkehren";
-            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle, Gegenrichtung/erneut = Abbruch  ·  RT Feuer  ·  LT Zielen  ·  RB Nachbrenner  ·  Start Reset";
+            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer  ·  RB AB, LB Modus  ·  Start Reset";
 
             Text(new Rect(x + 26f, h - 132f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
             Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line2, _small, _smallShadow);
@@ -354,6 +354,11 @@ namespace JetWars.UI
         private void DrawCornerInfo(float w)
         {
             float y = 36f;
+            if (flight != null && flight.ManualRollControl)
+            {
+                Text(new Rect(w - 330f, y, 294f, 30f), "MANUAL ROLL", _center, _centerShadow);
+                y += 34f;
+            }
             if (input != null && input.InvertPitch)
             {
                 Text(new Rect(w - 330f, y, 294f, 30f), "PITCH INVERTED", _medium, _mediumShadow);

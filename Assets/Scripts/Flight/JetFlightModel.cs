@@ -46,12 +46,14 @@ namespace JetWars.Flight
         [SerializeField] private float pitchRate = 80f;
         [Tooltip("Direct yaw rate from the gamepad's right stick (deg/s at full speed).")]
         [SerializeField] private float yawRate = 25f;
-        [Tooltip("Bank angle commanded by holding A or D (degrees).")]
+        [Tooltip("Bank angle commanded by holding A or D in assisted mode (degrees).")]
         [SerializeField, Range(10f, 80f)] private float maxBankAngle = 60f;
-        [Tooltip("Maximum roll rate used to reach the commanded bank angle (deg/s).")]
+        [Tooltip("Maximum roll rate (deg/s). In assisted mode this is the bank-to-commanded-angle rate; in manual mode it is the direct roll rate from A/D.")]
         [SerializeField] private float maxRollRate = 130f;
-        [Tooltip("How aggressively the jet rolls toward the commanded bank angle.")]
+        [Tooltip("How aggressively the jet rolls toward the commanded bank angle (assisted mode only).")]
         [SerializeField] private float bankRollGain = 6.5f;
+        [Tooltip("Manual roll control: A/D rolls directly with no auto-level and no bank target. More skillful; release A/D to hold the current bank angle.")]
+        [SerializeField] private bool manualRollControl;
         [Tooltip("Fraction of control authority that remains at zero speed.")]
         [SerializeField, Range(0f, 1f)] private float lowSpeedAuthority = 0.2f;
         [Tooltip("Speed at which full control authority is reached.")]
@@ -93,6 +95,8 @@ namespace JetWars.Flight
         public float PitchAngle => Mathf.DeltaAngle(0f, _pitch);
         /// <summary>True while a full 360-degree roll maneuver is in progress.&lt;/summary&gt;
         public bool IsBarrelRolling => _rollManeuverDirection != 0f;
+        /// <summary>True when A/D rolls directly without auto-level / bank assist.&lt;/summary&gt;
+        public bool ManualRollControl => manualRollControl;
         /// <summary>Current G-load: 1 in straight flight, rising with turn rate and speed.&lt;/summary&gt;
         public float GLoad { get; private set; } = 1f;
 
@@ -117,6 +121,7 @@ namespace JetWars.Flight
         private void Awake()
         {
             if (input == null) input = GetComponent<JetInputReader>();
+            if (input != null) input.RollModeToggled += ToggleManualRollControl;
             _rb = GetComponent<Rigidbody>();
             ConfigureRigidbody();
             _dragCoefficient = maxThrustAcceleration / Mathf.Pow(Mathf.Max(1f, topSpeed), 2f);
@@ -126,6 +131,21 @@ namespace JetWars.Flight
             _heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             _pitch = 0f;
             _roll = 0f;
+        }
+
+        private void OnDestroy()
+        {
+            if (input != null) input.RollModeToggled -= ToggleManualRollControl;
+        }
+
+        /// <summary>
+        /// Switches between assisted bank-angle control and direct manual roll control.
+        /// Any running roll maneuver is cancelled so the new mode takes over right away.
+        /// </summary>
+        public void ToggleManualRollControl()
+        {
+            manualRollControl = !manualRollControl;
+            CancelRollManeuver();
         }
 
         private void ConfigureRigidbody()
@@ -170,6 +190,11 @@ namespace JetWars.Flight
                     : 1f;
                 rollTarget = _rollManeuverDirection * rollManeuverRate * ease * authority;
             }
+            else if (manualRollControl)
+            {
+                // Direct roll: A/D is roll rate, release holds the current bank angle.
+                rollTarget = input.Roll * maxRollRate * authority;
+            }
             else
             {
                 // A/D commands a bank angle (A = left, D = right); no input commands wings level.
@@ -205,6 +230,12 @@ namespace JetWars.Flight
                     _rollRateNow = 0f;
                     EndRollManeuver();
                 }
+            }
+            else
+            {
+                // Keep bank in [-180, 180] so manual rolls never accumulate unbounded
+                // angles (assisted auto-level and new roll maneuvers stay shortest-path).
+                _roll = Mathf.DeltaAngle(0f, _roll);
             }
 
             // --- G-load ----------------------------------------------------------

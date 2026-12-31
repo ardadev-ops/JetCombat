@@ -10,6 +10,7 @@ namespace JetWars.Flight
     /// - A/D: bank left/right; the jet turns by itself while banked
     /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll); a new roll
     ///   input or steering the other way interrupts it and returns to manual control
+    /// - C: toggle bank assist / direct manual roll control
     /// - Shift: afterburner, R: reset, I: invert pitch
     /// - Left mouse button: fire, right mouse button: aim
     /// Throttle is automatic (spools up to 100%).
@@ -52,6 +53,7 @@ namespace JetWars.Flight
 
         public event Action ResetRequested;
         public event Action InvertPitchToggled;
+        public event Action RollModeToggled;
 
         private float _lastRollTapTime = -100f;
         private float _lastRollTapDirection;
@@ -105,6 +107,7 @@ namespace JetWars.Flight
             bool aim = false;
             bool reset = false;
             bool invertPressed = false;
+            bool rollModePressed = false;
             bool rollLeftTap = false;
             bool rollRightTap = false;
 
@@ -122,6 +125,7 @@ namespace JetWars.Flight
 
                 if (kb.rKey.wasPressedThisFrame) reset = true;
                 if (kb.iKey.wasPressedThisFrame) invertPressed = true;
+                if (kb.cKey.wasPressedThisFrame) rollModePressed = true;
 
                 // Roll maneuver: double-tap A/D (keeps WASD-only flying) or Q/E as direct keys.
                 if (kb.aKey.wasPressedThisFrame) rollLeftTap = true;
@@ -155,6 +159,7 @@ namespace JetWars.Flight
                 fire |= gp.rightTrigger.ReadValue() > gamepadTriggerThreshold;
                 aim |= gp.leftTrigger.ReadValue() > gamepadTriggerThreshold;
                 afterburner |= gp.rightShoulder.isPressed;
+                if (gp.leftShoulder.wasPressedThisFrame) rollModePressed = true;
 
                 if (gp.dpad.left.wasPressedThisFrame) _pendingRollRequest = -1f;
                 if (gp.dpad.right.wasPressedThisFrame) _pendingRollRequest = 1f;
@@ -166,6 +171,7 @@ namespace JetWars.Flight
                 invertPitch = !invertPitch;
                 InvertPitchToggled?.Invoke();
             }
+            if (rollModePressed) RollModeToggled?.Invoke();
 
             if (rollLeftTap) RegisterRollTap(-1f);
             if (rollRightTap) RegisterRollTap(1f);

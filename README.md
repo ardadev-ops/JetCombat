@@ -4,10 +4,11 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.6)**. Ein Platzhalter-Jet fliegt über eine
+Aktueller Stand: **Flugprototyp (v0.7)**. Ein Platzhalter-Jet fliegt über eine
 Testlandschaft mit Gitter-Boden, Landmarken und Toren, schießt mit Zielhilfe auf
-Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar)
-und verliert in harten Kurven Fahrt und gewinnt G-Last.
+Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
+kann zwischen Bank-Assist und direktem Manuell-Roll umschalten und verliert in harten
+Kurven Fahrt und gewinnt G-Last.
 
 ## Starten
 
@@ -35,6 +36,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Rolle links (360°, Barrel Roll) | `A` doppelt tippen oder `Q` | D-Pad links |
 | Rolle rechts (360°, Barrel Roll) | `D` doppelt tippen oder `E` | D-Pad rechts |
 | Rolle abbrechen (manuell weitersteuern) | Gegenrichtung (`A`/`D`, `Q`/`E`) oder Roll-Taste erneut | D-Pad-Gegenrichtung / erneut |
+| Roll-Modus: Bank-Assist / Manuell | `C` | `LB` |
 | Feuer (Bordkanone) | Linke Maustaste | `RT` |
 | Zielen (Zoom + enges Fadenkreuz) | Rechte Maustaste | `LT` |
 | Nachbrenner | `Shift` | `RB` |
@@ -60,6 +62,18 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Winkel auf dem kürzesten Weg wieder waagerecht. Ein erneuter Roll-Befehl startet eine
   neue volle Rolle von der aktuellen Lage aus. Am Gamepad rollt das D-Pad links/rechts,
   Gegenrichtung oder erneutes Drücken bricht ab.
+- **Roll-Modus / Spieler-Stil (`C` oder `LB`)**: Zwei Flugstile, jederzeit umschaltbar
+  (HUD zeigt `MANUAL ROLL`):
+  - **Bank-Assist (Standard)**: `A`/`D` steuern einen Ziel-Schräglagewinkel bis 60°;
+    lässt du los, richtet sich der Jet automatisch waagerecht aus. Einsteigerfreundlich
+    und für schnelle Kurven.
+  - **Manuell**: `A`/`D` steuern direkt die Rollrate (bis `Max Roll Rate`, Standard
+    130°/s); lässt du los, **bleibt** der aktuelle Rollwinkel erhalten. Du kannst also
+    bewusst Messerflug (90°), Rückenflug (180°) oder beliebige Schräglagen halten und
+    daraus kurven – der Bank-to-Turn-Effekt wirkt weiterhin über die tatsächliche
+    Schräglage, bei Rückenflug also in die entgegengesetzte Richtung. Eine 360°-Rolle
+    lässt sich auch hier per Doppeltipp/`Q`/`E` starten und jederzeit unterbrechen; der
+    Modus-Wechsel bricht eine laufende Rolle sofort ab und übergibt die Kontrolle.
 - **W = Nase runter** ist die klassische Joystick-/GTA-Belegung. Falls du lieber `W` für
   Nase hoch willst: `I` drücken (HUD zeigt dann `PITCH INVERTED`) oder `Invert Pitch` im
   Inspector anhaken. In `JetFlightModel`/`JetInputReader` ist die Zuordnung jederzeit änderbar.
@@ -74,6 +88,9 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Beschleunigungs- und Abfangphase, das immer exakt waagerecht endet und bei niedriger
   Fahrt schwächer ausfällt. Jede neue Roll-Anfrage oder Gegensteuerung bricht das Manöver
   sofort ab und gibt die manuelle Banksteuerung ab dem aktuellen Rollwinkel zurück.
+  Zusätzlich gibt es zwei umschaltbare Steuerungsstile: **Bank-Assist** (Ziel-Schräglage,
+  Auto-Level) und **Manuell-Roll** (direkte Rollrate, kein Auto-Level, beliebige
+  Schräglage haltbar).
   Die Fluglage (Kurs, Nickwinkel, Schräglage) wird direkt aus dem Zustand berechnet statt
   über Physik-Drehmomente, dadurch bleiben Rollen, Kurven und Loops sauber getrennt und der
   Jet kann nicht ins Trudeln geraten.
@@ -108,8 +125,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Hitze,
   G-Last (`G`-Leiste, grün bis 5,5 g, gelb bis 7,5 g, rot darüber), Fadenkreuz
   mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), `ROLL`-Anzeige während einer Rolle,
-  `LOCK`-Klammern um das verfolgte Ziel, Warnungen (PULL UP / STALL), Hilfe (`F1`, jetzt
-  dreizeilig inkl. Rolle abbrechen).
+  `LOCK`-Klammern um das verfolgte Ziel, `MANUAL ROLL`-Modusanzeige, Warnungen
+  (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
 - **Szene**: 9 km × 9 km Gitterboden, 110 Landmarken, 5 Tore, Sonne, Nebel, Bloom.
@@ -143,7 +160,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 320),
   `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
   `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
-  `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4).
+  `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4),
+  `Manual Roll Control` (Startmodus: aus = Bank-Assist, an = direkte Rollrate; umschaltbar mit `C`/`LB`).
 - **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, `Roll Double Tap Window`
   (Sekunden, Standard 0,3; 0 = Doppeltipp aus), Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
@@ -163,7 +181,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 3. Flugdynamik: 360°-Rollen/Barrel Rolls, Gegensteuerung, HUD- und Hilfe-Update. – erledigt (v0.4)
 4. Flugdynamik II: G-Last, Energieverlust in harten Kurven, G-Anzeige, Tunnelblick. – erledigt (v0.5)
 5. Flugdynamik III: Rollen jederzeit unterbrechen (manuelle Kontrolle, Skill-Moment). – erledigt (v0.6)
-6. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
-7. Baukasten für Jets (Prefab-Teile) + Hangar.
-8. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-9. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+6. Flugdynamik IV: Umschaltbarer Spieler-Stil (Bank-Assist vs. direkte Manuell-Rolle, freie Schräglage). – erledigt (v0.7)
+7. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
+8. Baukasten für Jets (Prefab-Teile) + Hangar.
+9. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+10. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
