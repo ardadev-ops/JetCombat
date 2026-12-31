@@ -8,7 +8,8 @@ using UnityEngine.Rendering;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Placeholder twin cannon: fires pooled tracer rounds from the muzzle transforms,
+    /// Rotary cannon: spins up, then fires pooled rounds from the muzzle transforms. Every second
+    /// round is a visible tracer. Rounds drop with gravity; the sight compensates for it. It
     /// sweeps them against colliders every frame and damages <see cref="PracticeTarget"/>s.
     /// Continuous fire heats the barrel; at 100% the gun locks up until it has cooled down.
     /// </summary>
@@ -23,18 +24,20 @@ namespace JetWars.Combat
 
         [Header("Gun")]
         [Tooltip("Rounds per second (alternating between muzzles).")]
-        [SerializeField, Min(1f)] private float fireRate = 20f;
+        [SerializeField, Min(1f)] private float fireRate = 60f;
+        [Tooltip("Seconds until the barrels reach the full fire rate. The first round leaves at once.")]
+        [SerializeField, Min(0f)] private float spinUpTime = 0.25f;
         [Tooltip("Extra speed of a round relative to the jet (m/s).")]
-        [SerializeField] private float muzzleVelocity = 1200f;
+        [SerializeField] private float muzzleVelocity = 1050f;
         [SerializeField, Min(0f)] private float spreadDegrees = 0.2f;
         [SerializeField, Min(0.1f)] private float tracerLifeTime = 1.8f;
 
         [Header("Damage")]
-        [SerializeField, Min(0f)] private float damagePerRound = 14f;
+        [SerializeField, Min(0f)] private float damagePerRound = 4.7f;
 
         [Header("Heat")]
         [Tooltip("Heat added by each round, in fraction of the heat bar (0..1).")]
-        [SerializeField, Min(0f)] private float heatPerRound = 0.031f;
+        [SerializeField, Min(0f)] private float heatPerRound = 0.0105f;
         [Tooltip("Heat bar fraction that cools down per second. Applies while firing too.")]
         [SerializeField, Min(0f)] private float coolingPerSecond = 0.38f;
         [Tooltip("After overheating, the gun unlocks once heat has dropped to this fraction.")]
@@ -55,9 +58,11 @@ namespace JetWars.Combat
         [SerializeField, Min(0f)] private float hitRadius = 7.5f;
 
         [Header("Tracer look")]
-        [SerializeField, Min(4)] private int poolSize = 80;
-        [SerializeField, Min(0.01f)] private float tracerWidth = 0.42f;
-        [SerializeField, Min(0.01f)] private float tracerTime = 0.1f;
+        [SerializeField, Min(4)] private int poolSize = 128;
+        [Tooltip("Only every n-th round glows, like in a real ammunition belt.")]
+        [SerializeField, Min(1)] private int tracerEvery = 2;
+        [SerializeField, Min(0.01f)] private float tracerWidth = 0.5f;
+        [SerializeField, Min(0.01f)] private float tracerTime = 0.08f;
 
         /// <summary>Heat bar 0..1. At 1 the gun overheats and locks until it cools down.</summary>
         public float Heat01 => _heat;
@@ -93,6 +98,7 @@ namespace JetWars.Combat
         private int _nextTracer;
         private int _nextMuzzle;
         private float _cooldown;
+        private float _spin;
         private float _heat;
         private bool _overheated;
         private float _lastFireTime = -10f;
@@ -143,6 +149,8 @@ namespace JetWars.Combat
             _heat = 0f;
             _overheated = false;
             _cooldown = 0f;
+            _spin = 0f;
+            if (JetAudio.Instance != null) JetAudio.Instance.SetGunRate(0f);
             if (_pool == null) return;
             for (int i = 0; i < _pool.Length; i++)
             {
@@ -166,14 +174,19 @@ namespace JetWars.Combat
             _cooldown -= dt;
             _heat = Mathf.Max(0f, _heat - coolingPerSecond * dt);
 
+            bool shooting = !_overheated && input.FireHeld && muzzles != null && muzzles.Length > 0;
+            _spin = Mathf.MoveTowards(_spin, shooting ? 1f : 0f, dt / Mathf.Max(0.01f, shooting ? spinUpTime : 0.5f));
+            float rate = Mathf.Max(1f, fireRate * Mathf.Lerp(0.35f, 1f, _spin));
+            if (JetAudio.Instance != null) JetAudio.Instance.SetGunRate(shooting ? rate : 0f);
+
             if (_overheated)
             {
                 if (_heat <= overheatRecovery) _overheated = false;
                 if (_cooldown < 0f) _cooldown = 0f;
             }
-            else if (input.FireHeld && muzzles != null && muzzles.Length > 0)
+            else if (shooting)
             {
-                float interval = 1f / Mathf.Max(1f, fireRate);
+                float interval = 1f / rate;
                 int guard = 0;
                 while (_cooldown <= 0f && guard++ < 8 && !_overheated)
                 {
@@ -326,7 +339,9 @@ namespace JetWars.Combat
 
             // Fly from the muzzle to the current aim point instead of straight ahead, so the
             // rounds actually hit where the reticle is (and the tracked drone).
-            Vector3 direction = AimPoint - muzzle.position;
+            Vector3 toAim = AimPoint - muzzle.position;
+            float speed = muzzleVelocity + Mathf.Max(0f, Vector3.Dot(inherited, toAim.normalized));
+            Vector3 direction = Ballistics.CompensateDrop(muzzle.position, AimPoint, speed) - muzzle.position;
             if (direction.sqrMagnitude < 1f) direction = muzzle.forward;
             direction.Normalize();
 
@@ -336,22 +351,20 @@ namespace JetWars.Combat
             tracer.Go.SetActive(true);
             tracer.Tr.position = muzzle.position;
             tracer.Trail.Clear();
-            tracer.Trail.emitting = true;
+            tracer.Trail.emitting = _nextTracer % Mathf.Max(1, tracerEvery) == 0;
 
             // The jet's forward speed adds to the round's speed, but the path stays on target.
-            float worldSpeed = muzzleVelocity + Mathf.Max(0f, Vector3.Dot(inherited, direction));
-            tracer.Velocity = direction * worldSpeed;
+            tracer.Velocity = direction * speed;
             tracer.Life = tracerLifeTime;
             tracer.Active = true;
 
             _heat = Mathf.Min(1f, _heat + heatPerRound);
             _lastFireTime = Time.time;
 
-            // Weapon feel: flash, crack and a short camera kick for every round.
+            // Flash and a light camera kick per round; the sound is one continuous burst.
             if (CombatFx.Instance != null) CombatFx.Instance.PlayMuzzleFlash(muzzle.position, direction);
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayGunshot(muzzle.position);
             if (_chaseCamera == null) _chaseCamera = FindFirstObjectByType<ChaseCamera>();
-            if (_chaseCamera != null) _chaseCamera.AddRecoil();
+            if (_chaseCamera != null) _chaseCamera.AddRecoil(20f / Mathf.Max(1f, fireRate));
         }
 
         private void UpdateTracers(float dt)
@@ -361,7 +374,7 @@ namespace JetWars.Combat
                 Tracer t = _pool[i];
                 if (t.Active)
                 {
-                    Vector3 step = t.Velocity * dt;
+                    Vector3 step = Ballistics.Step(ref t.Velocity, dt);
                     float distance = step.magnitude;
                     if (distance > 0.0001f)
                     {
@@ -449,7 +462,7 @@ namespace JetWars.Combat
             }
             else
             {
-                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(point, normal, false);
+                if (CombatFx.Instance != null) CombatFx.Instance.PlayGroundHit(point, normal);
                 if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(point, false);
             }
         }

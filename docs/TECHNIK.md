@@ -15,7 +15,7 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 ## Bereiche
 - **Core:** `HealthPool` (Lebenspunkte, ohne Unity).
 - **Flight:** `JetInputReader` liest Geräte. `JetFlightModel` bekommt nur einen `FlightCommand` und rechnet einen Schritt. Dadurch können auch Tests und später eine KI den Jet fliegen.
-- **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx`.
+- **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx`.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
 - **Cameras, UI, Audio:** Darstellung.
 - **Editor:** erzeugt Welt, Materialien, Prefabs und Szene aus Code.

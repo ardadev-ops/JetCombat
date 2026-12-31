@@ -9,7 +9,8 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [x] Dokumentation
 - [x] Messung, die die Ursache von Rucklern ins Log schreibt
 - [x] Tests in Unity ausgeführt: 20 bestanden
-- [ ] v0.18 im Spiel prüfen
+- [x] v0.18 im Spiel geprüft: Raketen fühlen sich gut an, Waffen sollen realistischer werden
+- [ ] Realistischere Kanone und Raketen im Spiel prüfen (v0.19)
 - [x] Ruckler eingegrenzt: nur in der ersten halben Sekunde nach dem Start
 
 ## M1: Eine spielbare Mission

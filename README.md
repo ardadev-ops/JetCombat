@@ -4,7 +4,7 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.18)**. Man fliegt frei über drei Großstädte und eine
+Aktueller Stand: **Flugprototyp (v0.19)**. Man fliegt frei über drei Großstädte und eine
 Berglandschaft und kämpft mit Kanone und Lenkraketen gegen Drohnen. Eine Mission mit Ziel
 und Ende kommt als Nächstes.
 
@@ -123,7 +123,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Nachbrenner, Luftbremse, Modus-Umschaltung; `Q`/`E` für die
   Rolle, D-Pad am Gamepad; alles auch per Gamepad.
 - **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
-  20 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
+  60 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
   und echten Einschlägen (jede Kugel wird pro Frame gegen die Welt gestrahlt).
   **Zielhilfe:** Die Kugeln fliegen nicht mehr stur geradeaus, sondern konvergieren auf den
   Punkt unter dem Fadenkreuz (700 m, bzw. die Weltoberfläche darunter). Kommt eine Drohne
@@ -136,7 +136,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
   haben eigene Sounds mit Entfernungsdämpfung.
 - **Drohnen** (`Assets/Scripts/Combat/PracticeTarget.cs`, `DroneBrain.cs`): 12 Drohnen mit
-  100 LP (8 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens zwei
+  100 LP (22 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens zwei
   gleichzeitig, kurze Feuerstöße mit Vorhalt) und schlagen nach einem Treffer Haken. Wer
   geradeaus fliegt, wird getroffen; wer kurvt, weicht den Schüssen aus. `Fights Back` am
   `DroneBrain` schaltet die Angriffe ab.
@@ -198,7 +198,7 @@ Assets/
     Core/     HealthPool (Lebenspunkte)
     Audio/    JetAudio (prozedurale Sounds)
     Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
-    Combat/   JetGun, JetMissiles, MissileGuidance, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
+    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
     Cameras/  ChaseCamera
     UI/       FlightHud
     World/    Verkehr, Wetter, Luftverkehr, PerformanceGuard
@@ -264,5 +264,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 15. Runde, verdrehte und gestufte Hochhäuser, Erker, gewachsene Stadtränder. – umgesetzt (v0.16)
 16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
 17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
+18. Realistischere Kanone und Raketen, Tests, Dokumentation. – umgesetzt (v0.19)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

@@ -21,6 +21,9 @@ namespace JetWars.Combat
         private ParticleSystem _fire;
         private ParticleSystem _sparks;
         private ParticleSystem _smoke;
+        private ParticleSystem _exhaust;
+        private float _flashScale = 0.9f;
+        private float _flashRoll;
         private Material _fireMaterial;
         private Material _sparkMaterial;
         private Material _smokeMaterial;
@@ -73,6 +76,14 @@ namespace JetWars.Combat
                 new GradientKey(Color.white, 0f),
                 new GradientKey(new Color(0.8f, 0.78f, 0.75f), 1f),
             }, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.3f)));
+            // Rocket smoke starts as a thin jet and keeps billowing out.
+            _exhaust = CreateSystem("RocketSmoke", _smokeMaterial, 0f, new GradientKey[]
+            {
+                new GradientKey(Color.white, 0f),
+                new GradientKey(new Color(0.86f, 0.88f, 0.92f), 1f),
+            }, new AnimationCurve(new Keyframe(0f, 0.18f), new Keyframe(0.15f, 0.5f), new Keyframe(1f, 1f)));
+            ParticleSystem.MainModule exhaustMain = _exhaust.main;
+            exhaustMain.maxParticles = 2500;
         }
 
         private void OnDestroy()
@@ -94,8 +105,8 @@ namespace JetWars.Combat
             {
                 float remaining = Mathf.Clamp01((_flashUntil - Time.time) / 0.055f);
                 _flashLight.intensity = _flashIntensity * remaining;
-                _flash.transform.localScale = Vector3.one * (0.9f + (1f - remaining) * 0.55f);
-                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation;
+                _flash.transform.localScale = Vector3.one * (_flashScale * (1f + (1f - remaining) * 0.6f));
+                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation * Quaternion.Euler(0f, 0f, _flashRoll);
             }
             else if (_flash.activeSelf)
             {
@@ -117,17 +128,20 @@ namespace JetWars.Combat
             if (_flash != null)
             {
                 _flash.transform.position = position + forward * 0.7f;
-                _flash.transform.localScale = Vector3.one * 0.9f;
-                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation;
+                // No two flashes look alike, so sustained fire flickers instead of glowing evenly.
+                _flashScale = Random.Range(0.9f, 1.7f);
+                _flashRoll = Random.Range(0f, 90f);
+                _flashIntensity = Random.Range(6f, 13f);
+                _flash.transform.localScale = Vector3.one * _flashScale;
+                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation * Quaternion.Euler(0f, 0f, _flashRoll);
                 _flash.SetActive(true);
-                _flashLight.intensity = 6.5f;
-                _flashIntensity = 6.5f;
+                _flashLight.intensity = _flashIntensity;
                 _flashUntil = Time.time + 0.055f;
             }
 
             if (_sparks != null)
             {
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 2; i++)
                 {
                     Vector3 dir = (forward + Random.insideUnitSphere * 0.22f).normalized;
                     Emit(_sparks, position, dir * Random.Range(45f, 85f), Random.Range(0.18f, 0.32f),
@@ -193,12 +207,49 @@ namespace JetWars.Combat
             Emit(_smoke, position, velocity * 0.12f + Random.insideUnitSphere * 2f, Random.Range(5f, 9f), Random.Range(2.2f, 3.6f), new Color(0.1f, 0.095f, 0.09f, 0.6f));
         }
 
+        /// <summary>Rocket smoke along a missile's path, evenly spaced at every speed and frame rate.</summary>
+        public void PlayMissileSmoke(Vector3 from, Vector3 to, ref float carry)
+        {
+            const float spacing = 6f;
+            if (_exhaust == null) return;
+            Vector3 path = to - from;
+            float length = path.magnitude;
+            if (length < 0.001f) return;
+            Vector3 direction = path / length;
+            float at = spacing - carry;
+            for (; at <= length; at += spacing)
+            {
+                // Pushed back by the motor, then left hanging and drifting apart.
+                Emit(_exhaust, from + direction * at + Random.insideUnitSphere * 0.4f, direction * -4f + Random.insideUnitSphere * 1.6f + Vector3.up * 0.4f,
+                    Random.Range(6f, 10f), Random.Range(3.2f, 5.5f), new Color(0.93f, 0.94f, 0.96f, 0.42f));
+            }
+            carry = length - (at - spacing);
+        }
+
+        /// <summary>A round striking the ground or a building: a spray of dust and a few sparks.</summary>
+        public void PlayGroundHit(Vector3 point, Vector3 normal)
+        {
+            if (_smoke == null || _sparks == null) return;
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 dir = (normal + Random.insideUnitSphere * 0.3f).normalized;
+                Emit(_smoke, point + normal * 0.5f, dir * Random.Range(6f, 16f), Random.Range(2.5f, 5f), Random.Range(0.6f, 1.3f),
+                    new Color(0.5f, 0.45f, 0.37f, 0.5f));
+            }
+            Emit(_sparks, point + normal * 0.2f, (normal + Random.insideUnitSphere * 0.8f).normalized * Random.Range(15f, 40f),
+                Random.Range(0.25f, 0.5f), Random.Range(0.12f, 0.28f), new Color(1f, 0.85f, 0.6f, 1f));
+        }
+
         /// <summary>Small spark shower where a round hits a drone or the world.</summary>
         public void PlayImpact(Vector3 point, Vector3 normal, bool strong)
         {
             if (_sparks == null) return;
 
-            int count = strong ? 9 : 5;
+            // Explosive shells: a short flash and a grey puff on the hull.
+            Emit(_fire, point, Vector3.zero, Random.Range(3f, 5f), 0.1f, new Color(1f, 0.9f, 0.7f, 1f));
+            Emit(_smoke, point, normal * 3f + Random.insideUnitSphere * 2f, Random.Range(1.5f, 2.8f), Random.Range(0.4f, 0.8f), new Color(0.3f, 0.29f, 0.28f, 0.45f));
+
+            int count = strong ? 9 : 3;
             float speed = strong ? 1.4f : 1f;
             for (int i = 0; i < count; i++)
             {
@@ -353,7 +404,7 @@ namespace JetWars.Combat
             main.loop = true;
             main.playOnAwake = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 600;
+            main.maxParticles = 900;
             main.startSpeed = 0f;
             main.startLifetime = 1f;
             main.startSize = 1f;

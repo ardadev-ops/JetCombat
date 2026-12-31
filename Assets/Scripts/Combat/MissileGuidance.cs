@@ -21,11 +21,25 @@ namespace JetWars.Combat
             return true;
         }
 
+        /// <summary>
+        /// Turn rate a missile can hold at this speed (deg/s): the same load factor allows tight turns
+        /// when slow and only wide ones when fast.
+        /// </summary>
+        public static float TurnRateAt(float speed, float maxLoadG, float limitDegrees)
+        {
+            return Mathf.Min(limitDegrees, maxLoadG * 9.81f / Mathf.Max(1f, speed) * Mathf.Rad2Deg);
+        }
+
         /// <summary>True when a straight step of the given length passes the target within the radius.</summary>
         public static bool PassesWithin(Vector3 direction, float stepLength, Vector3 toTarget, float radius)
         {
-            float along = Mathf.Clamp(Vector3.Dot(toTarget, direction), 0f, stepLength);
-            return (toTarget - direction * along).sqrMagnitude < radius * radius;
+            return (toTarget - ClosestApproach(direction, stepLength, toTarget)).sqrMagnitude < radius * radius;
+        }
+
+        /// <summary>Offset from the step's start to its closest point to the target; the fuse fires there.</summary>
+        public static Vector3 ClosestApproach(Vector3 direction, float stepLength, Vector3 toTarget)
+        {
+            return direction * Mathf.Clamp(Vector3.Dot(toTarget, direction), 0f, stepLength);
         }
     }
 }

@@ -53,6 +53,9 @@ namespace JetWars.Cameras
         [Tooltip("Cap on accumulated recoil while firing continuously.")]
         [SerializeField, Range(0.2f, 3f)] private float recoilMax = 1.2f;
 
+        [Tooltip("How far the airframe shakes while the cannon fires (metres). Moves the jet in the picture, not the aim.")]
+        [SerializeField, Range(0f, 0.3f)] private float gunVibration = 0.1f;
+
         private Camera _camera;
         private JetInputReader _input;
         private JetFlightModel _flight;
@@ -138,7 +141,11 @@ namespace JetWars.Cameras
             _smoothedOffset = Vector3.SmoothDamp(_smoothedOffset, IdealOffset(), ref _offsetVelocity, positionSmoothTime, Mathf.Infinity, dt);
             Vector3 smoothedPosition = target.position + _smoothedOffset;
             Vector3 recoilOffset = (-target.forward * 0.75f + target.up * 0.25f) * recoilKick * punch;
-            transform.position = smoothedPosition + recoilOffset;
+            float shake = gunVibration * Mathf.Clamp01(_recoil);
+            float shakeTime = Time.time * 38f;
+            Vector3 vibration = target.right * ((Mathf.PerlinNoise(shakeTime, 3.1f) - 0.5f) * 2f * shake)
+                + target.up * ((Mathf.PerlinNoise(7.7f, shakeTime) - 0.5f) * 2f * shake);
+            transform.position = smoothedPosition + recoilOffset + vibration;
 
             Vector3 lookAt = target.position + target.forward * lookAhead;
             Vector3 up = Vector3.Slerp(Vector3.up, target.up, rollFollow);

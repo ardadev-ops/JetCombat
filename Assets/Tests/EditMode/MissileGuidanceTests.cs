@@ -40,6 +40,14 @@ namespace JetWars.Tests
         }
 
         [Test]
+        public void TurnsGetWiderWithSpeed()
+        {
+            float slow = MissileGuidance.TurnRateAt(300f, 50f, 85f), fast = MissileGuidance.TurnRateAt(800f, 50f, 85f);
+            Assert.AreEqual(85f, slow, 0.01f);
+            Assert.AreEqual(35.1f, fast, 0.2f);
+        }
+
+        [Test]
         public void FastStepCannotJumpOverTheTarget()
         {
             Assert.IsTrue(MissileGuidance.PassesWithin(Vector3.forward, 60f, new Vector3(5f, 0f, 30f), 14f));

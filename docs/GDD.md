@@ -20,9 +20,13 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 | | Kanone | Lenkrakete |
 |---|---|---|
 | Taste | linke Maustaste | Leertaste, `F`, mittlere Maustaste |
-| Schaden | 14 pro Treffer | 150 |
+| Schaden | 4,7 pro Treffer, 60 Schuss/s | 150 |
 | Grenze | überhitzt | 2 geladen, je 5 s Nachladen |
 | Ziel | Zielhilfe bis 7° | Ziel 0,9 s im Blick halten |
+
+- **Kanone:** Die Läufe drehen in 0,25 s hoch, jede zweite Kugel leuchtet. Kugeln fallen durch die Schwerkraft, das Visier gleicht das aus.
+- **Rakete:** fällt 0,3 s vom Flügel, zündet, brennt 3,2 s und gleitet dann ohne Flamme und Rauch weiter. Je schneller sie ist, desto weiter werden ihre Kurven. Unter etwa 500 m geht sie öfter daneben.
+- **Bewusst nicht realistisch:** Zielhilfe, Trefferradius und die Verzögerung von Explosionsgeräuschen (höchstens 0,6 s).
 
 ## Drohnen
 100 Lebenspunkte, Rückkehr nach 8 s. Drei Zustände: Patrouille, Angriff, Ausweichen. Höchstens zwei greifen gleichzeitig an. Nach einem Neustart ist der Spieler 5 s geschützt.

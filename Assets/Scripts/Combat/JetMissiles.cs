@@ -8,7 +8,8 @@ namespace JetWars.Combat
 {
     /// <summary>
     /// Heat-seeking missiles: keep a drone near the reticle until the seeker has locked, then fire.
-    /// Missiles leave a smoke trail, accelerate and turn towards the target's predicted position.
+    /// A missile drops off the wing, lights its motor, burns for a few seconds and then coasts on,
+    /// slowing down. Its turns are limited by load, so they get wider with speed.
     /// Two rails reload independently. All objects are pooled.
     /// </summary>
     [RequireComponent(typeof(JetInputReader))]
@@ -30,15 +31,23 @@ namespace JetWars.Combat
         [SerializeField, Min(0.1f)] private float reloadTime = 5f;
         [SerializeField, Min(0f)] private float damage = 150f;
         [Tooltip("Top speed on top of the jet's speed at launch (m/s).")]
-        [SerializeField] private float extraSpeed = 420f;
-        [SerializeField] private float acceleration = 380f;
+        [SerializeField] private float extraSpeed = 480f;
+        [SerializeField] private float acceleration = 300f;
+        [Tooltip("Seconds of free fall before the motor lights.")]
+        [SerializeField, Min(0f)] private float dropTime = 0.32f;
+        [SerializeField, Min(0.1f)] private float burnTime = 3.2f;
+        [Tooltip("Fraction of its speed a missile loses per second once the motor is out.")]
+        [SerializeField, Min(0f)] private float coastDrag = 0.09f;
+        [Tooltip("Highest turn rate (deg/s), reached only at low speed.")]
         [SerializeField] private float turnRate = 85f;
+        [Tooltip("Load factor the airframe can pull (g). Limits the turn rate at high speed.")]
+        [SerializeField, Min(1f)] private float maxLoadG = 50f;
         [SerializeField] private float proximityRadius = 14f;
         [SerializeField] private float lifeTime = 9f;
 
         private const int Rails = 2;
         private const int PoolSize = 6;
-        private const float TrailSeconds = 3.2f;
+        private const float TrailSeconds = 1.4f;
         private static readonly Vector3[] RailPositions = { new Vector3(-3.4f, -0.9f, 0f), new Vector3(3.4f, -0.9f, 0f) };
 
         public PracticeTarget Target { get; private set; }
@@ -53,9 +62,13 @@ namespace JetWars.Combat
         {
             public GameObject Go;
             public GameObject Body;
+            public GameObject Exhaust;
             public TrailRenderer Trail;
             public PracticeTarget Target;
             public Vector3 Direction;
+            public Vector3 Drift;
+            public float SmokeCarry;
+            public bool Burning;
             public float Speed;
             public float TopSpeed;
             public float Age;
@@ -109,16 +122,26 @@ namespace JetWars.Combat
                 AddPart(body.transform, PrimitiveType.Cube, new Vector3(0f, 0f, -1.35f), new Vector3(1.3f, 0.05f, 0.6f), Quaternion.identity, bodyMaterial);
                 AddPart(body.transform, PrimitiveType.Cube, new Vector3(0f, 0f, -1.35f), new Vector3(0.05f, 1.3f, 0.6f), Quaternion.identity, bodyMaterial);
                 // Crossed quads read as a flame from every side.
-                AddPart(body.transform, PrimitiveType.Quad, new Vector3(0f, 0f, -3f), new Vector3(3.4f, 3.4f, 1f), Quaternion.identity, flameMaterial);
-                AddPart(body.transform, PrimitiveType.Quad, new Vector3(0f, 0f, -3.6f), new Vector3(5f, 1.5f, 1f), Quaternion.Euler(0f, 90f, 0f), flameMaterial);
+                GameObject exhaust = new GameObject("Exhaust");
+                exhaust.transform.SetParent(body.transform, false);
+                exhaust.transform.localPosition = new Vector3(0f, 0f, -1.7f);
+                AddPart(exhaust.transform, PrimitiveType.Quad, new Vector3(0f, 0f, -1f), new Vector3(3f, 3f, 1f), Quaternion.identity, flameMaterial);
+                AddPart(exhaust.transform, PrimitiveType.Quad, new Vector3(0f, 0f, -3f), new Vector3(8f, 1.3f, 1f), Quaternion.Euler(0f, 90f, 0f), flameMaterial);
+                AddPart(exhaust.transform, PrimitiveType.Quad, new Vector3(0f, 0f, -3f), new Vector3(8f, 1.3f, 1f), Quaternion.Euler(90f, 90f, 0f), flameMaterial);
+                Light glow = exhaust.AddComponent<Light>();
+                glow.type = LightType.Point;
+                glow.color = new Color(1f, 0.7f, 0.4f);
+                glow.range = 45f;
+                glow.intensity = 30f;
+                glow.shadows = LightShadows.None;
 
                 TrailRenderer trail = go.AddComponent<TrailRenderer>();
                 trail.sharedMaterial = smokeMaterial;
                 trail.time = TrailSeconds;
-                trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(0.15f, 2.4f), new Keyframe(1f, 6.5f));
+                trail.widthCurve = new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.2f, 1.6f), new Keyframe(1f, 3f));
                 Gradient fade = new Gradient();
                 fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.82f, 0.84f, 0.88f), 1f) },
-                    new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.6f, 0.4f), new GradientAlphaKey(0f, 1f) });
+                    new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.4f, 0.4f), new GradientAlphaKey(0f, 1f) });
                 trail.colorGradient = fade;
                 trail.minVertexDistance = 6f;
                 trail.alignment = LineAlignment.View;
@@ -127,7 +150,7 @@ namespace JetWars.Combat
                 trail.receiveShadows = false;
                 trail.emitting = false;
                 go.SetActive(false);
-                _pool[i] = new Missile { Go = go, Body = body, Trail = trail };
+                _pool[i] = new Missile { Go = go, Body = body, Exhaust = exhaust, Trail = trail };
             }
         }
 
@@ -226,7 +249,10 @@ namespace JetWars.Combat
             float jetSpeed = _rb != null ? _rb.linearVelocity.magnitude : 0f;
             missile.Target = IsLocked ? Target : null;
             missile.Direction = transform.forward;
-            missile.Speed = jetSpeed + 25f;
+            missile.Speed = jetSpeed;
+            missile.Drift = transform.up * -7f; // pushed off the pylon
+            missile.SmokeCarry = 0f;
+            missile.Burning = false;
             missile.TopSpeed = jetSpeed + extraSpeed;
             missile.Age = 0f;
             missile.Flying = true;
@@ -234,8 +260,9 @@ namespace JetWars.Combat
             missile.Body.SetActive(true);
             missile.Go.SetActive(true);
             missile.Trail.Clear();
-            missile.Trail.emitting = true;
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayMissileLaunch(position);
+            missile.Trail.emitting = false;
+            missile.Exhaust.SetActive(false);
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayMissileRelease(position);
         }
 
         private void Fly(Missile missile, float dt)
@@ -246,12 +273,14 @@ namespace JetWars.Combat
             PracticeTarget target = missile.Target;
             if (target != null && !target.IsAlive) target = missile.Target = null;
 
-            missile.Speed = Mathf.MoveTowards(missile.Speed, missile.TopSpeed, acceleration * dt);
-            // Clear the wing before steering.
-            if (target != null && missile.Age > 0.2f)
+            UpdateMotor(missile, position, dt);
+            float sinceIgnition = missile.Age - dropTime;
+            if (target != null && sinceIgnition > 0f)
             {
+                // The fins need a moment to bite, so the missile curves in instead of snapping round.
+                float rate = MissileGuidance.TurnRateAt(missile.Speed, maxLoadG, turnRate) * Mathf.Clamp01(sinceIgnition / 0.4f);
                 Vector3 toTarget = target.transform.position - position;
-                if (!MissileGuidance.TrySteer(ref missile.Direction, toTarget, target.Velocity, missile.Speed, turnRate, dt))
+                if (!MissileGuidance.TrySteer(ref missile.Direction, toTarget, target.Velocity, missile.Speed, rate, dt))
                 {
                     missile.Target = target = null; // overshot
                 }
@@ -260,7 +289,7 @@ namespace JetWars.Combat
             float distance = missile.Speed * dt;
             if (target != null && MissileGuidance.PassesWithin(missile.Direction, distance, target.transform.position - position, proximityRadius))
             {
-                Hit(missile, target, target.transform.position);
+                Hit(missile, target, position + MissileGuidance.ClosestApproach(missile.Direction, distance, target.transform.position - position));
                 return;
             }
             if (Physics.Raycast(position, missile.Direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
@@ -270,8 +299,40 @@ namespace JetWars.Combat
                 return;
             }
 
-            missile.Go.transform.SetPositionAndRotation(position + missile.Direction * distance, Quaternion.LookRotation(missile.Direction));
+            Vector3 next = position + missile.Direction * distance + missile.Drift * dt;
+            missile.Go.transform.SetPositionAndRotation(next, Quaternion.LookRotation(missile.Direction));
+            if (missile.Burning && CombatFx.Instance != null) CombatFx.Instance.PlayMissileSmoke(position, next, ref missile.SmokeCarry);
             if (missile.Age > lifeTime) Retire(missile);
+        }
+
+        /// <summary>Free fall, then thrust, then coasting without flame or smoke.</summary>
+        private void UpdateMotor(Missile missile, Vector3 position, float dt)
+        {
+            if (missile.Age < dropTime)
+            {
+                missile.Drift += Vector3.down * (Ballistics.Gravity * dt);
+                return;
+            }
+
+            missile.Drift *= Mathf.Exp(-4f * dt);
+            bool burning = missile.Age < dropTime + burnTime;
+            if (burning != missile.Burning)
+            {
+                missile.Burning = burning;
+                missile.Exhaust.SetActive(burning);
+                missile.Trail.emitting = burning;
+                if (burning && JetAudio.Instance != null) JetAudio.Instance.PlayMissileIgnition(position);
+            }
+
+            if (burning)
+            {
+                missile.Speed = Mathf.MoveTowards(missile.Speed, missile.TopSpeed, acceleration * dt);
+                missile.Exhaust.transform.localScale = new Vector3(1f, 1f, Random.Range(0.8f, 1.2f));
+            }
+            else
+            {
+                missile.Speed *= Mathf.Exp(-coastDrag * dt);
+            }
         }
 
         private void Hit(Missile missile, PracticeTarget target, Vector3 point)
@@ -279,9 +340,10 @@ namespace JetWars.Combat
             missile.Go.transform.position = point; // the smoke reaches the explosion
             bool destroyed = target != null && target.IsAlive && target.TakeHit(damage);
             if (target != null && gun != null) gun.RegisterHit(destroyed);
+            // The warhead bursts beside the drone; a destroyed drone adds its own explosion and sound.
+            if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(point, destroyed ? 0.45f : 0.7f);
             if (!destroyed)
             {
-                if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(point, 0.7f);
                 if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(point);
             }
             Retire(missile);
@@ -290,6 +352,7 @@ namespace JetWars.Combat
         private static void Retire(Missile missile)
         {
             missile.Flying = false;
+            missile.Burning = false;
             missile.Target = null;
             missile.Body.SetActive(false);
             missile.Trail.emitting = false;
