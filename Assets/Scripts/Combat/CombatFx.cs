@@ -175,7 +175,22 @@ namespace JetWars.Combat
                     Emit(_smoke, position + dir * 2f * scale, velocity, Random.Range(6f, 11f) * scale,
                         Random.Range(0.9f, 1.6f), new Color(0.2f, 0.19f, 0.18f, 0.55f));
                 }
+                // A dark cloud stays behind for a few seconds and marks where the drone went down.
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 dir = Random.insideUnitSphere;
+                    Emit(_smoke, position + dir * 5f * scale, dir * 3f + Vector3.up * 2.5f, Random.Range(11f, 19f) * scale,
+                        Random.Range(3f, 5.5f), new Color(0.13f, 0.125f, 0.12f, 0.5f));
+                }
             }
+        }
+
+        /// <summary>One puff of fire and black smoke behind a falling wreck.</summary>
+        public void PlayWreckSmoke(Vector3 position, Vector3 velocity)
+        {
+            if (_fire == null || _smoke == null) return;
+            Emit(_fire, position, velocity * 0.7f + Random.insideUnitSphere * 3f, Random.Range(3f, 5.5f), Random.Range(0.2f, 0.4f), new Color(1f, 0.8f, 0.55f, 1f));
+            Emit(_smoke, position, velocity * 0.12f + Random.insideUnitSphere * 2f, Random.Range(5f, 9f), Random.Range(2.2f, 3.6f), new Color(0.1f, 0.095f, 0.09f, 0.6f));
         }
 
         /// <summary>Small spark shower where a round hits a drone or the world.</summary>

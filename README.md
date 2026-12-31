@@ -4,7 +4,7 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.10 – Design-Pass)**. Ein detailierter
+Aktueller Stand: **Flugprototyp (v0.18 – Raketen und Licht)**. Ein detailierter
 Platzhalter-Jet fliegt über eine Testlandschaft mit Gitterboden, Landebahn, Landmarken,
 Toren und Wolken, schießt mit Mündungsfeuer, Rückstoß und Kanonensound auf
 Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
@@ -36,24 +36,26 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Nase hoch / Steigen | `S` | Linker Stick runter |
 | Links kurven | `A` halten | Linker Stick links |
 | Rechts kurven | `D` halten | Linker Stick rechts |
-| Rolle links (360°, Barrel Roll) | `A` doppelt tippen oder `Q` | D-Pad links |
-| Rolle rechts (360°, Barrel Roll) | `D` doppelt tippen oder `E` | D-Pad rechts |
+| Rolle links (360°, Barrel Roll) | `Q` | D-Pad links |
+| Rolle rechts (360°, Barrel Roll) | `E` | D-Pad rechts |
 | Rolle abbrechen (manuell weitersteuern) | Gegenrichtung (`A`/`D`, `Q`/`E`) oder Roll-Taste erneut | D-Pad-Gegenrichtung / erneut |
 | Roll-Modus: Bank-Assist / Manuell | `C` | `LB` |
 | Feuer (Bordkanone) | Linke Maustaste | `RT` |
+| Rakete (Ziel im Blick halten, bis die Raute rot ist) | `Leertaste` / `F` / mittlere Maustaste | `A` |
 | Zielen (Zoom + enges Fadenkreuz) | Rechte Maustaste | `LT` |
 | Nachbrenner | `Shift` | `RB` |
 | Luftbremse (halten) | `X` | `B` |
 | Reset (Spawn) | `R` | Start |
 | Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
+| Bildschirmfoto nach `Logs/DesignShots` | `F12` | – |
 
 - **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den
   Nachbrenner dazu.
-- **A/D kurvt, nicht nur rollt**: Der Jet legt sich in die Kurve (bis 60° Schräglage) und
+- **A/D kurvt, nicht nur rollt**: Der Jet legt sich in die Kurve (bis 68° Schräglage) und
   dreht sich von selbst in die Richtung; lässt du `A`/`D` los, richtet er sich wieder gerade.
   Mit `S` ziehst du die Kurve enger.
-- **Rolle / Barrel Roll**: `A` oder `D` zweimal schnell hintereinander tippen (oder `Q`/`E`)
+- **Rolle / Barrel Roll**: `Q` (links) oder `E` (rechts) drücken
   rollt den Jet einmal komplett um die Längsachse (360° in ca. 1,3 s) und fängt ihn exakt
   waagerecht wieder ab. Während der Rolle kurvt der Jet nicht mit; `S` oder `W` gedrückt
   halten macht daraus eine enge Fassrolle bzw. einen Looping mit Rolle.
@@ -76,7 +78,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
     bewusst Messerflug (90°), Rückenflug (180°) oder beliebige Schräglagen halten und
     daraus kurven – der Bank-to-Turn-Effekt wirkt weiterhin über die tatsächliche
     Schräglage, bei Rückenflug also in die entgegengesetzte Richtung. Eine 360°-Rolle
-    lässt sich auch hier per Doppeltipp/`Q`/`E` starten und jederzeit unterbrechen; der
+    lässt sich auch hier per `Q`/`E` starten und jederzeit unterbrechen; der
     Modus-Wechsel bricht eine laufende Rolle sofort ab und übergibt die Kontrolle.
 - **Luftbremse (`X` / Gamepad `B`) – Energie & Tempo als Skill**: Gedrückt halten bremst
   den Jet kräftig (`Airbrake Deceleration`, Standard 45 m/s² bei hoher Fahrt, nimmt
@@ -119,7 +121,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   baut einen Tunnelblick mit leichtem Autoritätsverlust auf, der sich nach dem Nachlassen
   wieder auflöst.
 - **Eingabe** (`Assets/Scripts/Flight/JetInputReader.cs`): WASD, Maus für Feuer/Zielen,
-  Nachbrenner, Luftbremse, Modus-Umschaltung; Doppeltipp auf `A`/`D` oder `Q`/`E` für die
+  Nachbrenner, Luftbremse, Modus-Umschaltung; `Q`/`E` für die
   Rolle, D-Pad am Gamepad; alles auch per Gamepad.
 - **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
   15 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
@@ -134,10 +136,16 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Mündungsfeuer mit Punktlicht, Funken und Rauch, einen leichten Kamerarückstoß
   (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
   haben eigene Sounds mit Entfernungsdämpfung.
-- **Übungsziele** (`Assets/Scripts/Combat/PracticeTarget.cs`): 12 schwebende Drohnen
-  entlang der Strecke ab dem Start, mit Leuchtkern und roten Flügeln. Treffer lassen sie
-  weiß aufblitzen und kosten Leben (100 LP, 12 Schaden pro Kugel ≈ 9 Treffer); bei 0
-  explodieren sie (Feuerball, Funken, Rauch) und erscheinen nach 4 s neu.
+- **Drohnen** (`Assets/Scripts/Combat/PracticeTarget.cs`, `DroneBrain.cs`): 12 Drohnen mit
+  100 LP (≈ 9 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens drei
+  gleichzeitig, kurze Feuerstöße mit Vorhalt) und schlagen nach einem Treffer Haken. Wer
+  geradeaus fliegt, wird getroffen; wer kurvt, weicht den Schüssen aus. `Fights Back` am
+  `DroneBrain` schaltet die Angriffe ab.
+- **Eigener Rumpf** (`Assets/Scripts/Combat/JetHealth.cs`, `EnemyFire.cs`): 100 LP, repariert
+  sich nach 6 s ohne Treffer. Bei 0 explodiert der Jet und startet nach 2 s neu, danach
+  5 s Schutz.
+- **Tempogefühl** (`Assets/Scripts/Flight/JetSpeedFx.cs`, `JetAudio`): Kondensstreifen an den
+  Flügelspitzen ab etwa 3 g, Luftschlieren ab 800 km/h, Windrauschen, Nachbrenner-Grollen.
 - **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer,
   Partikel-Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
@@ -149,17 +157,18 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (keine externen Dateien nötig): Turbinen-Dröhnen mit Schub- und Nachbrenner-Pitch,
   Luftbremse-Rauschen, Kanonenschuss, Treffer-Ping und Explosionsrumble. Das Paket
   `com.unity.modules.audio` ist aktiviert; Lautstärken sind im Inspector mischbar.
-- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Hitze,
-  G-Last (`G`-Leiste, grün bis 5,5 g, gelb bis 7,5 g, rot darüber), Fadenkreuz
-  mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), `ROLL`-Anzeige während einer Rolle,
-  `LOCK`-Klammern um das verfolgte Ziel, `MANUAL ROLL`-Modusanzeige, Warnungen
-  `AIRBRAKE` und `G-BLACKOUT`-Warnung, Tunnelblick-Vignette bei Schwarzwerden,
-  Warnungen (PULL UP / STALL), Hilfe (`F1`).
+- **HUD** (`Assets/Scripts/UI/FlightHud.cs`): Tempo- und Höhenskala neben dem Fadenkreuz,
+  Kompassband oben, künstlicher Horizont mit Nicklinien, Rohrhitze unter dem Fadenkreuz,
+  Rumpf/Schub/G unten links, Radar (3 km) unten rechts. Angreifer sind rot und größer
+  markiert, außerhalb des Bildes zeigt ein Pfeil auf sie; bei Treffern zeigt ein Balken die
+  Richtung des Schützen. Hilfe (`F1`) blendet sich nach 10 s aus.
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
 - **Szene**: 9 km × 9 km Landschaftsboden (Wiesen, Felder, feines 25-m-Raster als
   Tempo-Referenz), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
-  110 Beton-Landmarken mit Textur, 5 Tore, Wolkenbänke, Sonne, Nebel, Bloom.
+  drei Großstädte im Stil von New York, Berlin und London mit Wahrzeichen, Flüssen und Verkehr,
+  vier Vororte, 15 Dörfer, Höfe, Hügel und Berge (Aufprall zerstört den Jet), Wälder,
+  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, 5 Tore, Wolkenbänke, Sonne, Nebel, Bloom.
 - **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
   prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
   Höhen- und Seitenleitwerken, seitlichen Lufteinläufen, Zwillingsdüsen und Kanonenrohren.
@@ -174,15 +183,23 @@ Assets/
   Art/Meshes/SM_PlayerJet.asset generiertes Jet-Mesh
   Editor/PrototypeSceneBuilder.cs  baut Materialien, Mesh, Prefabs und Szene
   Editor/JetMeshFactory.cs      Low-Poly-Jet- und Flammen-Geometrie
-  Editor/WorldMeshFactory.cs    Bergkulisse
+  Editor/WorldMeshFactory.cs    Bergkulisse und Wolken
+  Editor/StructureMeshFactory.cs Fliegerhorst, Tore, Bausteine für Gebäude
+  Editor/CityMeshFactory.cs     Straßenraster, Häuserblöcke je Stadtstil, Verkehr, Wälder
+  Editor/Landscape.cs           Geländehöhen, Flussbetten, Waldverteilung
+  Editor/CountrysideFactory.cs  Dörfer, Höfe, Wälder, Windräder, Burg
+  Editor/SurfacePainter.cs      Texturen für Fassaden, Läden, Jet, Bäume, Wasser
+  Editor/CityLandmarks.cs       Hochhaustypen und Wahrzeichen
+  Editor/MeshSimplifier.cs      meshoptimizer-Anbindung (vereinfacht die Berge)
+  ThirdParty/                   FastNoiseLite (MIT), meshoptimizer (MIT)
   Editor/DesignShotTool.cs      Vergleichs-Screenshots nach Logs/DesignShots
   Prefabs/PlayerJet.prefab      Platzhalter-Jet
   Prefabs/PracticeTarget.prefab Übungsdrohne
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
     Audio/    JetAudio (prozedurale Sounds)
-    Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual
-    Combat/   JetGun, PracticeTarget, CombatFx
+    Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
+    Combat/   JetGun, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
     Cameras/  ChaseCamera
     UI/       FlightHud
   Settings/   URP-Konfiguration (nicht löschen)
@@ -195,7 +212,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **JetFlightModel**: `Pitch Rate`, `Max Bank Angle`, `Max Roll Rate`, `Bank Roll Gain`,
   `Bank To Turn Rate`, `Rotation Response`, `Velocity Align Rate`, `Top Speed`,
   `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`,
-  `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 320),
+  `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 430),
   `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
   `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
   `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4),
@@ -204,15 +221,17 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   bei Dauerhalten oberhalb der Stallgeschwindigkeit),
   `Airbrake Turn Boost` (Nick-/Kurven-Boost beim Bremsen, Standard 1,3),
   `Airbrake Align Boost` (schnellere Ausrichtung der Flugbahn, Standard 1,4),
-  `Blackout Start G` (Schwellwert, Standard 6), `Blackout Build Rate` (Aufbau pro Sekunde,
-  Standard 0,35), `Blackout Recovery Rate` (Erholung pro Sekunde, Standard 0,8),
-  `Blackout Pitch Penalty` (Nick-Verlust bei 100 %, Standard 0,25).
-- **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, `Roll Double Tap Window`
-  (Sekunden, Standard 0,3; 0 = Doppeltipp aus), Gamepad-Deadzone.
+  `Blackout Start G` (Schwellwert, Standard 7,4), `Blackout Build Rate` (Aufbau pro Sekunde,
+  Standard 0,25), `Blackout Recovery Rate` (Erholung pro Sekunde, Standard 0,8),
+  `Blackout Pitch Penalty` (Nick-Verlust bei 100 %, Standard 0,1),
+  `Direct Turn Rate` (sofortiges Gieren mit A/D, Standard 16), `Aim Pitch Scale` / `Aim Bank Scale`
+  (feinere Steuerung beim Zielen), `Steer Assist Rate` / `Steer Assist Gain` (Zielhilfe, 0 = aus).
+- **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, `Key Start Deflection` /
+  `Key Ramp Time` (kurzer Tipp = kleine Korrektur, Halten = voller Ausschlag), Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
   `Tracer Width`, `Tracer Time`, `Damage Per Round`, `Heat Per Round`,
   `Cooling Per Second`, `Overheat Recovery`, `Reticle Viewport Y`, `Convergence Distance`,
-  `Aim Assist Angle`, `Max Aim Range`, `Target Radius`.
+  `Aim Assist Angle`, `Max Aim Range`, `Target Radius`, `Hit Radius` (Beinahe-Treffer zählen).
 - **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
@@ -236,7 +255,14 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 7. Flugdynamik V: Luftbremse für Energie-/Tempo-Skill und G-Blackout (Tunnelblick + Autoritätsverlust). – erledigt (v0.8)
 8. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik. – erledigt (v0.9)
 9. Design-Pass: Landschaft, Berge, Wolken, Flammen, Zielmarker, ruhigere Kamera. – erledigt (v0.10)
-10. HUD-Neugestaltung, Drohnen mit Gegenwehr.
-11. Baukasten für Jets (Prefab-Teile) + Hangar.
-12. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-13. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+10. Neues HUD, Drohnen mit Gegenwehr, Gebäude, Tempogefühl. – umgesetzt (v0.11)
+11. Direktere Steuerung, Zielhilfe, Großstadt mit Straßennetz. – umgesetzt (v0.12)
+12. New York, London und Berlin mit Wahrzeichen. – umgesetzt (v0.13)
+13. Hügelige Landschaft mit Dörfern und Wäldern. – umgesetzt (v0.14)
+14. Neuer Jet, Fassaden mit Relief, Läden, Dachaufbauten, texturierte Bäume, FPS-Anzeige. – umgesetzt (v0.15)
+15. Runde, verdrehte und gestufte Hochhäuser, Erker, gewachsene Stadtränder. – umgesetzt (v0.16)
+16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
+17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
+18. Baukasten für Jets (Prefab-Teile) + Hangar.
+19. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+20. Fraktionen, Eroberung, Missionen, Wingmen, Progression.

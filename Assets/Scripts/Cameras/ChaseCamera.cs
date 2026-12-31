@@ -20,9 +20,9 @@ namespace JetWars.Cameras
         [SerializeField] private float lookAhead = 80f;
 
         [Header("Smoothing")]
-        [SerializeField] private float positionSmoothTime = 0.12f;
+        [SerializeField] private float positionSmoothTime = 0.09f;
         [Tooltip("How quickly the camera rotation catches up (higher = tighter).")]
-        [SerializeField] private float rotationSharpness = 10f;
+        [SerializeField] private float rotationSharpness = 14f;
         [Tooltip("0 = camera stays perfectly level, 1 = camera rolls fully with the jet.")]
         [SerializeField, Range(0f, 1f)] private float rollFollow = 0.25f;
 
@@ -33,6 +33,8 @@ namespace JetWars.Cameras
         [Tooltip("Extra degrees of FOV per m/s of speed.")]
         [SerializeField] private float fovPerSpeed = 0.03f;
         [SerializeField] private float maxSpeedForFov = 500f;
+        [Tooltip("Extra degrees of FOV while the afterburner is lit (not while aiming).")]
+        [SerializeField, Range(0f, 15f)] private float afterburnerFov = 5f;
         [SerializeField] private float fovSharpness = 6f;
 
         [Header("G-force")]
@@ -61,6 +63,8 @@ namespace JetWars.Cameras
         private float _recoilImpulse;
 
         public Transform Target => target;
+        /// <summary>How far the settled camera looks below the jet's nose direction (degrees).</summary>
+        public float DownAngle => Mathf.Atan2(offset.y, lookAhead - offset.z) * Mathf.Rad2Deg;
 
         public void SetTarget(Transform newTarget)
         {
@@ -151,6 +155,8 @@ namespace JetWars.Cameras
             float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;
             bool aiming = _input != null && _input.AimHeld;
             float targetFov = aiming ? aimFov + speedFov * 0.25f : baseFov + speedFov;
+
+            if (!aiming && _flight != null && _flight.AfterburnerActive) targetFov += afterburnerFov;
 
             // Optional tunnel vision; off by default because it reads as an unwanted zoom.
             float gStress = _flight != null ? Mathf.Clamp01((_flight.GLoad - 4f) / 5f) : 0f;

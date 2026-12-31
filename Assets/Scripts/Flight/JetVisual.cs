@@ -19,7 +19,7 @@ namespace JetWars.Flight
 
         [Header("Look")]
         [SerializeField] private float cruiseFlameLength = 0.65f;
-        [SerializeField] private float afterburnerFlameLength = 1.7f;
+        [SerializeField] private float afterburnerFlameLength = 2.6f;
         [SerializeField] private float flickerAmount = 0.12f;
         [SerializeField] private float lengthSharpness = 10f;
         [SerializeField] private Color cruiseFlameColor = new Color(1f, 0.42f, 0.10f);

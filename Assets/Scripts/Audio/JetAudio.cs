@@ -27,6 +27,10 @@ namespace JetWars.Audio
         [SerializeField, Range(0f, 1f)] private float masterVolume = 0.75f;
         [SerializeField, Range(0f, 1f)] private float engineVolume = 0.28f;
         [SerializeField, Range(0f, 1f)] private float brakeVolume = 0.18f;
+        [Tooltip("Air rushing past; grows with speed and G-load.")]
+        [SerializeField, Range(0f, 1f)] private float windVolume = 0.3f;
+        [Tooltip("Low rumble while the afterburner is lit.")]
+        [SerializeField, Range(0f, 1f)] private float afterburnerVolume = 0.4f;
         [SerializeField, Range(0f, 1f)] private float gunVolume = 0.42f;
         [SerializeField, Range(0f, 1f)] private float impactVolume = 0.28f;
         [SerializeField, Range(0f, 1f)] private float explosionVolume = 0.62f;
@@ -35,8 +39,11 @@ namespace JetWars.Audio
         private AudioClip _gunClip;
         private AudioClip _impactClip;
         private AudioClip _explosionClip;
+        private AudioClip _toneClip;
         private AudioSource _engineSource;
         private AudioSource _brakeSource;
+        private AudioSource _windSource;
+        private AudioSource _burnerSource;
         private AudioSource[] _voices;
         private GameObject _voiceRoot;
         private int _nextVoice;
@@ -59,8 +66,19 @@ namespace JetWars.Audio
             _impactClip = CreateClip("SFX_Impact", BuildImpact(sampleRate), sampleRate);
             _explosionClip = CreateClip("SFX_Explosion", BuildExplosion(sampleRate), sampleRate);
 
+            float[] tone = new float[Mathf.RoundToInt(0.07f * sampleRate)];
+            for (int i = 0; i < tone.Length; i++)
+            {
+                float edge = Mathf.Clamp01(Mathf.Min(i, tone.Length - 1 - i) / (0.008f * sampleRate));
+                tone[i] = Mathf.Sin(i * 2f * Mathf.PI * 1150f / sampleRate) * 0.5f * edge;
+            }
+            _toneClip = CreateClip("SFX_Seeker", tone, sampleRate);
+
             _engineSource = CreateLoop("EngineLoop", CreateClip("SFX_Engine", BuildEngineLoop(sampleRate), sampleRate), engineVolume * masterVolume);
             _brakeSource = CreateLoop("AirbrakeLoop", CreateClip("SFX_Airbrake", BuildAirbrakeLoop(sampleRate), sampleRate), 0f);
+
+            _windSource = CreateLoop("WindLoop", CreateClip("SFX_Wind", BuildNoiseLoop(sampleRate, 606, 0.1f, 2.2f), sampleRate), 0f);
+            _burnerSource = CreateLoop("AfterburnerLoop", CreateClip("SFX_Afterburner", BuildNoiseLoop(sampleRate, 707, 0.025f, 5f), sampleRate), 0f);
 
             // Every voice needs its own object outside the jet: PlayOneShot moves it to the sound's
             // position, and a voice on the jet itself would teleport the jet to every hit.
@@ -100,6 +118,21 @@ namespace JetWars.Audio
                 _engineSource.volume = Mathf.Clamp01(masterVolume * engineVolume * Mathf.Lerp(0.45f, 1f, throttle) * (afterburner ? 1.35f : 1f));
             }
 
+            if (_windSource != null)
+            {
+                float rush = Mathf.Clamp01((flight.ForwardSpeed - 90f) / 330f);
+                float strain = Mathf.Clamp01((flight.GLoad - 3f) / 6f);
+                _windSource.pitch = 0.75f + rush * 0.7f + strain * 0.2f;
+                _windSource.volume = Mathf.Clamp01(masterVolume * windVolume * (rush * rush + strain * 0.5f));
+            }
+
+            if (_burnerSource != null)
+            {
+                // Quick ignition, softer shutdown.
+                float target = afterburner ? masterVolume * afterburnerVolume : 0f;
+                _burnerSource.volume = Mathf.MoveTowards(_burnerSource.volume, target, Time.deltaTime * (afterburner ? 3f : 0.8f));
+            }
+
             if (_brakeSource != null)
             {
                 float speedFactor = Mathf.Clamp01(flight.ForwardSpeed / 140f);
@@ -116,6 +149,13 @@ namespace JetWars.Audio
             PlayOneShot(_gunClip, position, masterVolume * gunVolume, UnityEngine.Random.Range(0.94f, 1.06f), 0.12f);
         }
 
+        /// <summary>Drone gunfire; fades with distance from the listener.</summary>
+        public void PlayEnemyShot(Vector3 position)
+        {
+            PlayOneShot(_gunClip, position, masterVolume * gunVolume * 0.7f * DistanceAttenuation(position, 260f),
+                UnityEngine.Random.Range(0.68f, 0.76f), 0.6f);
+        }
+
         /// <summary>Metallic strike ping; fades with distance from the listener.</summary>
         public void PlayImpact(Vector3 position, bool strong)
         {
@@ -130,6 +170,18 @@ namespace JetWars.Audio
             float attenuation = DistanceAttenuation(position, 1400f);
             PlayOneShot(_explosionClip, position, masterVolume * explosionVolume * attenuation,
                 UnityEngine.Random.Range(0.9f, 1.1f), 0.45f);
+        }
+
+        /// <summary>Missile leaving the rail: a short, bright roar.</summary>
+        public void PlayMissileLaunch(Vector3 position)
+        {
+            PlayOneShot(_explosionClip, position, masterVolume * explosionVolume * 0.6f, UnityEngine.Random.Range(1.7f, 1.9f), 0.2f);
+        }
+
+        /// <summary>Quiet beep of the missile seeker, higher once locked.</summary>
+        public void PlaySeekerTone(bool locked)
+        {
+            PlayOneShot(_toneClip, transform.position, masterVolume * (locked ? 0.16f : 0.09f), locked ? 1.5f : 1f, 0f);
         }
 
         private float DistanceAttenuation(Vector3 position, float range)
@@ -272,6 +324,23 @@ namespace JetWars.Audio
                 float noise = (float)(rng.NextDouble() * 2f - 1f);
                 lp = Mathf.Lerp(lp, noise, 0.12f);
                 data[i] = Mathf.Clamp((drone + whine + lp * 0.35f) * 0.85f, -1f, 1f);
+            }
+            return CloseLoop(data, length, overlap);
+        }
+
+        /// <summary>Seamless low-passed noise; a smaller cutoff sounds deeper.</summary>
+        private static float[] BuildNoiseLoop(int sampleRate, int seed, float cutoff, float gain)
+        {
+            int length = sampleRate * 2;
+            int overlap = Mathf.RoundToInt(0.1f * sampleRate);
+            float[] data = new float[length + overlap];
+            System.Random rng = new System.Random(seed);
+            float first = 0f, second = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                first = Mathf.Lerp(first, (float)(rng.NextDouble() * 2f - 1f), cutoff);
+                second = Mathf.Lerp(second, first, cutoff * 2f);
+                data[i] = Mathf.Clamp(second * gain, -1f, 1f);
             }
             return CloseLoop(data, length, overlap);
         }

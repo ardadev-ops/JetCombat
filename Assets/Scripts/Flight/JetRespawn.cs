@@ -26,6 +26,8 @@ namespace JetWars.Flight
         [SerializeField] private ChaseCamera chaseCamera;
 
         public int RespawnCount { get; private set; }
+        /// <summary>Raised after every respawn, once the jet is at its spawn pose.</summary>
+        public event System.Action Respawned;
 
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
@@ -73,6 +75,7 @@ namespace JetWars.Flight
             flight.Teleport(position, rotation, spawnSpeed);
             if (chaseCamera != null) chaseCamera.SnapToTarget();
             RespawnCount++;
+            Respawned?.Invoke();
         }
     }
 }

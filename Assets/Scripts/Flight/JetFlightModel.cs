@@ -9,7 +9,7 @@ namespace JetWars.Flight
     /// - Climb bleeds speed, dives gain speed.
     /// - Velocity follows the nose with a slight lag; below stall speed the jet sinks.
     /// - Pitch/roll/yaw authority scales with speed.
-    /// - A roll maneuver (double-tap A/D, Q/E or D-pad) rolls a full 360 degrees and
+    /// - A roll maneuver (Q/E or D-pad) rolls a full 360 degrees and
     ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew.
     ///   Any new roll request or opposite bank input mid-roll interrupts the maneuver and
     ///   hands manual control back at the current bank angle (skill-based abort).
@@ -35,8 +35,8 @@ namespace JetWars.Flight
         [Tooltip("Thrust acceleration at zero throttle.")]
         [SerializeField] private float minThrustAcceleration = 2.5f;
         [Tooltip("Thrust acceleration at full throttle.")]
-        [SerializeField] private float maxThrustAcceleration = 36f;
-        [SerializeField] private float afterburnerAcceleration = 18f;
+        [SerializeField] private float maxThrustAcceleration = 60f;
+        [SerializeField] private float afterburnerAcceleration = 50f;
         [Tooltip("0 = gravity does not change speed, 1 = full energy exchange (climb costs speed, dive gains speed).")]
         [SerializeField, Range(0f, 1f)] private float gravityInfluence = 0.7f;
         [Tooltip("Below this forward speed the jet loses authority and starts to sink.")]
@@ -45,15 +45,15 @@ namespace JetWars.Flight
 
         [Header("Handling")]
         [Tooltip("Pitch rate at full deflection and full speed (deg/s).")]
-        [SerializeField] private float pitchRate = 80f;
+        [SerializeField] private float pitchRate = 95f;
         [Tooltip("Direct yaw rate from the gamepad's right stick (deg/s at full speed).")]
         [SerializeField] private float yawRate = 25f;
         [Tooltip("Bank angle commanded by holding A or D in assisted mode (degrees).")]
-        [SerializeField, Range(10f, 80f)] private float maxBankAngle = 60f;
+        [SerializeField, Range(10f, 80f)] private float maxBankAngle = 68f;
         [Tooltip("Maximum roll rate (deg/s). In assisted mode this is the bank-to-commanded-angle rate; in manual mode it is the direct roll rate from A/D.")]
-        [SerializeField] private float maxRollRate = 130f;
+        [SerializeField] private float maxRollRate = 210f;
         [Tooltip("How aggressively the jet rolls toward the commanded bank angle (assisted mode only).")]
-        [SerializeField] private float bankRollGain = 6.5f;
+        [SerializeField] private float bankRollGain = 8f;
         [Tooltip("Manual roll control: A/D rolls directly with no auto-level and no bank target. More skillful; release A/D to hold the current bank angle.")]
         [SerializeField] private bool manualRollControl;
         [Tooltip("Fraction of control authority that remains at zero speed.")]
@@ -61,19 +61,31 @@ namespace JetWars.Flight
         [Tooltip("Speed at which full control authority is reached.")]
         [SerializeField] private float fullAuthoritySpeed = 130f;
         [Tooltip("How quickly the commanded rotation rates are reached (higher = snappier).")]
-        [SerializeField] private float rotationResponse = 10f;
+        [SerializeField] private float rotationResponse = 15f;
 
         [Header("Assists")]
         [Tooltip("Turn rate at 60 degrees of bank (deg/s), so banking with A/D turns the jet.")]
-        [SerializeField] private float bankToTurnRate = 55f;
+        [SerializeField] private float bankToTurnRate = 72f;
         [Tooltip("How quickly the velocity vector swings behind the nose (per second).")]
-        [SerializeField] private float velocityAlignRate = 7f;
+        [SerializeField] private float velocityAlignRate = 10f;
+        [Tooltip("Direct yaw from A/D (deg/s). Moves the nose at once, before the bank has built up.")]
+        [SerializeField] private float directTurnRate = 16f;
+
+        [Header("Aiming")]
+        [Tooltip("Pitch authority while the aim button is held, for fine corrections.")]
+        [SerializeField, Range(0.2f, 1f)] private float aimPitchScale = 0.6f;
+        [Tooltip("Bank angle while the aim button is held, as a share of the normal bank.")]
+        [SerializeField, Range(0.2f, 1f)] private float aimBankScale = 0.65f;
+        [Tooltip("Fastest pull of the nose towards the tracked drone while firing or aiming (deg/s, 0 = off).")]
+        [SerializeField, Min(0f)] private float steerAssistRate = 24f;
+        [Tooltip("Pull per degree of error. Higher = sticks harder to the target.")]
+        [SerializeField, Min(0f)] private float steerAssistGain = 3.5f;
 
         [Header("Barrel Roll")]
         [Tooltip("Enable full 360-degree roll maneuvers.")]
         [SerializeField] private bool enableRollManeuver = true;
         [Tooltip("Roll rate during the maneuver in deg/s at full control authority.")]
-        [SerializeField] private float rollManeuverRate = 320f;
+        [SerializeField] private float rollManeuverRate = 430f;
         [Tooltip("Ease-out angle before the wings come level (degrees). Larger = softer stop.")]
         [SerializeField] private float rollManeuverEaseAngle = 60f;
 
@@ -93,13 +105,13 @@ namespace JetWars.Flight
 
         [Header("G-Blackout")]
         [Tooltip("G-load above which tunnel vision starts building.")]
-        [SerializeField] private float blackoutStartG = 6f;
+        [SerializeField] private float blackoutStartG = 7.4f;
         [Tooltip("How fast blackout reaches 100% while pulling above the start G (per second).")]
-        [SerializeField] private float blackoutBuildRate = 0.35f;
+        [SerializeField] private float blackoutBuildRate = 0.25f;
         [Tooltip("How fast blackout clears once the pull is eased (per second).")]
         [SerializeField] private float blackoutRecoveryRate = 0.8f;
         [Tooltip("Pitch authority lost at 100% blackout (0 = visual only).")]
-        [SerializeField, Range(0f, 0.6f)] private float blackoutPitchPenalty = 0.25f;
+        [SerializeField, Range(0f, 0.6f)] private float blackoutPitchPenalty = 0.1f;
 
         /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
@@ -124,6 +136,9 @@ namespace JetWars.Flight
         /// <summary>G-blackout level 0..1: builds above Blackout Start G, clears when easing off.&lt;/summary&gt;
         public float GBlackout { get; private set; }
 
+        /// <summary>Seconds by which the steering assist trails a moving target.</summary>
+        public float SteerAssistLag => steerAssistGain > 0.5f ? 1f / steerAssistGain : 0f;
+
         private Rigidbody _rb;
         private float _dragCoefficient;
 
@@ -141,6 +156,10 @@ namespace JetWars.Flight
         // angle left until the wings are level again (target is always a multiple of 360).
         private float _rollManeuverDirection;
         private float _rollManeuverRemaining;
+
+        private float _assistHeading;
+        private float _assistPitch;
+        private float _assistUntil = -1f;
 
         private void Awake()
         {
@@ -204,7 +223,9 @@ namespace JetWars.Flight
             float turnBoost = AirbrakeActive ? airbrakeTurnBoost : 1f;
             float blackoutAuthority = 1f - GBlackout * blackoutPitchPenalty;
 
-            float pitchTarget = input.Pitch * pitchRate * turnBoost * blackoutAuthority * authority;
+            float aimPitch = input.AimHeld ? aimPitchScale : 1f;
+            float bankCommand = maxBankAngle * (input.AimHeld ? aimBankScale : 1f);
+            float pitchTarget = input.Pitch * aimPitch * pitchRate * turnBoost * blackoutAuthority * authority;
 
             float rollTarget;
             if (_rollManeuverDirection != 0f)
@@ -225,7 +246,7 @@ namespace JetWars.Flight
             else
             {
                 // A/D commands a bank angle (A = left, D = right); no input commands wings level.
-                rollTarget = Mathf.Clamp((input.Roll * maxBankAngle - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
+                rollTarget = Mathf.Clamp((input.Roll * bankCommand - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
             }
 
             // Banking turns the jet. Fades out when the nose points steeply up or down,
@@ -235,7 +256,8 @@ namespace JetWars.Flight
             float bankToTurn = _rollManeuverDirection != 0f
                 ? 0f
                 : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnBoost * turnFactor;
-            float yawTarget = (input.Yaw * yawRate + bankToTurn) * authority;
+            float directTurn = _rollManeuverDirection != 0f ? 0f : input.Roll * directTurnRate * turnFactor;
+            float yawTarget = (input.Yaw * yawRate + bankToTurn + directTurn) * authority;
 
             float response = 1f - Mathf.Exp(-rotationResponse * dt);
             _pitchRateNow = Mathf.Lerp(_pitchRateNow, pitchTarget, response);
@@ -245,6 +267,7 @@ namespace JetWars.Flight
             _pitch += _pitchRateNow * dt;
             _roll += _rollRateNow * dt;
             _heading += _yawRateNow * dt;
+            ApplySteerAssist(dt);
 
             if (_rollManeuverDirection != 0f)
             {
@@ -332,6 +355,34 @@ namespace JetWars.Flight
         }
 
         /// <summary>
+        /// Asks the jet to ease its nose towards a heading and pitch (degrees, nose up positive).
+        /// The gun calls this every frame while a drone is tracked; it lapses on its own.
+        /// </summary>
+        public void RequestSteerAssist(float heading, float pitch)
+        {
+            _assistHeading = heading;
+            _assistPitch = pitch;
+            _assistUntil = Time.time + 0.1f;
+        }
+
+        private void ApplySteerAssist(float dt)
+        {
+            if (Time.time > _assistUntil || _rollManeuverDirection != 0f) return;
+            // Heading flips when the nose is near vertical or the jet is inverted in a loop.
+            if (Mathf.Cos(_pitch * Mathf.Deg2Rad) < 0.35f) return;
+
+            _heading += AssistStep(Mathf.DeltaAngle(_heading, _assistHeading), input.Roll) * dt;
+            _pitch += AssistStep(Mathf.DeltaAngle(_pitch, _assistPitch), input.Pitch) * dt;
+        }
+
+        /// <summary>Steering away from the target nearly switches the pull off: the player always wins.</summary>
+        private float AssistStep(float error, float playerInput)
+        {
+            float rate = Mathf.Clamp(error * steerAssistGain, -steerAssistRate, steerAssistRate);
+            return playerInput * error < -0.05f ? rate * 0.1f : rate;
+        }
+
+        /// <summary>
         /// Starts a full 360-degree roll in the given direction (-1 left, +1 right) that
         /// finishes wings level. If a roll is already running, any request interrupts it
         /// and returns to manual control instead, so a second press cancels a roll.
@@ -393,6 +444,7 @@ namespace JetWars.Flight
             _yawRateNow = 0f;
             _rollManeuverDirection = 0f;
             _rollManeuverRemaining = 0f;
+            _assistUntil = -1f;
             if (input != null) input.ConsumeRollRequest();
 
             Quaternion levelRotation = Quaternion.Euler(0f, _heading, 0f);

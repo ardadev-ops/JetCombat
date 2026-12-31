@@ -23,18 +23,18 @@ namespace JetWars.Combat
 
         [Header("Gun")]
         [Tooltip("Rounds per second (alternating between muzzles).")]
-        [SerializeField, Min(1f)] private float fireRate = 15f;
+        [SerializeField, Min(1f)] private float fireRate = 20f;
         [Tooltip("Extra speed of a round relative to the jet (m/s).")]
-        [SerializeField] private float muzzleVelocity = 950f;
+        [SerializeField] private float muzzleVelocity = 1200f;
         [SerializeField, Min(0f)] private float spreadDegrees = 0.2f;
-        [SerializeField, Min(0.1f)] private float tracerLifeTime = 1.3f;
+        [SerializeField, Min(0.1f)] private float tracerLifeTime = 1.8f;
 
         [Header("Damage")]
-        [SerializeField, Min(0f)] private float damagePerRound = 12f;
+        [SerializeField, Min(0f)] private float damagePerRound = 14f;
 
         [Header("Heat")]
         [Tooltip("Heat added by each round, in fraction of the heat bar (0..1).")]
-        [SerializeField, Min(0f)] private float heatPerRound = 0.046f;
+        [SerializeField, Min(0f)] private float heatPerRound = 0.031f;
         [Tooltip("Heat bar fraction that cools down per second. Applies while firing too.")]
         [SerializeField, Min(0f)] private float coolingPerSecond = 0.38f;
         [Tooltip("After overheating, the gun unlocks once heat has dropped to this fraction.")]
@@ -46,15 +46,17 @@ namespace JetWars.Combat
         [Tooltip("Distance at which rounds cross the reticle line when nothing is under the reticle (metres).")]
         [SerializeField] private float convergenceDistance = 700f;
         [Tooltip("A drone within this angle of the reticle is tracked automatically (degrees).")]
-        [SerializeField, Range(0f, 15f)] private float aimAssistAngle = 4f;
+        [SerializeField, Range(0f, 15f)] private float aimAssistAngle = 7f;
         [Tooltip("Maximum distance for target tracking and convergence (metres).")]
         [SerializeField] private float maxAimRange = 2500f;
         [Tooltip("Collision radius of a drone, used to measure its angular size for target tracking.")]
-        [SerializeField] private float targetRadius = 3.2f;
+        [SerializeField] private float targetRadius = 4.8f;
+        [Tooltip("Rounds passing a drone's centre within this distance count as hits (metres).")]
+        [SerializeField, Min(0f)] private float hitRadius = 7.5f;
 
         [Header("Tracer look")]
-        [SerializeField, Min(4)] private int poolSize = 64;
-        [SerializeField, Min(0.01f)] private float tracerWidth = 0.28f;
+        [SerializeField, Min(4)] private int poolSize = 80;
+        [SerializeField, Min(0.01f)] private float tracerWidth = 0.42f;
         [SerializeField, Min(0.01f)] private float tracerTime = 0.1f;
 
         /// <summary>Heat bar 0..1. At 1 the gun overheats and locks until it cools down.</summary>
@@ -134,6 +136,21 @@ namespace JetWars.Combat
             }
         }
 
+        /// <summary>Disabled while the jet is destroyed: drop rounds in flight and cool down.</summary>
+        private void OnDisable()
+        {
+            LockedTarget = null;
+            _heat = 0f;
+            _overheated = false;
+            _cooldown = 0f;
+            if (_pool == null) return;
+            for (int i = 0; i < _pool.Length; i++)
+            {
+                _pool[i].Active = false;
+                if (_pool[i].Go != null) _pool[i].Go.SetActive(false);
+            }
+        }
+
         private void OnDestroy()
         {
             if (_container != null) Destroy(_container.gameObject);
@@ -187,6 +204,7 @@ namespace JetWars.Combat
         /// </summary>
         private void UpdateAim()
         {
+            PracticeTarget previous = LockedTarget;
             LockedTarget = null;
             if (muzzles == null || muzzles.Length == 0) return;
 
@@ -221,6 +239,9 @@ namespace JetWars.Combat
                     // Angle from the reticle to the nearest edge of the drone's hull.
                     float lateral = (toTarget - ray.direction * along).magnitude;
                     float edgeAngle = Mathf.Atan2(Mathf.Max(0f, lateral - targetRadius), along) * Mathf.Rad2Deg;
+                    if (edgeAngle > aimAssistAngle) continue;
+                    // Favour the current target so the lock does not flicker between two drones.
+                    if (target == previous) edgeAngle *= 0.5f;
                     if (edgeAngle > bestAngle) continue;
 
                     // Ignore drones hidden behind terrain or landmarks.
@@ -238,6 +259,7 @@ namespace JetWars.Combat
                 {
                     LockedTarget = best;
                     aimPoint = LeadPoint(best);
+                    if (input.FireHeld || input.AimHeld) RequestSteering(best, ray.origin);
                 }
             }
             else
@@ -248,6 +270,30 @@ namespace JetWars.Combat
             }
 
             AimPoint = aimPoint;
+        }
+
+        /// <summary>
+        /// Eases the nose so that the reticle settles on the drone. Uses the camera's settled view
+        /// angle instead of its current, lagging one, which would make the pull oscillate.
+        /// </summary>
+        private void RequestSteering(PracticeTarget target, Vector3 eye)
+        {
+            if (flight == null) return;
+            if (_chaseCamera == null) _chaseCamera = FindFirstObjectByType<ChaseCamera>();
+
+            Vector3 direction = target.transform.position - eye;
+            if (direction.sqrMagnitude < 150f * 150f) return; // too close: would yank the nose around
+            // The pull trails a moving target by one over its gain, so steer to where the drone
+            // will be relative to the jet by then. Without this it never catches a crossing drone.
+            Vector3 relativeVelocity = target.Velocity - (_rb != null ? _rb.linearVelocity : Vector3.zero);
+            direction += relativeVelocity * flight.SteerAssistLag;
+            direction.Normalize();
+
+            float down = _chaseCamera != null ? _chaseCamera.DownAngle : 0f;
+            float up = Mathf.Atan(Mathf.Tan(_camera.fieldOfView * 0.5f * Mathf.Deg2Rad) * (reticleViewportY * 2f - 1f)) * Mathf.Rad2Deg;
+            float heading = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg + down - up;
+            flight.RequestSteerAssist(heading, pitch);
         }
 
         private Vector3 LeadPoint(PracticeTarget target)
@@ -320,12 +366,28 @@ namespace JetWars.Combat
                     if (distance > 0.0001f)
                     {
                         Vector3 direction = step / distance;
-                        if (Physics.Raycast(t.Tr.position, direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
-                            && !hit.collider.transform.IsChildOf(transform))
+                        bool blocked = Physics.Raycast(t.Tr.position, direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
+                            && !hit.collider.transform.IsChildOf(transform);
+                        PracticeTarget struck = blocked ? hit.collider.GetComponentInParent<PracticeTarget>() : null;
+                        Vector3 point = blocked ? hit.point : Vector3.zero;
+                        Vector3 normal = blocked ? hit.normal : Vector3.up;
+
+                        // Near misses count, but not through a wall in front of the drone.
+                        if (struck == null)
+                        {
+                            struck = FindNearHit(t.Tr.position, direction, blocked ? hit.distance : distance, out Vector3 nearPoint);
+                            if (struck != null)
+                            {
+                                point = nearPoint;
+                                normal = -direction;
+                            }
+                        }
+
+                        if (blocked || struck != null)
                         {
                             // Stop the tracer on the surface and apply the hit.
-                            t.Tr.position = hit.point;
-                            HandleHit(hit);
+                            t.Tr.position = point;
+                            HandleHit(struck, point, normal);
                             Retire(t);
                             continue;
                         }
@@ -342,6 +404,23 @@ namespace JetWars.Combat
             }
         }
 
+        private PracticeTarget FindNearHit(Vector3 from, Vector3 direction, float distance, out Vector3 point)
+        {
+            point = from;
+            IReadOnlyList<PracticeTarget> targets = PracticeTarget.All;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                PracticeTarget target = targets[i];
+                if (target == null || !target.IsAlive) continue;
+                Vector3 toTarget = target.transform.position - from;
+                float along = Mathf.Clamp(Vector3.Dot(toTarget, direction), 0f, distance);
+                if ((toTarget - direction * along).sqrMagnitude > hitRadius * hitRadius) continue;
+                point = target.transform.position - direction * 3f;
+                return target;
+            }
+            return null;
+        }
+
         private void Retire(Tracer t)
         {
             t.Active = false;
@@ -349,26 +428,29 @@ namespace JetWars.Combat
             t.HideAt = Time.time + tracerTime + 0.05f;
         }
 
-        private void HandleHit(RaycastHit hit)
+        /// <summary>Counts a hit by another weapon, so markers and score stay in one place.</summary>
+        public void RegisterHit(bool destroyed)
         {
-            PracticeTarget target = hit.collider.GetComponentInParent<PracticeTarget>();
+            LastHitTime = Time.time;
+            Hits++;
+            if (!destroyed) return;
+            LastKillTime = Time.time;
+            Kills++;
+        }
+
+        private void HandleHit(PracticeTarget target, Vector3 point, Vector3 normal)
+        {
             if (target != null && target.IsAlive)
             {
                 bool destroyed = target.TakeHit(damagePerRound);
-                LastHitTime = Time.time;
-                Hits++;
-                if (destroyed)
-                {
-                    LastKillTime = Time.time;
-                    Kills++;
-                }
-                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(hit.point, hit.normal, destroyed);
-                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(hit.point, destroyed);
+                RegisterHit(destroyed);
+                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(point, normal, destroyed);
+                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(point, destroyed);
             }
             else
             {
-                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(hit.point, hit.normal, false);
-                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(hit.point, false);
+                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(point, normal, false);
+                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(point, false);
             }
         }
     }

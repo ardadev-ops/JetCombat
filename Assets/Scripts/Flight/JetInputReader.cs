@@ -8,16 +8,17 @@ namespace JetWars.Flight
     /// Reads the arcade control scheme:
     /// - W/S: pitch (W = nose down, S = nose up; press I to swap)
     /// - A/D: bank left/right; the jet turns by itself while banked
-    /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll); a new roll
+    /// - Q/E: full 360-degree roll maneuver (barrel roll); a new roll
     ///   input or steering the other way interrupts it and returns to manual control
     /// - C: toggle bank assist / direct manual roll control
     /// - Shift: afterburner, X: airbrake, C: roll-style toggle, R: reset, I: invert pitch
-    /// - Left mouse button: fire, right mouse button: aim
+    /// - Left mouse button: fire, right mouse button: aim, Space / F / middle mouse button: missile
     /// Throttle is automatic (spools up to 100%).
     /// Gamepad: left stick pitch/roll, right stick X yaw, D-pad left/right roll,
-    /// RT fire, LT aim, RB afterburner, B airbrake, LB roll-style toggle, Start reset.
+    /// RT fire, LT aim, A missile, RB afterburner, B airbrake, LB roll-style toggle, Start reset.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-100)] // read input before anything uses it
     public sealed class JetInputReader : MonoBehaviour
     {
         [Header("Gamepad")]
@@ -34,9 +35,11 @@ namespace JetWars.Flight
         [Tooltip("When enabled, W / stick up makes the nose go up (arcade style) instead of down (joystick style).")]
         [SerializeField] private bool invertPitch;
 
-        [Header("Barrel roll")]
-        [Tooltip("Maximum time between two taps of A or D that triggers a full 360-degree roll (seconds; 0 = double-tap off). Q/E and the D-pad always roll.")]
-        [SerializeField, Range(0f, 0.5f)] private float rollDoubleTapWindow = 0.3f;
+        [Header("Keyboard feel")]
+        [Tooltip("Share of full deflection a key gives immediately. Short taps stay small corrections.")]
+        [SerializeField, Range(0.1f, 1f)] private float keyStartDeflection = 0.42f;
+        [Tooltip("Seconds of holding a key until full deflection.")]
+        [SerializeField, Range(0.02f, 1f)] private float keyRampTime = 0.25f;
 
         /// <summary>Nose up (+1) / nose down (-1).&lt;/summary&gt;
         public float Pitch { get; private set; }
@@ -57,9 +60,18 @@ namespace JetWars.Flight
         public event Action InvertPitchToggled;
         public event Action RollModeToggled;
 
-        private float _lastRollTapTime = -100f;
-        private float _lastRollTapDirection;
+        private float _keyPitch;
+        private float _keyRoll;
         private float _pendingRollRequest;
+        private bool _pendingMissile;
+
+        /// <summary>True once per missile button press.</summary>
+        public bool ConsumeMissileRequest()
+        {
+            bool request = _pendingMissile;
+            _pendingMissile = false;
+            return request;
+        }
 
         /// <summary>
         /// Returns a pending full-roll request (-1 left, +1 right, 0 none) and clears it.
@@ -85,7 +97,8 @@ namespace JetWars.Flight
         private void OnDisable()
         {
             SetCursorLocked(false);
-            _lastRollTapDirection = 0f;
+            _keyPitch = 0f;
+            _keyRoll = 0f;
             _pendingRollRequest = 0f;
         }
 
@@ -111,8 +124,9 @@ namespace JetWars.Flight
             bool reset = false;
             bool invertPressed = false;
             bool rollModePressed = false;
-            bool rollLeftTap = false;
-            bool rollRightTap = false;
+            _pendingMissile = false; // a press only counts in its own frame
+            float keyPitch = 0f;
+            float keyRoll = 0f;
 
             Keyboard kb = Keyboard.current;
             Mouse mouse = Mouse.current;
@@ -122,27 +136,32 @@ namespace JetWars.Flight
             if (kb != null)
             {
                 // W / stick up = nose down, S / stick down = nose up (classic joystick layout).
-                pitch += (kb.sKey.isPressed ? 1f : 0f) - (kb.wKey.isPressed ? 1f : 0f);
-                roll += (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
+                keyPitch = (kb.sKey.isPressed ? 1f : 0f) - (kb.wKey.isPressed ? 1f : 0f);
+                keyRoll = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
                 afterburner |= kb.leftShiftKey.isPressed;
                 airbrake |= kb.xKey.isPressed;
 
                 if (kb.rKey.wasPressedThisFrame) reset = true;
+                if (kb.spaceKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame) _pendingMissile = true;
                 if (kb.iKey.wasPressedThisFrame) invertPressed = true;
                 if (kb.cKey.wasPressedThisFrame) rollModePressed = true;
 
-                // Roll maneuver: double-tap A/D (keeps WASD-only flying) or Q/E as direct keys.
-                if (kb.aKey.wasPressedThisFrame) rollLeftTap = true;
-                if (kb.dKey.wasPressedThisFrame) rollRightTap = true;
+                // Roll maneuver: only Q/E, so quick A/D corrections never trigger a roll.
                 if (kb.qKey.wasPressedThisFrame) _pendingRollRequest = -1f;
                 if (kb.eKey.wasPressedThisFrame) _pendingRollRequest = 1f;
             }
+
+            _keyPitch = ShapeKey(_keyPitch, keyPitch, dt);
+            _keyRoll = ShapeKey(_keyRoll, keyRoll, dt);
+            pitch += _keyPitch;
+            roll += _keyRoll;
 
             // --- Mouse: only fire / aim, no flight input -----------------------
             if (mouse != null)
             {
                 fire |= mouse.leftButton.isPressed;
                 aim |= mouse.rightButton.isPressed;
+                if (mouse.middleButton.wasPressedThisFrame) _pendingMissile = true;
 
                 if (mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 {
@@ -164,6 +183,7 @@ namespace JetWars.Flight
                 aim |= gp.leftTrigger.ReadValue() > gamepadTriggerThreshold;
                 afterburner |= gp.rightShoulder.isPressed;
                 airbrake |= gp.bButton.isPressed;
+                if (gp.aButton.wasPressedThisFrame) _pendingMissile = true;
                 if (gp.leftShoulder.wasPressedThisFrame) rollModePressed = true;
 
                 if (gp.dpad.left.wasPressedThisFrame) _pendingRollRequest = -1f;
@@ -178,9 +198,6 @@ namespace JetWars.Flight
             }
             if (rollModePressed) RollModeToggled?.Invoke();
 
-            if (rollLeftTap) RegisterRollTap(-1f);
-            if (rollRightTap) RegisterRollTap(1f);
-
             Throttle = Mathf.MoveTowards(Throttle, 1f, autoThrottleRate * dt);
             Afterburner = afterburner;
             AirbrakeHeld = airbrake;
@@ -193,23 +210,15 @@ namespace JetWars.Flight
             if (reset) ResetRequested?.Invoke();
         }
 
-        private void RegisterRollTap(float direction)
+        /// <summary>
+        /// Turns an on/off key into a deflection: starts partial, builds to full while held and
+        /// returns to zero almost at once on release.
+        /// </summary>
+        private float ShapeKey(float current, float target, float dt)
         {
-            if (rollDoubleTapWindow <= 0f) return;
-
-            float now = Time.unscaledTime;
-            if (_lastRollTapDirection == direction && now - _lastRollTapTime <= rollDoubleTapWindow)
-            {
-                _pendingRollRequest = direction;
-                // Consume the pair so a third quick tap starts a new pair instead of
-                // chaining another roll request.
-                _lastRollTapDirection = 0f;
-                _lastRollTapTime = -100f;
-                return;
-            }
-
-            _lastRollTapDirection = direction;
-            _lastRollTapTime = now;
+            if (target == 0f) return Mathf.MoveTowards(current, 0f, 14f * dt);
+            if (current * target < keyStartDeflection) current = target * keyStartDeflection;
+            return Mathf.MoveTowards(current, target, (1f - keyStartDeflection) / Mathf.Max(0.02f, keyRampTime) * dt);
         }
 
         private static void SetCursorLocked(bool locked)

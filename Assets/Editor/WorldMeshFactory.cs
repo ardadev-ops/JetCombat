@@ -12,10 +12,10 @@ namespace JetWars.EditorTools
     {
         // Far enough out that the haze hides the outer edge behind the mountains.
         public const float HalfSize = 20000f;
-        public const float MaxHeight = 1500f;
-        private const int Cells = 240; // 241² vertices still fit a 16-bit index buffer
+        public const float MaxHeight = 2000f;
+        private const int Cells = 400; // 100 m; needs 32-bit indices
         private const float BaseY = -3f;
-        private const float RiseWidth = 3200f;
+        private const float RiseWidth = 2500f;
 
         /// <param name="flatHalfSize">Half extent of the square that has to stay flat.</param>
         public static Mesh CreateMountainMesh(float flatHalfSize)
@@ -43,18 +43,41 @@ namespace JetWars.EditorTools
                 {
                     int a = iz * stride + ix;
                     int c = a + stride;
+                    // The playable area has its own ground; a second floor below would only poke through it.
+                    if (InPlayArea(vertices[a], flatHalfSize) && InPlayArea(vertices[c + 1], flatHalfSize)) continue;
                     triangles.Add(a); triangles.Add(c); triangles.Add(a + 1);
                     triangles.Add(a + 1); triangles.Add(c); triangles.Add(c + 1);
                 }
             }
 
             Mesh mesh = new Mesh { name = "SM_Mountains" };
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
             mesh.SetUVs(0, uvs);
-            mesh.subMeshCount = 1;
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
-            mesh.RecalculateTangents();
+
+            // Normals of the full mesh are kept, so the shading does not change.
+            // Allowed deviation: 0.01 % of 40 km = 4 m.
+            if (MeshSimplifier.TrySimplify(vertices.ToArray(), triangles.ToArray(), 0.1f, 0.0001f, out int[] simplified, out List<int> remap))
+            {
+                Vector3[] fullNormals = mesh.normals;
+                List<Vector3> v = new List<Vector3>(remap.Count), n = new List<Vector3>(remap.Count);
+                List<Vector2> uv = new List<Vector2>(remap.Count);
+                foreach (int old in remap)
+                {
+                    v.Add(vertices[old]);
+                    n.Add(fullNormals[old]);
+                    uv.Add(uvs[old]);
+                }
+                mesh.Clear();
+                mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.SetVertices(v);
+                mesh.SetNormals(n);
+                mesh.SetUVs(0, uv);
+                mesh.SetTriangles(simplified, 0);
+                Debug.Log("[JetWars] Mountains simplified: " + triangles.Count / 3 + " -> " + simplified.Length / 3 + " triangles");
+            }
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -65,7 +88,7 @@ namespace JetWars.EditorTools
         /// </summary>
         public static Mesh CreateCloudMesh()
         {
-            const int banks = 34;
+            const int banks = 58;
             const int puffsPerBank = 20;
             const float halfExtent = 6500f;
             Color lit = new Color(1f, 1f, 1f, 0.6f);
@@ -81,9 +104,9 @@ namespace JetWars.EditorTools
             for (int bank = 0; bank < banks; bank++)
             {
                 Vector3 center = new Vector3(Range(rng, -halfExtent, halfExtent), Range(rng, 1250f, 2300f), Range(rng, -halfExtent, halfExtent));
-                float length = Range(rng, 260f, 620f);
+                float length = Range(rng, 1f, 1.5f) * Range(rng, 230f, 640f);
                 float width = length * Range(rng, 0.45f, 0.8f);
-                float height = length * Range(rng, 0.16f, 0.26f);
+                float height = length * Range(rng, 0.2f, 0.36f);
                 float yaw = Range(rng, 0f, Mathf.PI);
 
                 for (int i = 0; i < puffsPerBank; i++)
@@ -129,6 +152,22 @@ namespace JetWars.EditorTools
         private static float Range(System.Random rng, float min, float max)
         {
             return min + (max - min) * (float)rng.NextDouble();
+        }
+
+        private static bool InPlayArea(Vector3 p, float halfSize)
+        {
+            return Mathf.Abs(p.x) <= halfSize && Mathf.Abs(p.z) <= halfSize;
+        }
+
+        /// <summary>World height of the backdrop surface, interpolated like the mesh itself.</summary>
+        public static float BackdropHeight(float x, float z, float flatHalfSize)
+        {
+            const float cell = 2f * HalfSize / Cells;
+            float x0 = Mathf.FloorToInt((x + HalfSize) / cell) * cell - HalfSize, z0 = Mathf.FloorToInt((z + HalfSize) / cell) * cell - HalfSize;
+            float fx = (x - x0) / cell, fz = (z - z0) / cell;
+            float a = Mathf.Lerp(HeightAt(x0, z0, flatHalfSize), HeightAt(x0 + cell, z0, flatHalfSize), fx);
+            float b = Mathf.Lerp(HeightAt(x0, z0 + cell, flatHalfSize), HeightAt(x0 + cell, z0 + cell, flatHalfSize), fx);
+            return BaseY + Mathf.Lerp(a, b, fz);
         }
 
         private static float HeightAt(float x, float z, float flatHalfSize)

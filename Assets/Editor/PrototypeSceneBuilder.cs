@@ -1,9 +1,11 @@
+using System.Collections.Generic;
 using System.IO;
 using JetWars.Audio;
 using JetWars.Cameras;
 using JetWars.Combat;
 using JetWars.Flight;
 using JetWars.UI;
+using JetWars.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -27,11 +29,11 @@ namespace JetWars.EditorTools
         private const float GroundHalfSize = 4500f;
 
         // Shared by fog and sky, and by ground and foothills, so both transitions stay seamless.
-        private static readonly Color HazeColor = new Color(0.60f, 0.69f, 0.78f, 1f);
+        private static readonly Color HazeColor = new Color(0.66f, 0.70f, 0.75f, 1f);
         private static readonly Color ValleyColor = new Color(0.34f, 0.39f, 0.25f, 1f);
 
         // Practice drones along the route from the spawn point (0, 650, -2500) heading +Z.
-        // They all float well above the tallest landmark.
+        // They all patrol well above the tallest building and gate.
         private static readonly Vector3[] TargetPositions =
         {
             new Vector3(0f, 650f, -1900f),
@@ -70,10 +72,11 @@ namespace JetWars.EditorTools
             public Material JetEngine;
             public Material JetFlame;
             public Material Tracer;
-            public Material BlockLight;
-            public Material BlockDark;
-            public Material BlockAccent;
-            public Material Gate;
+            /// <summary>Building materials, indexed by StructureMeshFactory.Surface.</summary>
+            public Material[] Surfaces;
+            public Material EnemyTracer;
+            public Material Vapour;
+            public Material AirStreak;
             public Material TargetBody;
             public Material TargetAccent;
             public Material TargetCore;
@@ -115,7 +118,7 @@ namespace JetWars.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             ConfigureSceneLighting(palette);
             BuildEnvironment(palette);
-            BuildCombatFx();
+            BuildCombatFx(palette);
             BuildPracticeTargets(palette);
             GameObject jet = InstantiateJet(jetPrefab);
             BuildCamera(jet);
@@ -145,20 +148,27 @@ namespace JetWars.EditorTools
 
         private static Palette CreatePalette()
         {
-            Texture2D groundMacro = CreateOrUpdateTexture("T_GroundMacro.png", 1024, PaintGroundMacro, true);
-            Texture2D groundDetail = CreateOrUpdateTexture("T_GroundGrid.png", 512, PaintGroundDetail);
-            Texture2D mountain = CreateOrUpdateTexture("T_Mountain.png", 512, PaintMountain);
-            Texture2D jetPanel = CreateOrUpdateTexture("T_JetPanel.png", 512, PaintJetPanel);
+            _land = CreateLandscape(); // the ground texture is painted to match hills, woods and shores
+            Texture2D groundMacro = CreateOrUpdateTexture("T_GroundMacro.png", 2048, PaintGroundMacro, true);
+            Texture2D groundDetail = CreateOrUpdateTexture("T_GroundGrid.png", 512, SurfacePainter.GroundDetail);
+            Texture2D mountain = CreateOrUpdateTexture("T_Mountain.png", 1024, PaintMountain);
             Texture2D concrete = CreateOrUpdateTexture("T_BlockConcrete.png", 256, PaintConcrete);
+            Texture2D swatchTexture = CreateOrUpdateTexture("T_Swatches.png", 256, PaintSwatch, true);
+            Material swatches = CreateLitMaterial("M_CitySwatches", Color.white, 0.05f, 0.28f, null, swatchTexture);
+            Texture2D road = CreateOrUpdateTexture("T_Road.png", 256, PaintRoad);
+            Texture2D crosswalk = CreateOrUpdateTexture("T_Crosswalk.png", 256, PaintCrosswalk);
+            Texture2D pavement = CreateOrUpdateTexture("T_Pavement.png", 256, PaintPavement);
+            Texture2D sheetMetal = CreateOrUpdateTexture("T_SheetMetal.png", 128, PaintSheetMetal);
+            Texture2D vapour = CreateOrUpdateTexture("T_Vapour.png", 64, PaintVapour, true);
             Texture2D glow = CreateOrUpdateTexture("T_Glow.png", 128, PaintGlow);
             Texture2D cloud = CreateOrUpdateTexture("T_Cloud.png", 256, PaintCloud, true);
             Texture2D flame = CreateOrUpdateTexture("T_Flame.png", 64, PaintFlame, true);
 
             // One landscape texture across the whole 9 km field, plus a tiling detail map:
-            // 45 tiles -> 200 m per tile -> faint 25 m survey grid as speed and scale reference.
+            // 60 tiles of 150 m with grass tufts, which also give a sense of speed.
             Material ground = CreateLitMaterial("M_Ground", Color.white, 0f, 0.08f, null, groundMacro);
             ground.SetTexture("_DetailAlbedoMap", groundDetail);
-            ground.SetTextureScale("_DetailAlbedoMap", new Vector2(45f, 45f));
+            ground.SetTextureScale("_DetailAlbedoMap", new Vector2(60f, 60f));
             ground.SetFloat("_DetailAlbedoMapScale", 1f);
             ground.EnableKeyword("_DETAIL_MULX2");
 
@@ -169,17 +179,47 @@ namespace JetWars.EditorTools
                 Skybox = CreateSkyboxMaterial(),
                 Runway = CreateLitMaterial("M_Runway", new Color(0.055f, 0.06f, 0.065f), 0f, 0.22f, null, concrete, new Vector2(2f, 16f)),
                 RunwayMark = CreateLitMaterial("M_RunwayMark", new Color(0.78f, 0.76f, 0.68f), 0f, 0.25f),
-                JetBody = CreateLitMaterial("M_JetBody", Color.white, 0.68f, 0.62f, null, jetPanel),
+                JetBody = CreateDetailedMaterial("JetBody", 1024, SurfacePainter.JetSkin, 0.6f),
                 JetAccent = CreateLitMaterial("M_JetAccent", new Color(0.78f, 0.19f, 0.03f), 0.30f, 0.58f),
                 JetCockpit = CreateLitMaterial("M_JetCockpit", new Color(0.02f, 0.045f, 0.07f), 0.45f, 0.96f),
                 JetEngine = CreateLitMaterial("M_JetEngine", new Color(0.035f, 0.038f, 0.045f), 0.85f, 0.55f),
                 JetFlame = CreateParticleMaterial("M_JetFlame", flame, new Color(0.40f, 0.17f, 0.04f, 1f)),
                 // HDR colour so the tracer glows through the bloom pass.
                 Tracer = CreateUnlitMaterial("M_Tracer", new Color(6f, 2.6f, 0.55f, 1f)),
-                BlockLight = CreateLitMaterial("M_BlockLight", new Color(0.55f, 0.57f, 0.58f), 0f, 0.14f, null, concrete, new Vector2(2f, 2f)),
-                BlockDark = CreateLitMaterial("M_BlockDark", new Color(0.32f, 0.34f, 0.36f), 0f, 0.14f, null, concrete, new Vector2(2f, 2f)),
-                BlockAccent = CreateLitMaterial("M_BlockAccent", new Color(0.62f, 0.16f, 0.03f), 0f, 0.20f, null, concrete, new Vector2(2f, 2f)),
-                Gate = CreateLitMaterial("M_Gate", new Color(0.72f, 0.58f, 0.08f), 0.1f, 0.35f, null, concrete, new Vector2(1f, 4f)),
+                // Order must match StructureMeshFactory.Surface. Tiling is 1 because the UVs are in metres.
+                Surfaces = new[]
+                {
+                    CreateLitMaterial("M_Concrete", new Color(0.92f, 0.90f, 0.86f), 0f, 0.14f, null, concrete),
+                    CreateDetailedMaterial("Windows", 1024, SurfacePainter.Limestone, 0.5f),
+                    CreateLitMaterial("M_SheetMetal", new Color(0.52f, 0.57f, 0.60f), 0.35f, 0.45f, null, sheetMetal),
+                    CreateLitMaterial("M_PaintRed", new Color(0.70f, 0.13f, 0.06f), 0f, 0.35f),
+                    CreateLitMaterial("M_PaintWhite", new Color(0.86f, 0.87f, 0.86f), 0f, 0.35f),
+                    CreateLitMaterial("M_DarkGlass", new Color(0.05f, 0.07f, 0.09f), 0.2f, 0.85f),
+                    CreateDetailedMaterial("GlassFacade", 1024, SurfacePainter.Glass, 0.1f),
+                    CreateDetailedMaterial("Brick", 1024, SurfacePainter.Brick, 0.5f),
+                    CreateDetailedMaterial("Office", 1024, SurfacePainter.Office, 0.5f),
+                    CreateDetailedMaterial("RoofTiles", 512, SurfacePainter.RoofTiles, 0.5f),
+                    CreateLitMaterial("M_Asphalt", new Color(0.20f, 0.205f, 0.215f), 0f, 0.2f, null, concrete),
+                    CreateLitMaterial("M_Road", Color.white, 0f, 0.2f, null, road),
+                    CreateLitMaterial("M_Crosswalk", Color.white, 0f, 0.2f, null, crosswalk),
+                    CreateLitMaterial("M_Pavement", Color.white, 0f, 0.15f, null, pavement),
+                    CreateLitMaterial("M_ParkGrass", new Color(0.31f, 0.40f, 0.20f), 0f, 0.08f, null, groundDetail),
+                    CreateLitMaterial("M_Tree", new Color(0.09f, 0.20f, 0.07f), 0f, 0.05f),
+                    swatches, // Slate
+                    CreateDetailedMaterial("Stucco", 1024, SurfacePainter.Stucco, 0.5f),
+                    CreateDetailedMaterial("Plaster", 1024, SurfacePainter.Plaster, 0.5f),
+                    swatches, // Stone
+                    swatches, // Yellow
+                    swatches, // Copper
+                    swatches, // Blue
+                    CreateDetailedMaterial("Water", 512, SurfacePainter.Water, 0.12f),
+                    swatches,
+                    CreateDetailedMaterial("Shops", 1024, SurfacePainter.Shops, 0.5f),
+                    CreateFoliageMaterial(),
+                },
+                EnemyTracer = CreateUnlitMaterial("M_TracerEnemy", new Color(7f, 0.7f, 0.35f, 1f)),
+                Vapour = CreateParticleMaterial("M_Vapour", vapour, new Color(0.5f, 0.5f, 0.5f, 0.5f)),
+                AirStreak = CreateParticleMaterial("M_AirStreak", glow, new Color(0.5f, 0.5f, 0.5f, 0.5f)),
                 // Target materials keep the emission keyword enabled so the hit flash can drive
                 // _EmissionColor through a MaterialPropertyBlock. The idle value must not be pure
                 // black: URP flags black emission as unused and strips the keyword again.
@@ -294,6 +334,7 @@ namespace JetWars.EditorTools
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
             Shader shader = Shader.Find("Legacy Shaders/Particles/Additive");
             if (name == "M_Cloud") shader = Shader.Find("JetWars/CloudPuff");
+            if (name == "M_Vapour" || name == "M_AirStreak") shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
             if (shader == null)
@@ -326,14 +367,7 @@ namespace JetWars.EditorTools
         private static Texture2D CreateOrUpdateTexture(string fileName, int size, PaintPixel paint, bool clamp = false)
         {
             string path = "Assets/Art/Textures/" + fileName;
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    pixels[y * size + x] = paint(x, y, size);
-                }
-            }
+            Color[] pixels = PaintAll(size, paint);
 
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             texture.SetPixels(pixels);
@@ -355,6 +389,98 @@ namespace JetWars.EditorTools
             }
 
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>The painters are pure functions, so every row can be painted on another thread.</summary>
+        private static Color[] PaintAll(int size, PaintPixel paint)
+        {
+            Color[] pixels = new Color[size * size];
+            System.Threading.Tasks.Parallel.For(0, size, y =>
+            {
+                for (int x = 0; x < size; x++) pixels[y * size + x] = paint(x, y, size);
+            });
+            return pixels;
+        }
+
+        private enum MapKind { Color, Normal, Mask, Cutout }
+
+        private static Texture2D SaveMap(string fileName, int size, Color[] pixels, MapKind kind)
+        {
+            string path = "Assets/Art/Textures/" + fileName;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer)
+            {
+                importer.textureType = kind == MapKind.Normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                importer.sRGBTexture = kind == MapKind.Color || kind == MapKind.Cutout;
+                importer.wrapMode = kind == MapKind.Cutout ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Trilinear;
+                importer.anisoLevel = 8;
+                importer.mipmapEnabled = true;
+                // Without this, distant trees dissolve because their edges average out.
+                importer.mipMapsPreserveCoverage = kind == MapKind.Cutout;
+                importer.alphaTestReferenceValue = FoliageCutoff;
+                importer.textureCompression = TextureImporterCompression.Compressed;
+                importer.maxTextureSize = Mathf.Max(512, size);
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        /// <summary>Material with colour, relief and gloss, all from one painter.</summary>
+        private static Material CreateDetailedMaterial(string name, int size, SurfacePainter.Painter painter, float relief)
+        {
+            SurfacePainter.Texel[] texels = new SurfacePainter.Texel[size * size];
+            Color[] colors = new Color[size * size], normals = new Color[size * size], masks = new Color[size * size];
+            System.Threading.Tasks.Parallel.For(0, size, y =>
+            {
+                for (int x = 0; x < size; x++) texels[y * size + x] = painter(x, y, size);
+            });
+            System.Threading.Tasks.Parallel.For(0, size, y =>
+            {
+                int below = (y + size - 1) % size * size, above = (y + 1) % size * size;
+                for (int x = 0; x < size; x++)
+                {
+                    int i = y * size + x, left = (x + size - 1) % size, right = (x + 1) % size;
+                    Vector3 n = new Vector3((texels[y * size + left].Height - texels[y * size + right].Height) * relief * 0.5f,
+                        (texels[below + x].Height - texels[above + x].Height) * relief * 0.5f, 1f).normalized;
+                    colors[i] = texels[i].Color;
+                    normals[i] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                    masks[i] = new Color(texels[i].Metallic, 0f, 0f, texels[i].Smoothness);
+                }
+            });
+
+            Material material = CreateLitMaterial("M_" + name, Color.white, 0f, 1f, null, SaveMap("T_" + name + ".png", size, colors, MapKind.Color));
+            material.SetTexture("_BumpMap", SaveMap("T_" + name + "_Normal.png", size, normals, MapKind.Normal));
+            material.SetFloat("_BumpScale", 1f);
+            material.EnableKeyword("_NORMALMAP");
+            material.SetTexture("_MetallicGlossMap", SaveMap("T_" + name + "_Mask.png", size, masks, MapKind.Mask));
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private const float FoliageCutoff = 0.45f;
+
+        private static Material CreateFoliageMaterial()
+        {
+            Texture2D atlas = SaveMap("T_Foliage.png", 1024, PaintAll(1024, SurfacePainter.Foliage), MapKind.Cutout);
+            Material material = CreateLitMaterial("M_Foliage", Color.white, 0f, 0.05f, null, atlas);
+            material.SetFloat("_AlphaClip", 1f);
+            material.SetFloat("_Cutoff", FoliageCutoff);
+            material.SetFloat("_Cull", (float)CullMode.Off);
+            material.SetFloat("_AlphaToMask", 1f); // smooth edges through MSAA
+            material.EnableKeyword("_ALPHATEST_ON");
+            material.SetOverrideTag("RenderType", "TransparentCutout");
+            material.renderQueue = (int)RenderQueue.AlphaTest;
+            material.doubleSidedGI = true;
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static float Hash01(int x, int y, int seed)
@@ -399,38 +525,47 @@ namespace JetWars.EditorTools
         /// <summary>Landscape seen from the air: grassland, dry earth and rectangular fields.</summary>
         private static Color PaintGroundMacro(int x, int y, int size)
         {
-            float broad = SmoothNoise(x, y, 128, 51) * 0.6f + SmoothNoise(x, y, 48, 52) * 0.3f + SmoothNoise(x, y, 12, 53) * 0.1f;
-            Color c = Color.Lerp(ValleyColor, new Color(0.46f, 0.41f, 0.29f), Mathf.SmoothStep(0f, 1f, (broad - 0.42f) * 3.2f));
+            float worldX = ((x + 0.5f) / size * 2f - 1f) * GroundHalfSize, worldZ = ((y + 0.5f) / size * 2f - 1f) * GroundHalfSize;
+            float broad = SmoothNoise(x, y, 220, 51) * 0.65f + SmoothNoise(x, y, 60, 52) * 0.35f;
+            Color c = Color.Lerp(new Color(0.26f, 0.34f, 0.16f), new Color(0.38f, 0.41f, 0.22f), broad);
 
-            // Farmland: offset rows of rectangular plots, only where the broad noise allows it.
-            int row = y / 15;
-            int column = (x + (int)(Hash01(row, 0, 54) * 60f)) / (18 + (int)(Hash01(row, 1, 54) * 14f));
-            float farmland = Mathf.SmoothStep(0f, 1f, (SmoothNoise(x, y, 160, 55) - 0.45f) * 5f);
-            float plot = Hash01(column, row, 56);
-            Color field = plot < 0.4f ? new Color(0.31f, 0.37f, 0.22f)
-                        : plot < 0.7f ? new Color(0.44f, 0.42f, 0.27f)
-                        : new Color(0.36f, 0.34f, 0.24f);
-            c = Color.Lerp(c, field, farmland * 0.6f);
+            float height = _land.Height(worldX, worldZ), slope = _land.Slope(worldX, worldZ);
 
-            float grain = 0.95f + Hash01(x, y, 57) * 0.1f;
-            c = new Color(c.r * grain, c.g * grain, c.b * grain, 1f);
+            // Patchwork of fields with hedges on the plains; rows are shifted against each other.
+            int row = y / 34;
+            int shifted = x + (int)(Hash01(row, 0, 54) * 90f);
+            int plotWidth = 38 + (int)(Hash01(row, 1, 54) * 34f);
+            int column = shifted / plotWidth;
+            float farmland = Mathf.Clamp01((SmoothNoise(x, y, 260, 55) - 0.30f) * 6f) * Mathf.Clamp01(1f - height / 30f);
+            if (farmland > 0f)
+            {
+                float plot = Hash01(column, row, 56);
+                Color field = plot < 0.28f ? new Color(0.29f, 0.38f, 0.17f)
+                            : plot < 0.48f ? new Color(0.50f, 0.45f, 0.27f)
+                            : plot < 0.64f ? new Color(0.43f, 0.48f, 0.20f)
+                            : plot < 0.78f ? new Color(0.41f, 0.32f, 0.21f)
+                            : plot < 0.88f ? new Color(0.48f, 0.46f, 0.25f)
+                            : new Color(0.24f, 0.36f, 0.13f);
+                // Ploughing direction alternates from plot to plot.
+                int line = plot * 10f % 1f < 0.5f ? x : y;
+                field = field * (line % 4 < 2 ? 1.04f : 0.95f);
+                bool hedge = y % 34 < 2 || shifted % plotWidth < 2;
+                c = Color.Lerp(c, hedge ? new Color(0.13f, 0.21f, 0.08f) : field, farmland);
+            }
+
+            // Forest floor under the trees makes loose groups read as closed woods.
+            c = Color.Lerp(c, new Color(0.12f, 0.20f, 0.08f), _land.WoodDensity(worldX, worldZ) * 0.85f);
+
+            // Rock on steep faces and summits, sand at the water.
+            float rockNoise = (SmoothNoise(x, y, 9, 58) - 0.5f) * 0.25f;
+            float rock = Mathf.Max(Mathf.InverseLerp(0.85f, 1.1f, slope + rockNoise), Mathf.InverseLerp(290f, 360f, height + rockNoise * 160f));
+            c = Color.Lerp(c, Color.Lerp(new Color(0.36f, 0.34f, 0.31f), new Color(0.52f, 0.50f, 0.47f), SmoothNoise(x, y, 14, 59)), rock);
+            if (height < -0.15f) c = Color.Lerp(new Color(0.62f, 0.56f, 0.40f), new Color(0.20f, 0.23f, 0.18f), Mathf.Clamp01(-height / 3.5f));
+            c.a = 1f;
 
             // Blend into the mountain foothills along the outer edge.
             int edge = Mathf.Min(Mathf.Min(x, y), Mathf.Min(size - 1 - x, size - 1 - y));
-            return Color.Lerp(ValleyColor, c, Mathf.Clamp01(edge / (size * 0.06f)));
-        }
-
-        /// <summary>Tiling detail for the ground. NeutralDetail leaves the landscape colour unchanged.</summary>
-        private static Color PaintGroundDetail(int x, int y, int size)
-        {
-            // 0.5 in linear space: the detail map is multiplied by two in the shader.
-            const float NeutralDetail = 0.735f;
-            float tone = NeutralDetail
-                + (TileNoise(x, y, 64, size, 11) - 0.5f) * 0.04f
-                + (TileNoise(x, y, 16, size, 13) - 0.5f) * 0.06f
-                + (Hash01(x, y, 12) - 0.5f) * 0.05f;
-            if (x % 64 == 0 || y % 64 == 0) tone += 0.09f;
-            return new Color(tone, tone, tone, 1f);
+            return Color.Lerp(ValleyColor, c, Mathf.Clamp01(edge / (size * 0.04f)));
         }
 
         /// <summary>Height gradient for the backdrop: valley, forest, rock and snow from bottom to top.</summary>
@@ -439,31 +574,13 @@ namespace JetWars.EditorTools
             float jitter = (TileNoise(x, y, 64, size, 61) - 0.5f) * 0.16f + (TileNoise(x, y, 16, size, 62) - 0.5f) * 0.08f;
             float h = y / (float)size;
             float height = h + jitter * Mathf.Clamp01(h * 8f);
+            // Fine rock structure, stronger with height.
+            float grain = ((TileNoise(x, y, 8, size, 63) - 0.5f) * 0.30f + (TileNoise(x, y, 4, size, 64) - 0.5f) * 0.22f) * Mathf.Clamp01(h * 4f);
             Color c = Color.Lerp(ValleyColor, new Color(0.19f, 0.25f, 0.17f), Mathf.InverseLerp(0.03f, 0.14f, height));
             c = Color.Lerp(c, new Color(0.37f, 0.35f, 0.33f), Mathf.InverseLerp(0.26f, 0.40f, height));
-            return Color.Lerp(c, new Color(0.88f, 0.90f, 0.93f), Mathf.InverseLerp(0.60f, 0.70f, height));
-        }
-
-        private static Color PaintJetPanel(int x, int y, int size)
-        {
-            float brushed = Hash01(x, y, 21);
-            float streak = SmoothNoise(x / 4, y, 32, 22);
-            float tone = 0.85f + streak * 0.24f + (brushed - 0.5f) * 0.08f;
-            Color c = new Color(0.23f * tone, 0.26f * tone, 0.30f * tone, 1f);
-
-            bool panelSeam = (x % 64 == 0) || (y % 64 == 0);
-            bool panelHighlight = (x % 64 == 2) || (y % 64 == 2);
-            if (panelSeam) c = new Color(0.07f, 0.08f, 0.10f, 1f);
-            else if (panelHighlight) c = new Color(0.33f * tone, 0.37f * tone, 0.41f * tone, 1f);
-
-            // Rivets along the panel seams.
-            bool rivet = ((x % 64 == 6 || x % 64 == 58) && y % 16 == 8)
-                      || ((y % 64 == 6 || y % 64 == 58) && x % 16 == 8);
-            if (rivet) c = new Color(0.45f, 0.48f, 0.52f, 1f);
-
-            // Orange squadron band + stencil notches.
-            if (y >= 244 && y <= 256 && x % 64 > 8) c = new Color(0.76f, 0.19f, 0.035f, 1f);
-
+            c *= 1f + grain;
+            c = Color.Lerp(c, new Color(0.88f, 0.90f, 0.93f) * (1f + grain * 0.25f), Mathf.InverseLerp(0.60f, 0.70f, height + grain * 0.12f));
+            c.a = 1f;
             return c;
         }
 
@@ -476,6 +593,71 @@ namespace JetWars.EditorTools
             if (y % 64 == 0 || (x + 64) % 128 == 0) c = new Color(0.34f * tone, 0.35f * tone, 0.35f * tone, 1f);
             if (y % 64 == 2) c = new Color(0.66f * tone, 0.67f * tone, 0.66f * tone, 1f);
             return c;
+        }
+
+        // Same order as StructureMeshFactory.Surface.
+        private static readonly Color[] SwatchColors =
+        {
+            new Color(0.58f, 0.57f, 0.55f), Color.gray, new Color(0.47f, 0.51f, 0.54f), new Color(0.66f, 0.11f, 0.07f),
+            new Color(0.86f, 0.87f, 0.86f), new Color(0.08f, 0.09f, 0.11f), Color.gray, Color.gray,
+            Color.gray, new Color(0.52f, 0.24f, 0.16f), new Color(0.19f, 0.19f, 0.20f), Color.gray,
+            Color.gray, Color.gray, new Color(0.25f, 0.38f, 0.14f), new Color(0.13f, 0.25f, 0.09f),
+            new Color(0.25f, 0.27f, 0.31f), Color.gray, Color.gray, new Color(0.68f, 0.60f, 0.47f),
+            new Color(0.92f, 0.66f, 0.08f), new Color(0.32f, 0.58f, 0.50f), new Color(0.24f, 0.40f, 0.52f), Color.gray,
+        };
+
+        private static Color PaintSwatch(int x, int y, int size)
+        {
+            int index = x * StructureMeshFactory.SwatchColumns / size + y * StructureMeshFactory.SwatchRows / size * StructureMeshFactory.SwatchColumns;
+            return index < SwatchColors.Length ? SwatchColors[index] : Color.gray;
+        }
+
+        /// <summary>Across: kerb lines, two lanes each way, solid double line. Along: 24 m with dashes.</summary>
+        private static Color PaintRoad(int x, int y, int size)
+        {
+            float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+            bool kerb = Mathf.Abs(u - 0.035f) < 0.008f || Mathf.Abs(u - 0.965f) < 0.008f;
+            bool middle = Mathf.Abs(u - 0.488f) < 0.006f || Mathf.Abs(u - 0.512f) < 0.006f;
+            bool lanes = v < 0.4f && (Mathf.Abs(u - 0.26f) < 0.007f || Mathf.Abs(u - 0.74f) < 0.007f);
+            if (kerb || middle || lanes) return new Color(0.80f, 0.80f, 0.77f, 1f);
+            return PaintTarmac(x, y, size);
+        }
+
+        private static Color PaintTarmac(int x, int y, int size)
+        {
+            float tone = 0.19f + Hash01(x, y, 111) * 0.03f + (TileNoise(x, y, 64, size, 112) - 0.5f) * 0.05f;
+            return new Color(tone, tone, tone * 1.05f, 1f);
+        }
+
+        private static Color PaintCrosswalk(int x, int y, int size)
+        {
+            float u = (x + 0.5f) / size;
+            bool stripe = u > 0.05f && u < 0.95f && Mathf.Repeat(u * 12f, 1f) < 0.5f;
+            return stripe ? new Color(0.78f, 0.78f, 0.75f, 1f) : PaintTarmac(x, y, size);
+        }
+
+        private static Color PaintPavement(int x, int y, int size)
+        {
+            float tone = 0.50f + Hash01(x, y, 121) * 0.04f + (TileNoise(x, y, 64, size, 122) - 0.5f) * 0.08f;
+            if (x % 64 < 2 || y % 64 < 2) tone *= 0.8f;
+            return new Color(tone, tone * 0.99f, tone * 0.96f, 1f);
+        }
+
+        private static Color PaintSheetMetal(int x, int y, int size)
+        {
+            float rib = 0.86f + 0.14f * Mathf.Sin(x / (float)size * Mathf.PI * 2f * 8f);
+            float stain = 0.9f + TileNoise(x, y, 32, size, 73) * 0.15f;
+            float tone = rib * stain;
+            if (y % 64 == 0) tone *= 0.7f;
+            return new Color(tone, tone, tone, 1f);
+        }
+
+        /// <summary>Trail cross section: soft on both sides, constant along the trail.</summary>
+        private static Color PaintVapour(int x, int y, int size)
+        {
+            float d = Mathf.Abs((y + 0.5f) / size * 2f - 1f);
+            float a = Mathf.SmoothStep(0f, 1f, 1f - d);
+            return new Color(1f, 1f, 1f, a);
         }
 
         private static Color PaintGlow(int x, int y, int size)
@@ -512,13 +694,60 @@ namespace JetWars.EditorTools
         {
             RenderSettings.skybox = palette.Skybox;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.ambientIntensity = 0.8f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             // Long, soft haze: landmarks stay readable, the mountains fade into the horizon.
-            RenderSettings.fogStartDistance = 2500f;
-            RenderSettings.fogEndDistance = 21000f;
+            RenderSettings.fogStartDistance = 1100f;
+            RenderSettings.fogEndDistance = 18000f;
             RenderSettings.fogColor = HazeColor;
+        }
+
+        /// <summary>Glare around the sun and faint ghosts across the lens; hidden behind mountains and towers.</summary>
+        private static void AddSunFlare(Light sun)
+        {
+            const string path = "Assets/Art/Materials/SunFlare.asset";
+            LensFlareDataSRP data = AssetDatabase.LoadAssetAtPath<LensFlareDataSRP>(path);
+            if (data == null)
+            {
+                data = ScriptableObject.CreateInstance<LensFlareDataSRP>();
+                AssetDatabase.CreateAsset(data, path);
+            }
+            data.elements = new[]
+            {
+                FlareElement(0f, 14f, 0.55f, new Color(1f, 0.88f, 0.68f), 0.95f),
+                FlareElement(0f, 4f, 1.6f, new Color(1f, 0.95f, 0.85f), 0.9f),
+                FlareElement(0.55f, 0.7f, 0.05f, new Color(0.55f, 0.8f, 1f), 0.25f),
+                FlareElement(0.9f, 0.35f, 0.07f, new Color(1f, 0.75f, 0.45f), 0.25f),
+                FlareElement(1.35f, 1.3f, 0.035f, new Color(0.6f, 1f, 0.8f), 0.25f),
+                FlareElement(1.8f, 2.2f, 0.03f, new Color(0.8f, 0.7f, 1f), 0.25f),
+            };
+            EditorUtility.SetDirty(data);
+
+            LensFlareComponentSRP flare = sun.gameObject.AddComponent<LensFlareComponentSRP>();
+            flare.lensFlareData = data;
+            flare.intensity = 0.55f;
+            flare.useOcclusion = true;
+            flare.occlusionRadius = 0.15f;
+            flare.sampleCount = 16;
+            flare.allowOffScreen = false;
+        }
+
+        private static LensFlareDataElementSRP FlareElement(float position, float scale, float intensity, Color tint, float softness)
+        {
+            return new LensFlareDataElementSRP
+            {
+                visible = true,
+                flareType = SRPLensFlareType.Circle,
+                blendMode = SRPLensFlareBlendMode.Additive,
+                position = position,
+                uniformScale = scale,
+                localIntensity = intensity,
+                tint = tint,
+                fallOff = softness,
+                edgeOffset = softness,
+                modulateByLightColor = false,
+            };
         }
 
         private static void BuildEnvironment(Palette palette)
@@ -527,12 +756,16 @@ namespace JetWars.EditorTools
             GameObject sunGo = new GameObject("Sun");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.95f, 0.86f);
-            sun.intensity = 1.8f;
+            sun.color = new Color(1f, 0.89f, 0.74f);
+            sun.intensity = 2.3f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.85f;
-            sunGo.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+            sun.shadowStrength = 0.95f;
+            // Shadows of the drifting clouds.
+            sun.cookie = SaveMap("T_CloudShadow.png", 512, PaintAll(512, SurfacePainter.CloudShadow), MapKind.Mask);
+            sun.GetUniversalAdditionalLightData().lightCookieSize = new Vector2(5200f, 5200f);
+            sunGo.transform.rotation = Quaternion.Euler(27f, -52f, 0f);
             RenderSettings.sun = sun;
+            AddSunFlare(sun);
 
             // Post processing (bloom, tonemapping, ...) from the template profile
             VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
@@ -546,19 +779,16 @@ namespace JetWars.EditorTools
                 volume.sharedProfile = profile;
             }
 
-            // Ground
-            GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.position = Vector3.zero;
-            ground.transform.localScale = new Vector3(900f, 1f, 900f);
-            ground.GetComponent<Renderer>().sharedMaterial = palette.Ground;
-            ground.isStatic = true;
-
+            CreateMeshLibrary();
+            BuildGround(palette);
             BuildMountains(palette);
             BuildRunway(palette);
-            BuildLandmarks(palette);
-            BuildGates(palette);
-            BuildClouds(palette);
+            BuildTowns(palette);
+            BuildCountryside(palette);
+            BuildAirBase(palette);
+            if (TrainingGates) BuildGates(palette);
+            Transform clouds = BuildClouds(palette);
+            BuildLife(palette, sun, clouds);
         }
 
         /// <summary>Brighter, clearer picture so targets stand out against ground and sky.</summary>
@@ -571,8 +801,8 @@ namespace JetWars.EditorTools
                 AssetDatabase.AddObjectToAsset(grading, profile);
             }
             grading.postExposure.Override(0.35f);
-            grading.contrast.Override(12f);
-            grading.saturation.Override(14f);
+            grading.contrast.Override(20f);
+            grading.saturation.Override(8f);
             EditorUtility.SetDirty(grading);
 
             if (profile.TryGet(out Vignette vignette))
@@ -637,7 +867,7 @@ namespace JetWars.EditorTools
             }
         }
 
-        private static void BuildClouds(Palette palette)
+        private static Transform BuildClouds(Palette palette)
         {
             GameObject clouds = new GameObject("Clouds");
             clouds.AddComponent<MeshFilter>().sharedMesh =
@@ -646,87 +876,762 @@ namespace JetWars.EditorTools
             renderer.sharedMaterial = palette.Cloud;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            return clouds.transform;
         }
 
-        private static void BuildLandmarks(Palette palette)
+        /// <summary>Everything that moves on its own: traffic, boats, air traffic, steam and the wind.</summary>
+        private static void BuildLife(Palette palette, Light sun, Transform clouds)
         {
-            GameObject landmarks = new GameObject("Landmarks");
-            System.Random rng = new System.Random(20261230);
-            int placed = 0;
-            int attempts = 0;
+            Transform root = new GameObject("Life").transform;
+            Material swatches = palette.Surfaces[(int)StructureMeshFactory.Surface.Swatches];
+            swatches.enableInstancing = true;
+            EditorUtility.SetDirty(swatches);
 
-            while (placed < 110 && attempts < 800)
+            WeatherMotion weather = root.gameObject.AddComponent<WeatherMotion>();
+            SetObjectReference(weather, "clouds", clouds);
+            SetObjectReference(weather, "sun", sun);
+            SetObjectReference(weather, "water", palette.Surfaces[(int)StructureMeshFactory.Surface.Water]);
+
+            // --- vehicles; taxis and buses only where they belong
+            List<Object> meshes = new List<Object>();
+            StructureMeshFactory.Structure[] vehicles =
             {
-                attempts++;
-                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float radius = 250f + Mathf.Sqrt((float)rng.NextDouble()) * 3900f;
-                float x = Mathf.Cos(angle) * radius;
-                float z = Mathf.Sin(angle) * radius;
+                CountrysideFactory.Car("SM_CarTaxi", StructureMeshFactory.Surface.Yellow),
+                CountrysideFactory.Car("SM_CarTaxi2", StructureMeshFactory.Surface.Yellow),
+                CountrysideFactory.Car("SM_CarWhite", StructureMeshFactory.Surface.White),
+                CountrysideFactory.Car("SM_CarDark", StructureMeshFactory.Surface.Dark),
+                CountrysideFactory.Car("SM_CarSilver", StructureMeshFactory.Surface.Metal),
+                CountrysideFactory.Car("SM_CarRed", StructureMeshFactory.Surface.Red),
+                CountrysideFactory.Car("SM_CarBlue", StructureMeshFactory.Surface.Blue),
+                CountrysideFactory.Bus("SM_BusLondon", StructureMeshFactory.Surface.Red, 4.3f),
+                CountrysideFactory.Bus("SM_BusBerlin", StructureMeshFactory.Surface.Yellow, 3.1f),
+                CountrysideFactory.Boat("SM_BoatSmall", 16f, StructureMeshFactory.Surface.White),
+                CountrysideFactory.Boat("SM_BoatFerry", 34f, StructureMeshFactory.Surface.Blue),
+                CountrysideFactory.Boat("SM_BoatBarge", 46f, StructureMeshFactory.Surface.Dark),
+            };
+            foreach (StructureMeshFactory.Structure vehicle in vehicles) meshes.Add(AddToLibrary(vehicle, _library).Mesh);
 
-                // Keep the spawn corridor free.
-                if (Mathf.Abs(x) < 260f && z > -2900f && z < 300f) continue;
+            List<TrafficSystem.Lane> lanes = new List<TrafficSystem.Lane>();
+            foreach (Town town in Towns)
+            {
+                int first = town.Spec.Style == CityMeshFactory.Style.NewYork ? 0 : 2, count = town.Spec.Style == CityMeshFactory.Style.London ? 6 : town.Spec.Style == CityMeshFactory.Style.NewYork ? 7 : 5;
+                foreach (List<Vector3> lane in CityMeshFactory.TrafficLanes(town.Spec))
+                {
+                    for (int i = 0; i < lane.Count; i++) lane[i] += new Vector3(town.Center.x, 0f, town.Center.y);
+                    AddLane(lanes, lane, 13f + lanes.Count % 5, town.Spec.Skyline ? 44f : 85f, 2200f, first, count);
+                    // Berlin's buses run in their own thin stream because their mesh follows London's.
+                    if (town.Spec.Style == CityMeshFactory.Style.Berlin && lanes.Count % 3 == 0) AddLane(lanes, lane, 11f, 420f, 2200f, 8, 1);
+                }
+            }
+            for (int i = 0; i < CountryRoads.Length; i++)
+            {
+                List<Vector2> path = CityMeshFactory.Smooth(CountryRoads[i], 40f);
+                AddLane(lanes, Beside(path, 5f, 0.5f + i * 0.02f, false), 24f, 95f, 2600f, 2, 5);
+                AddLane(lanes, Beside(path, 5f, 0.5f + i * 0.02f, true), 23f, 95f, 2600f, 2, 5);
+            }
 
-                // Keep the gate approach free.
-                if (IsNearGate(x, z, 170f, 130f)) continue;
+            // --- boats
+            foreach (Vector2[] river in Rivers())
+            {
+                List<Vector2> path = CityMeshFactory.Smooth(river, 40f);
+                AddLane(lanes, Beside(path, 20f, CityMeshFactory.WaterHeight, false), 7f, 330f, 4000f, 9, 3);
+                AddLane(lanes, Beside(path, 20f, CityMeshFactory.WaterHeight, true), 6f, 400f, 4000f, 9, 3);
+            }
+            for (int t = 1; t <= 2; t++)
+            {
+                CityMeshFactory.TryGetRiver(Towns[t].Spec, out float riverZ, out float _);
+                System.Func<Vector3, Vector3> warp = CityMeshFactory.CreateWarp(Towns[t].Spec);
+                float half = CityMeshFactory.Size(Towns[t].Spec).x * 0.5f;
+                for (int direction = -1; direction <= 1; direction += 2)
+                {
+                    List<Vector3> lane = new List<Vector3>();
+                    int steps = Mathf.CeilToInt(half / 20f);
+                    for (int i = 0; i <= steps; i++)
+                    {
+                        Vector3 p = warp(new Vector3(Mathf.Lerp(-half, half, i / (float)steps) * direction, CityMeshFactory.WaterHeight, riverZ + direction * 17f));
+                        lane.Add(p + new Vector3(Towns[t].Center.x, 0f, Towns[t].Center.y));
+                    }
+                    AddLane(lanes, lane, 6.5f, 260f, 4000f, 9, 3);
+                }
+            }
+            // Ferries around Manhattan, only where the water is deep enough.
+            Vector2[] ferry =
+            {
+                new Vector2(-3560f, 1700f), new Vector2(-3570f, 200f), new Vector2(-3540f, -1300f), new Vector2(-2300f, -1420f),
+                new Vector2(-1000f, -1430f), new Vector2(-640f, -1200f), new Vector2(-630f, 200f), new Vector2(-640f, 1700f),
+            };
+            List<Vector2> run = new List<Vector2>();
+            foreach (Vector2 p in CityMeshFactory.Smooth(ferry, 40f))
+            {
+                if (_land.Height(p.x, p.y) < -3f) { run.Add(p); continue; }
+                AddFerries(lanes, run);
+                run = new List<Vector2>();
+            }
+            AddFerries(lanes, run);
 
-                float height = 30f + Mathf.Pow((float)rng.NextDouble(), 2.2f) * 320f;
-                float width = 28f + (float)rng.NextDouble() * 80f;
-                float depth = 28f + (float)rng.NextDouble() * 80f;
+            TrafficSystem traffic = new GameObject("Traffic").AddComponent<TrafficSystem>();
+            traffic.transform.SetParent(root, false);
+            SetObjectReferenceArray(traffic, "meshes", meshes.ToArray());
+            SetObjectReference(traffic, "material", swatches);
+            traffic.SetLanes(lanes.ToArray());
+            SetObjectReference(traffic, "wakeMesh", SaveWakeMesh());
+            SetObjectReference(traffic, "wakeMaterial", CreateWakeMaterial());
 
-                GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                block.name = "Block_" + placed.ToString("000");
-                block.transform.SetParent(landmarks.transform, false);
-                block.transform.position = new Vector3(x, height * 0.5f, z);
-                block.transform.localScale = new Vector3(width, height, depth);
+            BuildAirTraffic(root, palette);
+            BuildSteam(root, palette);
+        }
 
-                Material mat;
-                if (placed % 7 == 0) mat = palette.BlockAccent;
-                else mat = (placed % 2 == 0) ? palette.BlockLight : palette.BlockDark;
-                block.GetComponent<Renderer>().sharedMaterial = mat;
-                block.isStatic = true;
-                placed++;
+        /// <summary>Unit quad on the water from the stern (z = -0.2) backwards.</summary>
+        private static Mesh SaveWakeMesh()
+        {
+            Mesh mesh = new Mesh { name = "SM_Wake" };
+            mesh.SetVertices(new List<Vector3> { new Vector3(-0.5f, 0.15f, -1f), new Vector3(-0.5f, 0.15f, 0.05f), new Vector3(0.5f, 0.15f, 0.05f), new Vector3(0.5f, 0.15f, -1f) });
+            mesh.SetNormals(new List<Vector3> { Vector3.up, Vector3.up, Vector3.up, Vector3.up });
+            mesh.SetUVs(0, new List<Vector2> { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0);
+            mesh.RecalculateBounds();
+            AssetDatabase.AddObjectToAsset(mesh, _library);
+            return mesh;
+        }
+
+        private static Material CreateWakeMaterial()
+        {
+            const string path = "Assets/Art/Materials/M_Wake.mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetTexture("_BaseMap", CreateOrUpdateTexture("T_Wake.png", 256, SurfacePainter.Wake, true));
+            material.SetColor("_BaseColor", Color.white);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static void AddFerries(List<TrafficSystem.Lane> lanes, List<Vector2> run)
+        {
+            if (run.Count < 5) return;
+            AddLane(lanes, Beside(run, 14f, CityMeshFactory.WaterHeight, false), 9f, 300f, 5000f, 9, 3);
+            AddLane(lanes, Beside(run, 14f, CityMeshFactory.WaterHeight, true), 8f, 360f, 5000f, 10, 1);
+        }
+
+        /// <summary>Lane to the right of a path, optionally in the opposite direction.</summary>
+        private static List<Vector3> Beside(List<Vector2> path, float offset, float height, bool reverse)
+        {
+            List<Vector3> lane = new List<Vector3>();
+            for (int k = 0; k < path.Count; k++)
+            {
+                int i = reverse ? path.Count - 1 - k : k;
+                Vector2 d = (path[Mathf.Min(path.Count - 1, i + 1)] - path[Mathf.Max(0, i - 1)]).normalized * (reverse ? -1f : 1f);
+                lane.Add(new Vector3(path[i].x + d.y * offset, height, path[i].y - d.x * offset));
+            }
+            return lane;
+        }
+
+        /// <summary>Resamples the points to equal distances, which the traffic system relies on.</summary>
+        private static void AddLane(List<TrafficSystem.Lane> lanes, List<Vector3> points, float speed, float spacing, float visible, int firstMesh, int meshCount)
+        {
+            float length = 0f;
+            for (int i = 1; i < points.Count; i++) length += (points[i] - points[i - 1]).magnitude;
+            if (length < 50f) return;
+            int count = Mathf.Max(2, Mathf.CeilToInt(length / 40f) + 1);
+            float step = length / (count - 1), walked = 0f;
+            Vector3[] even = new Vector3[count];
+            even[0] = points[0];
+            int next = 1;
+            for (int i = 1; i < points.Count; i++)
+            {
+                float segment = (points[i] - points[i - 1]).magnitude;
+                while (next < count && next * step <= walked + segment + 0.001f)
+                {
+                    even[next] = Vector3.Lerp(points[i - 1], points[i], (next * step - walked) / Mathf.Max(0.001f, segment));
+                    next++;
+                }
+                walked += segment;
+            }
+            while (next < count) even[next++] = points[points.Count - 1];
+            lanes.Add(new TrafficSystem.Lane { points = even, step = step, speed = speed, spacing = spacing, visibleDistance = visible, firstMesh = firstMesh, meshCount = meshCount });
+        }
+
+        private static void BuildAirTraffic(Transform root, Palette palette)
+        {
+            StructureMeshFactory.Structure body = AddToLibrary(CountrysideFactory.Helicopter(StructureMeshFactory.Surface.Yellow), _library);
+            StructureMeshFactory.Structure rotor = AddToLibrary(CountrysideFactory.HelicopterRotor(), _library);
+            // Centre, radius, speed, phase. Below the drones and beside the tallest towers.
+            float[,] routes =
+            {
+                { -2050f, 290f, -300f, 1450f, 48f, 0.5f }, { -2100f, 410f, 700f, 900f, 42f, 3.1f }, { 1650f, 190f, 250f, 700f, 40f, 1.2f },
+                { 1650f, 330f, 2900f, 850f, 45f, 4.4f }, { 150f, 170f, -1800f, 420f, 34f, 2f },
+            };
+            for (int i = 0; i < routes.GetLength(0); i++)
+            {
+                GameObject helicopter = PlaceStructure(root, body, palette, Vector3.zero, 0f);
+                GameObject blades = PlaceStructure(helicopter.transform, rotor, palette, new Vector3(0f, 2.2f, 0f), 0f);
+                blades.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+                SetFloat(blades.AddComponent<Spin>(), "degreesPerSecond", 1500f);
+                Circle(helicopter, new Vector3(routes[i, 0], routes[i, 1], routes[i, 2]), routes[i, 3], routes[i, 4], routes[i, 5], -10f);
+            }
+
+            StructureMeshFactory.Structure hull = AddToLibrary(CountrysideFactory.Airship(), _library);
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject airship = new GameObject("Airship" + i);
+                airship.transform.SetParent(root, false);
+                PlaceStructure(airship.transform, hull, palette, Vector3.zero, 0f).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                Circle(airship, i == 0 ? new Vector3(-1500f, 455f, 300f) : new Vector3(1700f, 400f, 1500f), i == 0 ? 1500f : 1300f, 13f, i * 2f + 0.8f, 0f);
             }
         }
 
-        private static void BuildGates(Palette palette)
+        private static void Circle(GameObject target, Vector3 center, float radius, float speed, float phase, float bank)
         {
-            GameObject gates = new GameObject("Gates");
-            const float halfSpacing = 120f;
-            const float pylonWidth = 14f;
-            const float pylonHeight = 420f;
+            CirclingFlight flight = target.AddComponent<CirclingFlight>();
+            SetFloat(flight, "radius", radius);
+            SetFloat(flight, "speed", speed);
+            SetFloat(flight, "phase", phase);
+            SetFloat(flight, "bank", bank);
+            SerializedObject serialized = new SerializedObject(flight);
+            serialized.FindProperty("center").vector3Value = center;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            target.transform.position = center + new Vector3(Mathf.Cos(phase), 0f, Mathf.Sin(phase)) * radius;
+        }
 
-            for (int i = 0; i < GateCenters.Length; i++)
+        /// <summary>Power station with steaming cooling towers, and steam on some roofs of New York.</summary>
+        private static void BuildSteam(Transform root, Palette palette)
+        {
+            System.Random rng = new System.Random(91);
+            for (int attempt = 0; attempt < 6000; attempt++)
             {
-                Vector2 center = GateCenters[i];
-                for (int side = -1; side <= 1; side += 2)
+                Vector2 p = new Vector2(((float)rng.NextDouble() - 0.5f) * 7600f, ((float)rng.NextDouble() - 0.5f) * 7600f);
+                float height = _land.Height(p.x, p.y);
+                if (height < 0f || height > 9f || _land.Slope(p.x, p.y) > 0.05f || !_land.IsFree(p.x, p.y, 60f)) continue;
+                Vector3 at = new Vector3(p.x, height, p.y);
+                PlaceStructure(root, AddToLibrary(CountrysideFactory.PowerStation(), _library), palette, at, 0f);
+                CreateSteam(root, palette.Vapour, at + new Vector3(-75f, 106f, 0f), 34f, 150f, 12f, 1.6f);
+                CreateSteam(root, palette.Vapour, at + new Vector3(35f, 106f, 0f), 34f, 150f, 12f, 1.6f);
+                CreateSteam(root, palette.Vapour, at + new Vector3(95f, 136f, 30f), 6f, 50f, 9f, 2.5f);
+                break;
+            }
+
+            int plumes = 0;
+            GameObject newYork = GameObject.Find("Towns/" + Towns[0].Spec.Name);
+            foreach (BoxCollider box in newYork.GetComponentsInChildren<BoxCollider>())
+            {
+                float top = box.center.y + box.size.y * 0.5f;
+                if (top < 35f || top > 190f || rng.Next(26) != 0) continue;
+                CreateSteam(root, palette.Vapour, box.transform.TransformPoint(new Vector3(box.center.x + box.size.x * 0.25f, top, box.center.z)), 3f, 17f, 5f, 2f);
+                if (++plumes == 28) break;
+            }
+        }
+
+        private static void CreateSteam(Transform parent, Material material, Vector3 position, float startSize, float endSize, float rise, float rate)
+        {
+            GameObject go = new GameObject("Steam");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(-90f, 0f, 0f));
+            ParticleSystem system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule main = system.main;
+            main.duration = 10f;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(9f, 13f);
+            main.startSpeed = rise;
+            main.startSize = new ParticleSystem.MinMaxCurve(endSize * 0.8f, endSize * 1.1f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new Color(1f, 1f, 1f, 0.5f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 40;
+
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.rateOverTime = rate;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 5f;
+            shape.radius = startSize * 0.3f;
+
+            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, startSize / endSize), new Keyframe(1f, 1f)));
+            ParticleSystem.ColorOverLifetimeModule color = system.colorOverLifetime;
+            color.enabled = true;
+            Gradient fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.6f, 0.5f), new GradientAlphaKey(0f, 1f) });
+            color.color = fade;
+            ParticleSystem.VelocityOverLifetimeModule wind = system.velocityOverLifetime;
+            wind.enabled = true;
+            wind.space = ParticleSystemSimulationSpace.World;
+            wind.x = 6f;
+            wind.y = 0f;
+            wind.z = 2.5f;
+
+            ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.maxParticleSize = 3f;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private struct Town
+        {
+            public Vector2 Center;
+            public CityMeshFactory.CitySpec Spec;
+
+            public Town(float x, float z, CityMeshFactory.CitySpec spec)
+            {
+                Center = new Vector2(x, z);
+                Spec = spec;
+            }
+        }
+
+        // New York fills the west side of the route, Berlin lies east of it and London north-east.
+        // All of them stay clear of the runway (x = 0) and of the gates.
+        private static readonly Town[] Towns =
+        {
+            new Town(-2050f, 350f, new CityMeshFactory.CitySpec
+            {
+                Name = "NewYork", Style = CityMeshFactory.Style.NewYork, Columns = 22, Rows = 25, Seed = 41, Skyline = true,
+                Plots = new[]
                 {
-                    GameObject pylon = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    pylon.name = "Gate_" + i + (side < 0 ? "_L" : "_R");
-                    pylon.transform.SetParent(gates.transform, false);
-                    pylon.transform.position = new Vector3(center.x + side * halfSpacing, pylonHeight * 0.5f, center.y);
-                    pylon.transform.localScale = new Vector3(pylonWidth, pylonHeight, pylonWidth);
-                    pylon.GetComponent<Renderer>().sharedMaterial = palette.Gate;
-                    pylon.isStatic = true;
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Park, 9, 14, 4, 9),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.EmpireState, 11, 8),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Chrysler, 14, 11),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.TimesSquare, 9, 11),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.OneWorldTrade, 8, 2),
+                },
+            }),
+            new Town(1650f, 250f, new CityMeshFactory.CitySpec
+            {
+                Name = "Berlin", Style = CityMeshFactory.Style.Berlin, Columns = 14, Rows = 15, Seed = 42, Skyline = true, Bend = 38f,
+                Plots = new[]
+                {
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.River, 0, 8, 14, 1),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Park, 0, 4, 4, 3),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.BrandenburgGate, 4, 5),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Reichstag, 3, 7, 2, 1),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Potsdamer, 5, 3),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Cathedral, 8, 7),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.TvTower, 9, 9),
+                },
+            }),
+            new Town(1650f, 2900f, new CityMeshFactory.CitySpec
+            {
+                Name = "London", Style = CityMeshFactory.Style.London, Columns = 15, Rows = 15, Seed = 43, Skyline = true, Bend = 48f,
+                Plots = new[]
+                {
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.River, 0, 6, 15, 2),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Park, 0, 10, 3, 3),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Parliament, 2, 5, 2, 1),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.LondonEye, 5, 5),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Shard, 10, 4),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.StPauls, 8, 8),
+                    new CityMeshFactory.Plot(CityMeshFactory.Special.Gherkin, 11, 9),
+                },
+            }),
+            new Town(-1900f, 3150f, new CityMeshFactory.CitySpec { Name = "NorthTown", Style = CityMeshFactory.Style.NewYork, Columns = 14, Rows = 7, Seed = 44 }),
+            new Town(-1500f, -3350f, new CityMeshFactory.CitySpec { Name = "SouthTown", Style = CityMeshFactory.Style.London, Columns = 9, Rows = 7, Seed = 45, Bend = 25f }),
+            new Town(2700f, -2700f, new CityMeshFactory.CitySpec { Name = "SouthEastTown", Style = CityMeshFactory.Style.Berlin, Columns = 9, Rows = 8, Seed = 46, Bend = 25f }),
+            new Town(3500f, 750f, new CityMeshFactory.CitySpec { Name = "EastTown", Style = CityMeshFactory.Style.London, Columns = 7, Rows = 9, Seed = 47, Bend = 25f }),
+        };
+
+        // Country roads (x, z); they start and end inside the towns' outer avenues.
+        private static readonly Vector2[][] CountryRoads =
+        {
+            new[] { new Vector2(-1500f, -1150f), new Vector2(-1450f, -1900f), new Vector2(-1500f, -2990f) },
+            new[] { new Vector2(-1000f, -3300f), new Vector2(-400f, -2900f), new Vector2(0f, -2700f), new Vector2(700f, -2600f), new Vector2(1500f, -2850f), new Vector2(2200f, -2700f) },
+            new[] { new Vector2(420f, -2620f), new Vector2(440f, -2250f), new Vector2(520f, -1500f), new Vector2(900f, -900f), new Vector2(1300f, -600f) },
+            new[] { new Vector2(2700f, -2270f), new Vector2(2650f, -1500f), new Vector2(2250f, -900f), new Vector2(1950f, -600f) },
+            new[] { new Vector2(-1500f, 1850f), new Vector2(-1600f, 2250f), new Vector2(-1800f, 2690f) },
+            new[] { new Vector2(1650f, 1120f), new Vector2(1600f, 1550f), new Vector2(1650f, 2010f) },
+            new[] { new Vector2(740f, 3350f), new Vector2(-200f, 3300f), new Vector2(-1060f, 3150f) },
+            new[] { new Vector2(2490f, 700f), new Vector2(2800f, 760f), new Vector2(3090f, 750f) },
+        };
+
+        private struct Village
+        {
+            public Vector2 Center;
+            public float Yaw;
+            /// <summary>Where its lane meets a country road or a town.</summary>
+            public Vector2 Junction;
+
+            public Village(float x, float z, float yaw, float junctionX, float junctionZ)
+            {
+                Center = new Vector2(x, z);
+                Yaw = yaw;
+                Junction = new Vector2(junctionX, junctionZ);
+            }
+        }
+
+        private static readonly Village[] Villages =
+        {
+            new Village(-1000f, -2150f, 12f, -1445f, -2050f),
+            new Village(-2450f, -2250f, -20f, -1460f, -2300f),
+            new Village(-3250f, -3350f, 5f, -2050f, -3380f),
+            new Village(-150f, -3450f, 80f, -160f, -2770f),
+            new Village(950f, -3400f, 100f, 930f, -2650f),
+            new Village(1250f, -1850f, -8f, 475f, -1800f),
+            new Village(1850f, -1450f, 25f, 2470f, -1240f),
+            new Village(3550f, -1400f, 0f, 2645f, -1480f),
+            new Village(3850f, -3350f, 30f, 3250f, -3000f),
+            new Village(3650f, 1950f, 95f, 3560f, 1300f),
+            new Village(3450f, 3550f, 15f, 2560f, 3400f),
+            new Village(-450f, 3950f, 60f, -260f, 3300f),
+            new Village(-3500f, 3650f, -15f, -2750f, 3350f),
+            new Village(-3650f, 2450f, 35f, -2750f, 2850f),
+            new Village(-560f, -2560f, 40f, -300f, -2830f),
+        };
+
+        private static Landscape _land;
+        private static Vector2 _castle;
+
+        /// <summary>Lane from the edge of a village to the next road.</summary>
+        private static Vector2[] Lane(Village village)
+        {
+            Vector2 delta = village.Junction - village.Center;
+            Vector2 side = new Vector2(delta.y, -delta.x) * 0.07f;
+            return new[] { village.Center, village.Center + delta * 0.35f + side, village.Center + delta * 0.7f - side * 0.5f, village.Junction };
+        }
+
+        private static Landscape CreateLandscape()
+        {
+            Landscape land = new Landscape(GroundHalfSize);
+            // Runway with air base, gates.
+            land.AddArea(new Vector2(-70f, -2330f), new Vector2(70f, 2300f), 0f);
+            land.AddArea(new Vector2(0f, -2300f), new Vector2(350f, -1440f), 0f);
+            foreach (Vector2 gate in GateCenters) land.AddArea(gate - new Vector2(150f, 30f), gate + new Vector2(150f, 30f), 0f);
+            foreach (Town town in Towns)
+            {
+                Vector2 half = CityMeshFactory.Size(town.Spec) * 0.5f;
+                List<Vector2> approaches = new List<Vector2>();
+                foreach (Vector2[] road in CountryRoads) { approaches.Add(road[0] - town.Center); approaches.Add(road[road.Length - 1] - town.Center); }
+                foreach (Village village in Villages) approaches.Add(village.Junction - town.Center);
+                CityMeshFactory.Shape(town.Spec, approaches);
+                land.AddTown(town.Center, half * 2f, CityMeshFactory.Footprint(town.Spec), CityMeshFactory.CreateWarp(town.Spec));
+                if (!CityMeshFactory.TryGetRiver(town.Spec, out float z, out float width)) continue;
+                float river = town.Center.y + z;
+                // Wider than the river: the streets inside a town wander with its bend.
+                land.AddArea(new Vector2(town.Center.x - half.x, river - width * 0.5f - 60f), new Vector2(town.Center.x + half.x, river + width * 0.5f + 60f), -7f);
+            }
+            land.AddArea(new Vector2(Harbour.x, Harbour.y), new Vector2(Harbour.z, Harbour.w), -9f, true);
+            Vector2[][] rivers = Rivers();
+            for (int i = 0; i < rivers.Length; i++) land.AddPath(CityMeshFactory.Smooth(rivers[i], 60f), i < 2 ? ThamesWidth : SpreeWidth, true);
+            foreach (Vector2[] road in CountryRoads) land.AddPath(CityMeshFactory.Smooth(road, 60f), 24f, false);
+            foreach (Village village in Villages)
+            {
+                land.AddPath(CityMeshFactory.Smooth(Lane(village), 60f), 12f, false);
+                // A short thick path is a round clearing.
+                land.AddPath(new List<Vector2> { village.Center, village.Center + new Vector2(1f, 0f) }, 400f, false);
+            }
+            land.Build();
+            _castle = land.FindSummit(700f);
+            land.Flatten(_castle, 62f, Mathf.Min(land.Height(_castle.x, _castle.y), 350f) - 25f);
+            return land;
+        }
+
+        private static CityMeshLibrary _library;
+
+        private static void CreateMeshLibrary()
+        {
+            AssetDatabase.DeleteAsset(CityLibraryPath);
+            _library = ScriptableObject.CreateInstance<CityMeshLibrary>();
+            AssetDatabase.CreateAsset(_library, CityLibraryPath);
+        }
+
+        private static void BuildGround(Palette palette)
+        {
+            GameObject root = new GameObject("Ground");
+            for (int x = 0; x < Landscape.TileCount; x++)
+            {
+                for (int z = 0; z < Landscape.TileCount; z++)
+                {
+                    Mesh mesh = _land.CreateTile(x, z);
+                    AssetDatabase.AddObjectToAsset(mesh, _library);
+                    GameObject tile = new GameObject("Tile_" + x + z);
+                    tile.transform.SetParent(root.transform, false);
+                    tile.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    tile.AddComponent<MeshRenderer>().sharedMaterial = palette.Ground;
+                    tile.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    tile.AddComponent<TerrainSurface>();
+                    tile.isStatic = true;
                 }
             }
         }
 
-        private static bool IsNearGate(float x, float z, float halfX, float halfZ)
+        private static void BuildCountryside(Palette palette)
         {
-            for (int i = 0; i < GateCenters.Length; i++)
+            Transform root = new GameObject("Countryside").transform;
+
+            StructureMeshFactory.Builder lanes = new StructureMeshFactory.Builder { UseSwatches = true };
+            for (int i = 0; i < Villages.Length; i++)
             {
-                if (Mathf.Abs(x - GateCenters[i].x) < halfX && Mathf.Abs(z - GateCenters[i].y) < halfZ) return true;
+                CityMeshFactory.AddRibbon(lanes, Lane(Villages[i]), 9f, 0.30f + i * 0.005f, StructureMeshFactory.Surface.Asphalt);
+                PlaceStructure(root, AddToLibrary(CountrysideFactory.Village("SM_Village_" + i.ToString("00"), 300 + i), _library), palette,
+                    new Vector3(Villages[i].Center.x, 0f, Villages[i].Center.y), Villages[i].Yaw);
             }
-            return false;
+            PlaceStructure(root, AddToLibrary(lanes.Build("SM_Lanes"), _library), palette, Vector3.zero, 0f);
+
+            List<List<Vector2>> roads = new List<List<Vector2>>();
+            foreach (Vector2[] road in CountryRoads) roads.Add(CityMeshFactory.Smooth(road, 42f));
+            PlaceStructure(root, AddToLibrary(CountrysideFactory.Avenues("SM_Avenues", roads, 18f, _land), _library), palette, Vector3.zero, 0f);
+
+            // Farms on level ground, turbines on the hills, the castle on the highest summit.
+            StructureMeshFactory.Structure[] farms = new StructureMeshFactory.Structure[3];
+            for (int i = 0; i < farms.Length; i++) farms[i] = AddToLibrary(CountrysideFactory.Farm("SM_Farm_" + i, 350 + i), _library);
+            StructureMeshFactory.Structure tower = AddToLibrary(CountrysideFactory.TurbineTower(), _library);
+            StructureMeshFactory.Structure rotor = AddToLibrary(CountrysideFactory.TurbineRotor(), _library);
+            System.Random rng = new System.Random(78);
+            List<Vector2> taken = new List<Vector2>();
+            int farmCount = 0, turbineCount = 0;
+            for (int attempt = 0; attempt < 4000; attempt++)
+            {
+                Vector2 p = new Vector2(((float)rng.NextDouble() - 0.5f) * 8500f, ((float)rng.NextDouble() - 0.5f) * 8500f);
+                float height = _land.Height(p.x, p.y);
+                if ((p - _castle).sqrMagnitude < 200f * 200f) continue;
+                bool level = height >= 0f && height < 14f && _land.Slope(p.x, p.y) < 0.07f && _land.IsFree(p.x, p.y, 42f);
+                bool windy = height > 70f && height < 230f && _land.Slope(p.x, p.y) < 0.45f;
+                if (!level && !windy) continue;
+                float spacing = level ? 230f : 260f;
+                if (taken.Exists(o => (o - p).sqrMagnitude < spacing * spacing)) continue;
+                if (level && farmCount < 40)
+                {
+                    PlaceStructure(root, farms[farmCount % farms.Length], palette, new Vector3(p.x, height, p.y), rng.Next(360));
+                    farmCount++;
+                }
+                else if (windy && turbineCount < 26)
+                {
+                    GameObject mast = PlaceStructure(root, tower, palette, new Vector3(p.x, height, p.y), 215f);
+                    GameObject blades = PlaceStructure(mast.transform, rotor, palette, new Vector3(0f, 79f, 6f), 0f);
+                    blades.transform.localRotation = Quaternion.Euler(0f, 0f, rng.Next(120));
+                    blades.AddComponent<Spin>();
+                    turbineCount++;
+                }
+                else
+                {
+                    continue;
+                }
+                taken.Add(p);
+            }
+            PlaceStructure(root, AddToLibrary(CountrysideFactory.Castle(), _library), palette,
+                new Vector3(_castle.x, _land.Height(_castle.x, _castle.y), _castle.y), 30f);
+
+            const int squares = 9;
+            float size = GroundHalfSize * 2f / squares;
+            for (int x = 0; x < squares; x++)
+            {
+                for (int z = 0; z < squares; z++)
+                {
+                    Vector2 center = new Vector2((x + 0.5f) * size - GroundHalfSize, (z + 0.5f) * size - GroundHalfSize);
+                    StructureMeshFactory.Structure woods = CountrysideFactory.Woods("SM_Woods_" + x + z, center, size, 2600, 600 + x * squares + z, _land);
+                    if (woods != null) PlaceStructure(root, AddToLibrary(woods, _library), palette, new Vector3(center.x, 0f, center.y), 0f);
+                }
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                GameObject slope = PlaceStructure(root, AddToLibrary(CountrysideFactory.MountainWoods("SM_MountainWoods_" + i.ToString("00"), i, 12, GroundHalfSize, 1300), _library), palette, Vector3.zero, 0f);
+                slope.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            }
+            AssetDatabase.SaveAssets();
         }
 
-        // ------------------------------------------------------------------ jet prefab
+        private const float ThamesWidth = 216f;
+        private const float SpreeWidth = 98f;
+
+        // The Thames comes down from the eastern mountains, crosses London and ends in New York's
+        // harbour; the Spree crosses Berlin and joins it.
+        private static Vector2[][] Rivers()
+        {
+            float spree = RiverZ(Towns[1]), thames = RiverZ(Towns[2]);
+            float berlin = CityMeshFactory.Size(Towns[1].Spec).x * 0.5f, london = CityMeshFactory.Size(Towns[2].Spec).x * 0.5f;
+            return new[]
+            {
+                new[] { new Vector2(1650f + london, thames), new Vector2(3300f, thames + 60f), new Vector2(4900f, 2500f) },
+                new[] { new Vector2(1650f - london, thames), new Vector2(200f, 2830f), new Vector2(-350f, 2600f), new Vector2(-600f, 1840f) },
+                new[] { new Vector2(1650f + berlin, spree), new Vector2(2900f, 40f), new Vector2(3500f, -180f), new Vector2(4900f, -250f) },
+                new[] { new Vector2(1650f - berlin, spree), new Vector2(570f, 700f), new Vector2(560f, 1700f), new Vector2(480f, 2820f) },
+            };
+        }
+
+        private static float RiverZ(Town town)
+        {
+            CityMeshFactory.TryGetRiver(town.Spec, out float z, out float _);
+            return town.Center.y + z;
+        }
+
+        // Water around New York (x min, z min, x max, z max).
+        private static readonly Vector4 Harbour = new Vector4(-3680f, -1540f, -530f, 1880f);
+
+        private const string CityLibraryPath = "Assets/Art/Meshes/CityMeshes.asset";
+
+        private static void BuildTowns(Palette palette)
+        {
+            // Meshes of earlier versions lay in the folder one by one.
+            foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { "Assets/Art/Meshes" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string file = Path.GetFileName(path);
+                foreach (string old in new[] { "SM_Block", "SM_Skyscraper", "SM_Metropolis", "SM_EastCity", "SM_SouthTown", "SM_NorthTown", "SM_HarbourTown", "SM_Forest", "SM_CountryRoads" })
+                {
+                    if (!file.StartsWith(old)) continue;
+                    AssetDatabase.DeleteAsset(path);
+                    break;
+                }
+            }
+            CityMeshLibrary library = _library;
+
+            GameObject root = new GameObject("Towns");
+            foreach (Town town in Towns)
+            {
+                GameObject townRoot = new GameObject(town.Spec.Name);
+                townRoot.transform.SetParent(root.transform, false);
+                townRoot.transform.position = new Vector3(town.Center.x, 0f, town.Center.y);
+                foreach (CityMeshFactory.Chunk chunk in CityMeshFactory.CreateCity(town.Spec))
+                {
+                    PlaceStructure(townRoot.transform, AddToLibrary(chunk.Main, library), palette, Vector3.zero, 0f);
+                    if (chunk.Detail.Mesh.vertexCount == 0)
+                    {
+                        Object.DestroyImmediate(chunk.Detail.Mesh);
+                        continue;
+                    }
+
+                    // Cars, trees and chimneys vanish in the distance, where nobody can see them.
+                    GameObject detail = PlaceStructure(townRoot.transform, AddToLibrary(chunk.Detail, library), palette, Vector3.zero, 0f);
+                    Renderer detailRenderer = detail.GetComponent<Renderer>();
+                    detailRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    LODGroup lod = detail.AddComponent<LODGroup>();
+                    lod.SetLODs(new[] { new LOD(0.45f, new[] { detailRenderer }) });
+                    lod.RecalculateBounds();
+                }
+            }
+
+            StructureMeshFactory.Builder country = new StructureMeshFactory.Builder();
+            for (int i = 0; i < CountryRoads.Length; i++)
+            {
+                // Slightly below the town streets, each at its own height so junctions never flicker.
+                CityMeshFactory.AddRibbon(country, CountryRoads[i], 22f, 0.45f + i * 0.02f, StructureMeshFactory.Surface.Road);
+            }
+            Vector2[][] rivers = Rivers();
+            for (int i = 0; i < rivers.Length; i++)
+            {
+                CityMeshFactory.AddRibbon(country, rivers[i], (i < 2 ? ThamesWidth : SpreeWidth) + 30f, CityMeshFactory.WaterHeight - 0.05f - i * 0.02f, StructureMeshFactory.Surface.Water);
+            }
+            country.Flat(new Vector3((Harbour.x + Harbour.z) * 0.5f, CityMeshFactory.WaterHeight, (Harbour.y + Harbour.w) * 0.5f),
+                Harbour.z - Harbour.x + 160f, Harbour.w - Harbour.y + 160f, StructureMeshFactory.Surface.Water);
+            // Quay walls below the streets of New York.
+            foreach (Vector4 block in CityMeshFactory.Footprint(Towns[0].Spec))
+            {
+                Vector2 quay = new Vector2(block.z - block.x + 3f, block.w - block.y + 3f);
+                country.Tower(new Vector3(Towns[0].Center.x + (block.x + block.z) * 0.5f, -9f, Towns[0].Center.y + (block.y + block.w) * 0.5f), quay, quay, 9.3f,
+                    StructureMeshFactory.Surface.Concrete, StructureMeshFactory.Surface.Concrete, false);
+            }
+            PlaceStructure(root.transform, AddToLibrary(country.Build("SM_Country"), library), palette, Vector3.zero, 0f);
+            PlaceStructure(root.transform, AddToLibrary(CityMeshFactory.StatueOfLiberty(), library), palette, new Vector3(-780f, -2f, -1360f), 200f);
+
+            AssetDatabase.SaveAssets();
+        }
+
+        private static StructureMeshFactory.Structure AddToLibrary(StructureMeshFactory.Structure structure, CityMeshLibrary library)
+        {
+            // 16-bit storage: about a centimetre of precision per district at a third of the size.
+            MeshUtility.SetMeshCompression(structure.Mesh, ModelImporterMeshCompression.Low);
+            AssetDatabase.AddObjectToAsset(structure.Mesh, library);
+            return structure;
+        }
+
+        private static void BuildAirBase(Palette palette)
+        {
+            // East of the runway, before the first gate. Hangar doors (+Z) face the runway.
+            GameObject root = new GameObject("AirBase");
+            Transform parent = root.transform;
+            // Paved area with taxiways to the runway and yellow guide lines.
+            StructureMeshFactory.Builder ground = new StructureMeshFactory.Builder();
+            ground.Flat(new Vector3(190f, 0.4f, -1850f), 290f, 720f, StructureMeshFactory.Surface.Pavement);
+            ground.Flat(new Vector3(38f, 0.45f, -2120f), 30f, 40f, StructureMeshFactory.Surface.Asphalt);
+            ground.Flat(new Vector3(38f, 0.45f, -1620f), 30f, 40f, StructureMeshFactory.Surface.Asphalt);
+            ground.Flat(new Vector3(85f, 0.52f, -1870f), 44f, 540f, StructureMeshFactory.Surface.Asphalt);
+            ground.Flat(new Vector3(85f, 0.62f, -1870f), 1.2f, 520f, StructureMeshFactory.Surface.White);
+            PlaceStructure(parent, SaveStructure(ground.Build("SM_AirBaseGround")), palette, Vector3.zero, 0f);
+
+            StructureMeshFactory.Structure hangar = SaveStructure(StructureMeshFactory.Hangar());
+            for (int i = 0; i < 6; i++)
+            {
+                PlaceStructure(parent, hangar, palette, new Vector3(265f, 0.4f, -2150f + i * 84f), -90f);
+            }
+            PlaceStructure(parent, SaveStructure(StructureMeshFactory.ControlTower()), palette, new Vector3(215f, 0.4f, -1630f), -90f);
+            PlaceStructure(parent, SaveStructure(StructureMeshFactory.RadarStation()), palette, new Vector3(295f, 0.4f, -1560f), 0f);
+            PlaceStructure(parent, SaveStructure(StructureMeshFactory.FuelDepot()), palette, new Vector3(235f, 0.4f, -1530f), 0f);
+
+            // Parked jets in front of the hangars.
+            Mesh jet = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Art/Meshes/SM_PlayerJet.asset");
+            for (int i = 0; i < 8; i++)
+            {
+                GameObject parked = new GameObject("ParkedJet_" + i);
+                parked.transform.SetParent(parent, false);
+                parked.transform.SetPositionAndRotation(new Vector3(150f, 2f, -2160f + i * 58f), Quaternion.Euler(0f, -65f, 0f));
+                parked.AddComponent<MeshFilter>().sharedMesh = jet;
+                parked.AddComponent<MeshRenderer>().sharedMaterials = new[] { palette.JetBody, palette.JetAccent, palette.JetCockpit, palette.JetEngine };
+            }
+        }
+
+        // The red and white training gates spoil the realistic look; set to true to get them back.
+        private static readonly bool TrainingGates = false;
+
+        private static void BuildGates(Palette palette)
+        {
+            GameObject root = new GameObject("Gates");
+            StructureMeshFactory.Structure gate = SaveStructure(StructureMeshFactory.Gate(120f, 420f));
+            for (int i = 0; i < GateCenters.Length; i++)
+            {
+                PlaceStructure(root.transform, gate, palette, new Vector3(GateCenters[i].x, 0f, GateCenters[i].y), 0f);
+            }
+        }
+
+        private static StructureMeshFactory.Structure SaveStructure(StructureMeshFactory.Structure structure)
+        {
+            structure.Mesh = ReplaceMeshAsset("Assets/Art/Meshes/" + structure.Mesh.name + ".asset", structure.Mesh);
+            return structure;
+        }
+
+        private static GameObject PlaceStructure(Transform parent, StructureMeshFactory.Structure structure, Palette palette, Vector3 localPosition, float yaw)
+        {
+            GameObject go = new GameObject(structure.Mesh.name.Substring(3));
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = structure.Mesh;
+
+            Material[] materials = new Material[structure.Surfaces.Length];
+            for (int i = 0; i < materials.Length; i++) materials[i] = palette.Surfaces[(int)structure.Surfaces[i]];
+            go.AddComponent<MeshRenderer>().sharedMaterials = materials;
+
+            foreach (Bounds bounds in structure.Colliders)
+            {
+                BoxCollider box = go.AddComponent<BoxCollider>();
+                box.center = bounds.center;
+                box.size = bounds.size;
+            }
+            return go;
+        }
 
         private static Mesh ReplaceMeshAsset(string path, Mesh mesh)
         {
             Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing != null) AssetDatabase.DeleteAsset(path);
 
+            // 16-bit storage: about a centimetre of precision per district at a third of the file size.
+            if (mesh.name.StartsWith("SM_") && mesh.vertexCount > 3000 && !mesh.name.StartsWith("SM_Mountains"))
+            {
+                MeshUtility.SetMeshCompression(mesh, ModelImporterMeshCompression.Low);
+            }
             AssetDatabase.CreateAsset(mesh, path);
             return mesh;
         }
@@ -749,14 +1654,10 @@ namespace JetWars.EditorTools
             hullRenderer.shadowCastingMode = ShadowCastingMode.On;
             hullRenderer.receiveShadows = true;
 
-            // Twin exhaust nozzles, cannon barrels and afterburner flames.
+            // Cannon barrels and afterburner flames; the nozzles are part of the hull.
             for (int side = -1; side <= 1; side += 2)
             {
                 string suffix = side < 0 ? "Left" : "Right";
-                float x = side * 0.55f;
-                CreatePrimitivePart(visual, "Nozzle" + suffix, PrimitiveType.Cylinder,
-                    new Vector3(x, 0.02f, -6.32f), new Vector3(90f, 0f, 0f),
-                    new Vector3(0.74f, 0.6f, 0.74f), palette.JetEngine);
                 CreatePrimitivePart(visual, "Cannon" + suffix, PrimitiveType.Cylinder,
                     new Vector3(side * 0.85f, -0.15f, 3.05f), new Vector3(90f, 0f, 0f),
                     new Vector3(0.14f, 0.95f, 0.14f), palette.JetEngine);
@@ -790,7 +1691,12 @@ namespace JetWars.EditorTools
             JetRespawn respawn = root.AddComponent<JetRespawn>();
             JetVisual jetVisual = root.AddComponent<JetVisual>();
             JetGun gun = root.AddComponent<JetGun>();
+            JetMissiles missiles = root.AddComponent<JetMissiles>();
             JetAudio audio = root.AddComponent<JetAudio>();
+            JetHealth health = root.AddComponent<JetHealth>();
+            JetSpeedFx speedFx = root.AddComponent<JetSpeedFx>();
+            TrailRenderer vapourLeft = CreateTrail(visual, "VapourLeft", new Vector3(-5.75f, -0.26f, -2.7f), palette.Vapour, 1.1f, 0.35f);
+            TrailRenderer vapourRight = CreateTrail(visual, "VapourRight", new Vector3(5.75f, -0.26f, -2.7f), palette.Vapour, 1.1f, 0.35f);
 
             SetObjectReference(flight, "input", input);
             SetObjectReference(jetVisual, "flight", flight);
@@ -803,8 +1709,21 @@ namespace JetWars.EditorTools
             SetObjectReference(gun, "flight", flight);
             SetObjectReferenceArray(gun, "muzzles", new Object[] { muzzleLeft, muzzleRight });
             SetObjectReference(gun, "tracerMaterial", palette.Tracer);
+            SetObjectReference(missiles, "input", input);
+            SetObjectReference(missiles, "gun", gun);
+            SetObjectReference(missiles, "bodyMaterial", palette.Surfaces[(int)StructureMeshFactory.Surface.White]);
+            SetObjectReference(missiles, "smokeMaterial", palette.Vapour);
+            SetObjectReference(missiles, "flameMaterial", palette.Glow);
             SetObjectReference(respawn, "flight", flight);
             SetObjectReference(respawn, "input", input);
+            SetObjectReference(health, "flight", flight);
+            SetObjectReference(health, "respawn", respawn);
+            SetObjectReference(health, "gun", gun);
+            SetObjectReference(health, "visual", visual.gameObject);
+            SetObjectReference(speedFx, "flight", flight);
+            SetObjectReference(speedFx, "respawn", respawn);
+            SetObjectReferenceArray(speedFx, "wingTrails", new Object[] { vapourLeft, vapourRight });
+            SetObjectReference(speedFx, "streakMaterial", palette.AirStreak);
             SetFloat(respawn, "spawnSpeed", 230f);
             SetFloat(respawn, "minAltitude", 2f);
             SetFloat(respawn, "maxAltitude", 3500f);
@@ -837,6 +1756,26 @@ namespace JetWars.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return pivot;
+        }
+
+        private static TrailRenderer CreateTrail(Transform parent, string name, Vector3 localPosition, Material material, float seconds, float width)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            TrailRenderer trail = go.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = material;
+            trail.time = seconds;
+            trail.widthMultiplier = 1f;
+            trail.startWidth = width;
+            trail.endWidth = width * 3f; // vapour spreads out behind the wing
+            trail.minVertexDistance = 3f;
+            trail.alignment = LineAlignment.View;
+            trail.textureMode = LineTextureMode.Stretch;
+            trail.shadowCastingMode = ShadowCastingMode.Off;
+            trail.receiveShadows = false;
+            trail.emitting = false;
+            return trail;
         }
 
         private static Transform CreateGlowQuad(Transform parent, string name, Vector3 localPosition, Material glowMaterial)
@@ -930,14 +1869,22 @@ namespace JetWars.EditorTools
             SetObjectReference(hud, "flight", jet.GetComponent<JetFlightModel>());
             SetObjectReference(hud, "input", jet.GetComponent<JetInputReader>());
             SetObjectReference(hud, "gun", jet.GetComponent<JetGun>());
+            SetObjectReference(hud, "missiles", jet.GetComponent<JetMissiles>());
+            SetObjectReference(hud, "health", jet.GetComponent<JetHealth>());
         }
 
         // ------------------------------------------------------------------ combat range
 
-        private static void BuildCombatFx()
+        private static void BuildCombatFx(Palette palette)
         {
             GameObject fxGo = new GameObject("CombatFx");
             fxGo.AddComponent<CombatFx>();
+            new GameObject("FallingWrecks").AddComponent<FallingWrecks>();
+            new GameObject("PerformanceGuard").AddComponent<PerformanceGuard>();
+
+            GameObject fireGo = new GameObject("EnemyFire");
+            EnemyFire enemyFire = fireGo.AddComponent<EnemyFire>();
+            SetObjectReference(enemyFire, "tracerMaterial", palette.EnemyTracer);
         }
 
         private static void BuildPracticeTargets(Palette palette)
@@ -992,7 +1939,15 @@ namespace JetWars.EditorTools
             PracticeTarget target = root.AddComponent<PracticeTarget>();
             SetObjectReference(target, "visual", visual);
             SetFloat(target, "maxHealth", 100f);
-            SetFloat(target, "respawnDelay", 4f);
+            SetFloat(target, "respawnDelay", 8f);
+            root.AddComponent<DroneBrain>();
+            root.transform.localScale = Vector3.one * 1.5f; // readable from further away
+
+            // Thin exhaust trail: makes the drone's course readable from afar.
+            TrailRenderer trail = CreateTrail(visual, "Exhaust", new Vector3(0f, 0f, -3.2f), palette.Vapour, 1.4f, 0.5f);
+            trail.startColor = new Color(1f, 0.75f, 0.6f, 0.55f);
+            trail.endColor = new Color(1f, 1f, 1f, 0f);
+            trail.emitting = true;
 
             bool success;
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, TargetPrefabPath, out success);

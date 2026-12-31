@@ -40,6 +40,15 @@ namespace JetWars.EditorTools
                 Render(cam, "4_low", new Vector3(120f, 60f, -2300f), new Vector3(0f, 120f, -600f), 65f);
                 Render(cam, "5_high", new Vector3(-1500f, 1500f, -3500f), new Vector3(200f, 300f, 800f), 65f);
 
+                Render(cam, "7_airbase", new Vector3(20f, 70f, -2330f), new Vector3(215f, 10f, -1880f), 60f);
+                Render(cam, "8_newyork", new Vector3(-420f, 420f, -1750f), new Vector3(-1900f, 130f, -100f), 60f);
+                Render(cam, "10_street", new Vector3(-2045f, 24f, -560f), new Vector3(-2038f, 40f, -200f), 65f);
+                Render(cam, "11_berlin", new Vector3(850f, 260f, -500f), new Vector3(1750f, 60f, 350f), 60f);
+                Render(cam, "12_london", new Vector3(2750f, 240f, 2650f), new Vector3(1700f, 50f, 2950f), 60f);
+                Render(cam, "13_country", new Vector3(3000f, 420f, -2000f), new Vector3(1700f, 60f, -1350f), 65f);
+                Render(cam, "14_hills", new Vector3(-3900f, 520f, -1700f), new Vector3(-2400f, 60f, -2500f), 65f);
+                Render(cam, "9_gate", new Vector3(60f, 260f, -2000f), new Vector3(0f, 230f, -1400f), 60f);
+
                 GameObject target = GameObject.Find("PracticeTarget_00");
                 if (target != null)
                 {

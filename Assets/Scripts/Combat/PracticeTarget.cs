@@ -6,7 +6,8 @@ namespace JetWars.Combat
 {
     /// <summary>
     /// Practice drone: takes cannon damage, flashes white on every hit, explodes when its
-    /// health runs out and respawns after a short delay. Hovers and slowly yaws in place.
+    /// health runs out and respawns after a short delay. A <see cref="DroneBrain"/> on the same
+    /// object flies it; without one it hovers and slowly yaws in place.
     /// </summary>
     public sealed class PracticeTarget : MonoBehaviour
     {
@@ -41,6 +42,7 @@ namespace JetWars.Combat
 
         private Renderer[] _renderers;
         private Collider[] _colliders;
+        private TrailRenderer _trail;
         private MaterialPropertyBlock _block;
         private Vector3 _basePosition;
         private Vector3 _visualBaseScale;
@@ -54,6 +56,16 @@ namespace JetWars.Combat
         public float Health01 => Mathf.Clamp01(_health / Mathf.Max(1f, maxHealth));
         /// <summary>Current hover velocity, used by the gun's lead calculation.</summary>
         public Vector3 Velocity { get; private set; }
+        public DroneBrain Brain { get; private set; }
+        public Transform Visual => visual != null ? visual : (transform.childCount > 0 ? transform.GetChild(0) : transform);
+
+        public event System.Action Damaged;
+        public event System.Action Respawned;
+
+        public void SetVelocity(Vector3 velocity)
+        {
+            Velocity = velocity;
+        }
 
         private void OnEnable()
         {
@@ -67,7 +79,9 @@ namespace JetWars.Combat
 
         private void Awake()
         {
-            if (visual == null) visual = transform.childCount > 0 ? transform.GetChild(0) : transform;
+            visual = Visual;
+            Brain = GetComponent<DroneBrain>();
+            _trail = GetComponentInChildren<TrailRenderer>(true);
             _renderers = GetComponentsInChildren<Renderer>(true);
             _colliders = GetComponentsInChildren<Collider>(true);
             _block = new MaterialPropertyBlock();
@@ -95,6 +109,7 @@ namespace JetWars.Combat
             }
 
             ApplyFlash();
+            Damaged?.Invoke();
             return false;
         }
 
@@ -102,6 +117,8 @@ namespace JetWars.Combat
         {
             _health = 0f;
             _flash = 0f;
+            ApplyFlash();
+            if (FallingWrecks.Instance != null) FallingWrecks.Instance.Spawn(Visual, Velocity);
             Velocity = Vector3.zero;
             _respawnAt = Time.time + Mathf.Max(0.1f, respawnDelay);
             SetVisible(false);
@@ -114,12 +131,15 @@ namespace JetWars.Combat
         {
             _health = maxHealth;
             _respawnAt = -1f;
+            transform.position = _basePosition;
             _spawnAnim = 0f;
             _flash = 1f;
             SetVisible(true);
             SetColliders(true);
             if (visual != null) visual.localScale = _visualBaseScale * 0.05f;
+            if (_trail != null) _trail.Clear(); // no streak from the wreck to the spawn point
             ApplyFlash();
+            Respawned?.Invoke();
         }
 
         private void Update()
@@ -132,13 +152,16 @@ namespace JetWars.Combat
 
             float dt = Time.deltaTime;
 
-            // Gentle hover + slow yaw so the drones feel alive and are a bit harder to hit.
-            _phase += hoverSpeed * dt;
-            Vector3 position = _basePosition;
-            position.y += Mathf.Sin(_phase) * hoverAmplitude;
-            transform.position = position;
-            Velocity = new Vector3(0f, Mathf.Cos(_phase) * hoverAmplitude * hoverSpeed, 0f);
-            if (spinSpeed != 0f) transform.Rotate(0f, spinSpeed * dt, 0f, Space.World);
+            // Gentle hover + slow yaw for drones without a brain.
+            if (Brain == null)
+            {
+                _phase += hoverSpeed * dt;
+                Vector3 position = _basePosition;
+                position.y += Mathf.Sin(_phase) * hoverAmplitude;
+                transform.position = position;
+                Velocity = new Vector3(0f, Mathf.Cos(_phase) * hoverAmplitude * hoverSpeed, 0f);
+                if (spinSpeed != 0f) transform.Rotate(0f, spinSpeed * dt, 0f, Space.World);
+            }
 
             if (_spawnAnim < 1f)
             {

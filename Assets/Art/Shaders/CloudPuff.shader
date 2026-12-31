@@ -50,6 +50,8 @@ Shader "JetWars/CloudPuff"
                 float4 positionCS : SV_POSITION;
                 half4 color : COLOR;
                 float2 uv : TEXCOORD0;
+                float3 offset : TEXCOORD1;  // position inside the puff, -1..1
+                float3 facing : TEXCOORD2;
             };
 
             Varyings Vert(Attributes input)
@@ -72,6 +74,8 @@ Shader "JetWars/CloudPuff"
 
                 output.positionCS = TransformWorldToHClip(center + right * offset.x + up * offset.y);
                 output.uv = input.corner;
+                output.offset = (right * offset.x + up * offset.y) * 2.0 / max(input.sizeRotation.x, 0.01);
+                output.facing = facing;
                 output.color = input.color * _Color;
                 // Dissolve puffs right in front of the camera instead of popping through them.
                 output.color.a *= saturate((distanceToCamera - _FadeNear) / max(_FadeFar - _FadeNear, 1.0));
@@ -81,6 +85,15 @@ Shader "JetWars/CloudPuff"
             half4 Frag(Varyings input) : SV_Target
             {
                 half4 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.color;
+                // Light each puff like a soft ball, so clouds get a sunny and a shaded side.
+                float bulge = sqrt(saturate(1.0 - dot(input.offset, input.offset)));
+                float3 normal = normalize(input.offset + input.facing * (bulge + 0.35));
+                half3 sun = _MainLightPosition.xyz;
+                half lit = saturate(dot(normal, sun) * 0.55 + 0.5);
+                half3 shade = lerp(half3(0.60, 0.67, 0.78), half3(1.18, 1.11, 1.0), lit);
+                // Thin edges glow when the sun stands behind them.
+                half behind = pow(saturate(dot(-normalize(input.facing), sun)), 10.0);
+                color.rgb = color.rgb * shade + half3(1.0, 0.86, 0.66) * behind * (1.0 - color.a) * 0.8;
                 color.rgb = BlendDistanceFog(color.rgb, input.positionCS);
                 return color;
             }
