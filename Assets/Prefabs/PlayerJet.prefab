@@ -966,6 +966,13 @@ MonoBehaviour:
   rollManeuverEaseAngle: 60
   maxPullG: 8
   energyBleedPerG: 1.4
+  airbrakeDeceleration: 45
+  airbrakeTurnBoost: 1.3
+  airbrakeAlignBoost: 1.4
+  blackoutStartG: 6
+  blackoutBuildRate: 0.35
+  blackoutRecoveryRate: 0.8
+  blackoutPitchPenalty: 0.25
 --- !u!114 &4018080454381889342
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -15,6 +15,8 @@ namespace JetWars.Flight
     ///   hands manual control back at the current bank angle (skill-based abort).
     /// - Hard turns build G-load (shown in the HUD) and bleed speed; afterburner makes
     ///   up for it. Pure rolls stay at 1 G and do not bleed energy.
+    /// - Airbrake (X / gamepad B) trades speed for tighter turning; holding high G
+    ///   builds a G-blackout tunnel vision that eases off once the pull is released.
     ///
     /// Attitude is driven directly from explicit heading / pitch / roll state instead of
     /// physics torques or horizon feedback. That keeps rolling, banking and looping fully
@@ -81,6 +83,24 @@ namespace JetWars.Flight
         [Tooltip("Speed loss in m/s² for every G above 1 while turning hard.")]
         [SerializeField] private float energyBleedPerG = 1.4f;
 
+        [Header("Airbrake")]
+        [Tooltip("Extra deceleration while the airbrake is held at high speed (m/s²). Fades out toward stall speed so holding the brake alone cannot stall the jet. Afterburner is disabled.")]
+        [SerializeField] private float airbrakeDeceleration = 45f;
+        [Tooltip("Pitch and bank-to-turn multiplier while braking (speed for turn rate).")]
+        [SerializeField] private float airbrakeTurnBoost = 1.3f;
+        [Tooltip("How much faster the velocity vector follows the nose while braking.")]
+        [SerializeField] private float airbrakeAlignBoost = 1.4f;
+
+        [Header("G-Blackout")]
+        [Tooltip("G-load above which tunnel vision starts building.")]
+        [SerializeField] private float blackoutStartG = 6f;
+        [Tooltip("How fast blackout reaches 100% while pulling above the start G (per second).")]
+        [SerializeField] private float blackoutBuildRate = 0.35f;
+        [Tooltip("How fast blackout clears once the pull is eased (per second).")]
+        [SerializeField] private float blackoutRecoveryRate = 0.8f;
+        [Tooltip("Pitch authority lost at 100% blackout (0 = visual only).")]
+        [SerializeField, Range(0f, 0.6f)] private float blackoutPitchPenalty = 0.25f;
+
         /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
         public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
@@ -99,6 +119,10 @@ namespace JetWars.Flight
         public bool ManualRollControl => manualRollControl;
         /// <summary>Current G-load: 1 in straight flight, rising with turn rate and speed.&lt;/summary&gt;
         public float GLoad { get; private set; } = 1f;
+        /// <summary>True while the airbrake is held.&lt;/summary&gt;
+        public bool AirbrakeActive { get; private set; }
+        /// <summary>G-blackout level 0..1: builds above Blackout Start G, clears when easing off.&lt;/summary&gt;
+        public float GBlackout { get; private set; }
 
         private Rigidbody _rb;
         private float _dragCoefficient;
@@ -175,9 +199,12 @@ namespace JetWars.Flight
             }
 
             // --- Rotation rates -------------------------------------------------
+            AirbrakeActive = input.AirbrakeHeld;
             float authority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
+            float turnBoost = AirbrakeActive ? airbrakeTurnBoost : 1f;
+            float blackoutAuthority = 1f - GBlackout * blackoutPitchPenalty;
 
-            float pitchTarget = input.Pitch * pitchRate * authority;
+            float pitchTarget = input.Pitch * pitchRate * turnBoost * blackoutAuthority * authority;
 
             float rollTarget;
             if (_rollManeuverDirection != 0f)
@@ -207,7 +234,7 @@ namespace JetWars.Flight
             float turnFactor = Mathf.Clamp01((Mathf.Cos(_pitch * Mathf.Deg2Rad) - 0.2f) / 0.6f);
             float bankToTurn = _rollManeuverDirection != 0f
                 ? 0f
-                : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnFactor;
+                : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnBoost * turnFactor;
             float yawTarget = (input.Yaw * yawRate + bankToTurn) * authority;
 
             float response = 1f - Mathf.Exp(-rotationResponse * dt);
@@ -246,6 +273,13 @@ namespace JetWars.Flight
             float speedFactor = Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, topSpeed));
             GLoad = 1f + maxPullG * rateFactor * speedFactor;
 
+            // Sustained high G builds tunnel vision; easing off clears it faster.
+            float gRange = Mathf.Max(0.5f, 1f + maxPullG - blackoutStartG);
+            float gExcess = Mathf.Clamp01((GLoad - blackoutStartG) / gRange);
+            GBlackout = gExcess > 0f
+                ? Mathf.Clamp01(GBlackout + gExcess * blackoutBuildRate * dt)
+                : Mathf.Max(0f, GBlackout - blackoutRecoveryRate * dt);
+
             // Heading around world up, then pitch around the right axis, then bank around forward.
             Quaternion targetRotation = Quaternion.Euler(0f, _heading, 0f) *
                                         Quaternion.Euler(-_pitch, 0f, 0f) *
@@ -254,7 +288,7 @@ namespace JetWars.Flight
 
             // --- Thrust, drag and gravity along the nose -------------------------
             float throttle = input.Throttle;
-            AfterburnerActive = input.Afterburner;
+            AfterburnerActive = input.Afterburner && !AirbrakeActive;
 
             float thrustAccel = Mathf.Lerp(minThrustAcceleration, maxThrustAcceleration, throttle);
             if (AfterburnerActive) thrustAccel += afterburnerAcceleration;
@@ -263,7 +297,11 @@ namespace JetWars.Flight
             float gravityAlongNose = -9.81f * forward.y * gravityInfluence;
             // Induced drag: sustained hard turns bleed speed unless the afterburner helps.
             float inducedDrag = Mathf.Max(0f, GLoad - 1f) * energyBleedPerG;
-            ForwardAcceleration = thrustAccel - dragAccel + gravityAlongNose - inducedDrag;
+            // Airbrake bites hardest at high speed and fades near stall speed, so holding
+            // it through a dogfight turn tightens the jet without stalling it outright.
+            float brakeEffectiveness = Mathf.Clamp01((ForwardSpeed - stallSpeed) / 120f);
+            float brakeDrag = AirbrakeActive ? airbrakeDeceleration * brakeEffectiveness : 0f;
+            ForwardAcceleration = thrustAccel - dragAccel + gravityAlongNose - inducedDrag - brakeDrag;
             float speed = Mathf.Max(0f, ForwardSpeed + ForwardAcceleration * dt);
 
             // --- Velocity follows the nose ---------------------------------------
@@ -273,7 +311,8 @@ namespace JetWars.Flight
 
             Vector3 velocity = _rb.linearVelocity;
             Vector3 direction = velocity.sqrMagnitude > 0.01f ? velocity.normalized : forward;
-            float align = 1f - Mathf.Exp(-velocityAlignRate * newAuthority * dt);
+            float alignRate = velocityAlignRate * (AirbrakeActive ? airbrakeAlignBoost : 1f);
+            float align = 1f - Mathf.Exp(-alignRate * newAuthority * dt);
             direction = Vector3.Slerp(direction, forward, align).normalized;
 
             Vector3 newVelocity = direction * speed;
@@ -367,7 +406,9 @@ namespace JetWars.Flight
             ForwardAcceleration = 0f;
             BankAngle = 0f;
             GLoad = 1f;
+            GBlackout = 0f;
             AfterburnerActive = false;
+            AirbrakeActive = false;
             Physics.SyncTransforms();
         }
 
@@ -384,6 +425,12 @@ namespace JetWars.Flight
             rollManeuverEaseAngle = Mathf.Max(0f, rollManeuverEaseAngle);
             maxPullG = Mathf.Max(0f, maxPullG);
             energyBleedPerG = Mathf.Max(0f, energyBleedPerG);
+            airbrakeDeceleration = Mathf.Max(0f, airbrakeDeceleration);
+            airbrakeTurnBoost = Mathf.Max(1f, airbrakeTurnBoost);
+            airbrakeAlignBoost = Mathf.Max(1f, airbrakeAlignBoost);
+            blackoutStartG = Mathf.Max(1f, blackoutStartG);
+            blackoutBuildRate = Mathf.Max(0f, blackoutBuildRate);
+            blackoutRecoveryRate = Mathf.Max(0f, blackoutRecoveryRate);
             if (input == null) input = GetComponent<JetInputReader>();
         }
     }

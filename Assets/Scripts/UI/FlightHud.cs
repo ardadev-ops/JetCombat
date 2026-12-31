@@ -35,6 +35,7 @@ namespace JetWars.UI
         private GUIStyle _center;
         private GUIStyle _centerShadow;
         private Texture2D _white;
+        private Texture2D _vignette;
         private Camera _camera;
         private bool _showHelp = true;
 
@@ -58,6 +59,28 @@ namespace JetWars.UI
                 _white = new Texture2D(1, 1, TextureFormat.RGBA32, false);
                 _white.SetPixel(0, 0, Color.white);
                 _white.Apply();
+            }
+
+            if (_vignette == null)
+            {
+                // Soft radial tunnel-vision mask for G-blackout (transparent middle, dark rim).
+                const int size = 128;
+                _vignette = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = (x + 0.5f) / size * 2f - 1f;
+                        float dy = (y + 0.5f) / size * 2f - 1f;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float t = Mathf.Clamp01((d - 0.28f) / 0.68f);
+                        float a = t * t * (3f - 2f * t);
+                        pixels[y * size + x] = new Color(0f, 0f, 0f, a);
+                    }
+                }
+                _vignette.SetPixels(pixels);
+                _vignette.Apply();
             }
 
             if (_label != null) return;
@@ -118,6 +141,7 @@ namespace JetWars.UI
             Color previousColor = GUI.color;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
+            DrawBlackout(w, h);
             DrawMainPanel();
             DrawReticle(cx, cy);
             DrawTargetLock(scale);
@@ -130,6 +154,19 @@ namespace JetWars.UI
         }
 
         // ------------------------------------------------------------------ HUD parts
+
+        /// <summary>Darkens the screen edges as sustained high G builds blackout.</summary>
+        private void DrawBlackout(float w, float h)
+        {
+            float level = Mathf.Clamp01(flight.GBlackout);
+            if (level <= 0.001f) return;
+
+            DrawRect(new Rect(0f, 0f, w, h), new Color(0f, 0.01f, 0.02f, level * 0.22f));
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0.01f, 0.03f, level * 0.95f);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), _vignette, ScaleMode.StretchToFill);
+            GUI.color = old;
+        }
 
         private void DrawMainPanel()
         {
@@ -311,8 +348,19 @@ namespace JetWars.UI
             {
                 Text(new Rect(cx - 200f, cy + 92f, 400f, 30f), "AFTERBURNER", _medium, _mediumShadow);
             }
+            else if (flight.AirbrakeActive)
+            {
+                Text(new Rect(cx - 200f, cy + 92f, 400f, 30f), "AIRBRAKE", _center, _centerShadow);
+            }
 
             float blink = Mathf.PingPong(Time.unscaledTime * 2.5f, 1f) > 0.35f ? 1f : 0.25f;
+
+            if (flight.GBlackout > 0.08f)
+            {
+                GUI.color = new Color(1f, 1f, 1f, blink);
+                Text(new Rect(cx - 200f, cy + 160f, 400f, 30f), "G-BLACKOUT - EASE OFF THE PULL", _center, _centerShadow);
+                GUI.color = Color.white;
+            }
 
             if (flight.Altitude < 45f && !flight.IsStalling)
             {
@@ -342,9 +390,9 @@ namespace JetWars.UI
             DrawRect(new Rect(x, h - 138f, panelWidth, 114f), PanelBack);
             DrawRect(new Rect(x, h - 138f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift Nachbrenner  ·  R Reset  ·  F1 Hilfe";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F1 Hilfe";
             const string line2 = "A/D 2× oder Q/E = Rolle  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  RMB Zielen  ·  I Pitch umkehren";
-            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer  ·  RB AB, LB Modus  ·  Start Reset";
+            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
 
             Text(new Rect(x + 26f, h - 132f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
             Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line2, _small, _smallShadow);

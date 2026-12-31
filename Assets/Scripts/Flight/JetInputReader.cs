@@ -11,11 +11,11 @@ namespace JetWars.Flight
     /// - A/D double-tap, Q/E: full 360-degree roll maneuver (barrel roll); a new roll
     ///   input or steering the other way interrupts it and returns to manual control
     /// - C: toggle bank assist / direct manual roll control
-    /// - Shift: afterburner, R: reset, I: invert pitch
+    /// - Shift: afterburner, X: airbrake, C: roll-style toggle, R: reset, I: invert pitch
     /// - Left mouse button: fire, right mouse button: aim
     /// Throttle is automatic (spools up to 100%).
     /// Gamepad: left stick pitch/roll, right stick X yaw, D-pad left/right roll,
-    /// RT fire, LT aim, RB afterburner, Start reset.
+    /// RT fire, LT aim, RB afterburner, B airbrake, LB roll-style toggle, Start reset.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class JetInputReader : MonoBehaviour
@@ -47,6 +47,8 @@ namespace JetWars.Flight
         /// <summary>Persistent throttle lever position 0..1, driven by the automatic throttle.&lt;/summary&gt;
         public float Throttle { get; private set; }
         public bool Afterburner { get; private set; }
+        /// <summary>Hold to bleed speed and tighten turns (airbrake).&lt;/summary&gt;
+        public bool AirbrakeHeld { get; private set; }
         public bool FireHeld { get; private set; }
         public bool AimHeld { get; private set; }
         public bool InvertPitch => invertPitch;
@@ -103,6 +105,7 @@ namespace JetWars.Flight
             float roll = 0f;
             float yaw = 0f;
             bool afterburner = false;
+            bool airbrake = false;
             bool fire = false;
             bool aim = false;
             bool reset = false;
@@ -122,6 +125,7 @@ namespace JetWars.Flight
                 pitch += (kb.sKey.isPressed ? 1f : 0f) - (kb.wKey.isPressed ? 1f : 0f);
                 roll += (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
                 afterburner |= kb.leftShiftKey.isPressed;
+                airbrake |= kb.xKey.isPressed;
 
                 if (kb.rKey.wasPressedThisFrame) reset = true;
                 if (kb.iKey.wasPressedThisFrame) invertPressed = true;
@@ -159,6 +163,7 @@ namespace JetWars.Flight
                 fire |= gp.rightTrigger.ReadValue() > gamepadTriggerThreshold;
                 aim |= gp.leftTrigger.ReadValue() > gamepadTriggerThreshold;
                 afterburner |= gp.rightShoulder.isPressed;
+                airbrake |= gp.bButton.isPressed;
                 if (gp.leftShoulder.wasPressedThisFrame) rollModePressed = true;
 
                 if (gp.dpad.left.wasPressedThisFrame) _pendingRollRequest = -1f;
@@ -178,6 +183,7 @@ namespace JetWars.Flight
 
             Throttle = Mathf.MoveTowards(Throttle, 1f, autoThrottleRate * dt);
             Afterburner = afterburner;
+            AirbrakeHeld = airbrake;
             FireHeld = fire;
             AimHeld = aim;
             Roll = Mathf.Clamp(roll, -1f, 1f);

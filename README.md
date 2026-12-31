@@ -4,11 +4,12 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.7)**. Ein Platzhalter-Jet fliegt über eine
+Aktueller Stand: **Flugprototyp (v0.8)**. Ein Platzhalter-Jet fliegt über eine
 Testlandschaft mit Gitter-Boden, Landmarken und Toren, schießt mit Zielhilfe auf
 Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
-kann zwischen Bank-Assist und direktem Manuell-Roll umschalten und verliert in harten
-Kurven Fahrt und gewinnt G-Last.
+kann zwischen Bank-Assist und direktem Manuell-Roll umschalten, bremst mit der Luftbremse
+für enge Dogfight-Kurven und bekommt bei anhaltend hoher G-Last Tunnelblick /
+Schwarzwerden.
 
 ## Starten
 
@@ -40,6 +41,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Feuer (Bordkanone) | Linke Maustaste | `RT` |
 | Zielen (Zoom + enges Fadenkreuz) | Rechte Maustaste | `LT` |
 | Nachbrenner | `Shift` | `RB` |
+| Luftbremse (halten) | `X` | `B` |
 | Reset (Spawn) | `R` | Start |
 | Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
@@ -74,6 +76,17 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
     Schräglage, bei Rückenflug also in die entgegengesetzte Richtung. Eine 360°-Rolle
     lässt sich auch hier per Doppeltipp/`Q`/`E` starten und jederzeit unterbrechen; der
     Modus-Wechsel bricht eine laufende Rolle sofort ab und übergibt die Kontrolle.
+- **Luftbremse (`X` / Gamepad `B`) – Energie & Tempo als Skill**: Gedrückt halten bremst
+  den Jet kräftig (`Airbrake Deceleration`, Standard 45 m/s² bei hoher Fahrt, nimmt
+  Richtung Stallgeschwindigkeit ab), schaltet den Nachbrenner aus
+  und macht das Flugzeug wendiger (Nick- und Bank-to-Turn-Rate ×1,3, Geschwindigkeitsvektor
+  folgt schneller der Nase). Ideal, um hinter einem Gegner zu bleiben oder eine enge Kurve
+  zu „eindrehen“ – danach wieder loslassen und mit Nachbrenner Fahrt aufnehmen.
+- **G-Blackout (Tunnelblick)**: Oberhalb von `Blackout Start G` (Standard 6 g) baut sich bei
+  anhaltendem Ziehen ein Schwarzwerden auf (dunkler Rand + engeres Sichtfeld, HUD-Warnung
+  `G-BLACKOUT`). Bei 100 % verliert der Jet bis zu `Blackout Pitch Penalty` (25 %) Nick-
+  autorität. Lässt man den Pull nach, erholt sich das Sichtfeld deutlich schneller als es
+  aufbaut – gesteuertes Ziehen statt Dauerpull lohnt sich. Reine Rollen bleiben bei 1 g.
 - **W = Nase runter** ist die klassische Joystick-/GTA-Belegung. Falls du lieber `W` für
   Nase hoch willst: `I` drücken (HUD zeigt dann `PITCH INVERTED`) oder `Invert Pitch` im
   Inspector anhaken. In `JetFlightModel`/`JetInputReader` ist die Zuordnung jederzeit änderbar.
@@ -99,9 +112,13 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (induzierter Widerstand). Reine Rollen bleiben bei 1 g und kosten keine Energie;
   Nachbrenner gleicht den Verlust in Kurven wieder aus. Wer zu langsam wird, verliert
   Kurvenleistung wie gehabt über die Geschwindigkeits-Autorität.
+  **Luftbremse & G-Blackout:** `X`/`B` bremst aktiv und erhöht gleichzeitig die
+  Kurvenleistung (wendiger Eindreh-Modus, Nachbrenner gesperrt). Anhaltend hohe G-Last
+  baut einen Tunnelblick mit leichtem Autoritätsverlust auf, der sich nach dem Nachlassen
+  wieder auflöst.
 - **Eingabe** (`Assets/Scripts/Flight/JetInputReader.cs`): WASD, Maus für Feuer/Zielen,
-  optionaler Nachbrenner; Doppeltipp auf `A`/`D` oder `Q`/`E` für die Rolle, D-Pad am
-  Gamepad; alles auch per Gamepad.
+  Nachbrenner, Luftbremse, Modus-Umschaltung; Doppeltipp auf `A`/`D` oder `Q`/`E` für die
+  Rolle, D-Pad am Gamepad; alles auch per Gamepad.
 - **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
   15 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
   und echten Einschlägen (jede Kugel wird pro Frame gegen die Welt gestrahlt).
@@ -121,12 +138,13 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed, Zoom beim Zielen und leichtem
-  Tunnelblick ab etwa 4 g.
+  Tunnelblick ab etwa 4 g und zusätzlicher Verengung beim G-Blackout.
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Hitze,
   G-Last (`G`-Leiste, grün bis 5,5 g, gelb bis 7,5 g, rot darüber), Fadenkreuz
   mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), `ROLL`-Anzeige während einer Rolle,
   `LOCK`-Klammern um das verfolgte Ziel, `MANUAL ROLL`-Modusanzeige, Warnungen
-  (PULL UP / STALL), Hilfe (`F1`).
+  `AIRBRAKE` und `G-BLACKOUT`-Warnung, Tunnelblick-Vignette bei Schwarzwerden,
+  Warnungen (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
 - **Szene**: 9 km × 9 km Gitterboden, 110 Landmarken, 5 Tore, Sonne, Nebel, Bloom.
@@ -161,7 +179,14 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
   `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
   `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4),
-  `Manual Roll Control` (Startmodus: aus = Bank-Assist, an = direkte Rollrate; umschaltbar mit `C`/`LB`).
+  `Manual Roll Control` (Startmodus: aus = Bank-Assist, an = direkte Rollrate; umschaltbar mit `C`/`LB`),
+  `Airbrake Deceleration` (zusätzliche Bremsverzögerung in m/s², Standard 45; bleibt
+  bei Dauerhalten oberhalb der Stallgeschwindigkeit),
+  `Airbrake Turn Boost` (Nick-/Kurven-Boost beim Bremsen, Standard 1,3),
+  `Airbrake Align Boost` (schnellere Ausrichtung der Flugbahn, Standard 1,4),
+  `Blackout Start G` (Schwellwert, Standard 6), `Blackout Build Rate` (Aufbau pro Sekunde,
+  Standard 0,35), `Blackout Recovery Rate` (Erholung pro Sekunde, Standard 0,8),
+  `Blackout Pitch Penalty` (Nick-Verlust bei 100 %, Standard 0,25).
 - **JetInputReader**: `Auto Throttle Rate`, `Invert Pitch`, `Roll Double Tap Window`
   (Sekunden, Standard 0,3; 0 = Doppeltipp aus), Gamepad-Deadzone.
 - **JetGun**: `Fire Rate`, `Muzzle Velocity`, `Spread Degrees`, `Tracer Life Time`,
@@ -171,7 +196,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
-  `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, 0 = aus).
+  `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, 0 = aus),
+  `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0,12).
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
 ## Nächste Schritte (grob)
@@ -182,7 +208,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 4. Flugdynamik II: G-Last, Energieverlust in harten Kurven, G-Anzeige, Tunnelblick. – erledigt (v0.5)
 5. Flugdynamik III: Rollen jederzeit unterbrechen (manuelle Kontrolle, Skill-Moment). – erledigt (v0.6)
 6. Flugdynamik IV: Umschaltbarer Spieler-Stil (Bank-Assist vs. direkte Manuell-Rolle, freie Schräglage). – erledigt (v0.7)
-7. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
-8. Baukasten für Jets (Prefab-Teile) + Hangar.
-9. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-10. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+7. Flugdynamik V: Luftbremse für Energie-/Tempo-Skill und G-Blackout (Tunnelblick + Autoritätsverlust). – erledigt (v0.8)
+8. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
+9. Baukasten für Jets (Prefab-Teile) + Hangar.
+10. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+11. Fraktionen, Eroberung, Missionen, Wingmen, Progression.

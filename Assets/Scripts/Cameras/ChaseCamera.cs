@@ -38,6 +38,8 @@ namespace JetWars.Cameras
         [Header("G-force")]
         [Tooltip("Fraction the field of view narrows at high G (0 = off). Gives a light tunnel-vision feel in hard turns.")]
         [SerializeField, Range(0f, 0.25f)] private float highGFovNarrowing = 0.1f;
+        [Tooltip("Additional FOV narrowing at full G-blackout (0 = off).")]
+        [SerializeField, Range(0f, 0.25f)] private float blackoutFovNarrowing = 0.12f;
 
         private Camera _camera;
         private JetInputReader _input;
@@ -119,9 +121,10 @@ namespace JetWars.Cameras
             bool aiming = _input != null && _input.AimHeld;
             float targetFov = aiming ? aimFov + speedFov * 0.25f : baseFov + speedFov;
 
-            // Light tunnel vision from about 4 G upward.
+            // Light tunnel vision from about 4 G upward, plus the sustained blackout effect.
             float gStress = _flight != null ? Mathf.Clamp01((_flight.GLoad - 4f) / 5f) : 0f;
-            targetFov *= 1f - gStress * highGFovNarrowing;
+            float blackout = _flight != null ? Mathf.Clamp01(_flight.GBlackout) : 0f;
+            targetFov *= 1f - Mathf.Clamp01(gStress * highGFovNarrowing + blackout * blackoutFovNarrowing);
 
             _camera.fieldOfView = Mathf.Lerp(_camera.fieldOfView, targetFov, 1f - Mathf.Exp(-fovSharpness * dt));
         }

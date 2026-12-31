@@ -17382,6 +17382,7 @@ MonoBehaviour:
   maxSpeedForFov: 500
   fovSharpness: 6
   highGFovNarrowing: 0.1
+  blackoutFovNarrowing: 0.12
 --- !u!81 &1629751396
 AudioListener:
   m_ObjectHideFlags: 0
