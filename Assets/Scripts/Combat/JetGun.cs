@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using JetWars.Audio;
+using JetWars.Cameras;
 using JetWars.Flight;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -83,6 +85,7 @@ namespace JetWars.Combat
 
         private Rigidbody _rb;
         private Camera _camera;
+        private ChaseCamera _chaseCamera;
         private Transform _container;
         private Tracer[] _pool;
         private int _nextTracer;
@@ -297,6 +300,12 @@ namespace JetWars.Combat
 
             _heat = Mathf.Min(1f, _heat + heatPerRound);
             _lastFireTime = Time.time;
+
+            // Weapon feel: flash, crack and a short camera kick for every round.
+            if (CombatFx.Instance != null) CombatFx.Instance.PlayMuzzleFlash(muzzle.position, direction);
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayGunshot(muzzle.position);
+            if (_chaseCamera == null) _chaseCamera = FindFirstObjectByType<ChaseCamera>();
+            if (_chaseCamera != null) _chaseCamera.AddRecoil();
         }
 
         private void UpdateTracers(float dt)
@@ -354,10 +363,12 @@ namespace JetWars.Combat
                     Kills++;
                 }
                 if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(hit.point, hit.normal, destroyed);
+                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(hit.point, destroyed);
             }
-            else if (CombatFx.Instance != null)
+            else
             {
-                CombatFx.Instance.PlayImpact(hit.point, hit.normal, false);
+                if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(hit.point, hit.normal, false);
+                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(hit.point, false);
             }
         }
     }

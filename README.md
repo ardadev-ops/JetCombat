@@ -4,8 +4,9 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.8)**. Ein Platzhalter-Jet fliegt über eine
-Testlandschaft mit Gitter-Boden, Landmarken und Toren, schießt mit Zielhilfe auf
+Aktueller Stand: **Flugprototyp (v0.9 – Realismus-Pass)**. Ein detailierter
+Platzhalter-Jet fliegt über eine Testlandschaft mit Gitterboden, Landebahn, Landmarken,
+Toren und Wolken, schießt mit Mündungsfeuer, Rückstoß und Kanonensound auf
 Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
 kann zwischen Bank-Assist und direktem Manuell-Roll umschalten, bremst mit der Luftbremse
 für enge Dogfight-Kurven und bekommt bei anhaltend hoher G-Last Tunnelblick /
@@ -128,17 +129,25 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   kleinem Vorhalt wegen der Schwebe-Bewegung – und das HUD markiert sie mit orangen
   Klammern und `LOCK`.
   Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
-  25 % gefallen ist). Noch ohne Sound und Mündungseffekte.
+  25 % gefallen ist). **Waffen-Feel (v0.9):** Jeder Schuss erzeugt ein kurzes HDR-
+  Mündungsfeuer mit Punktlicht, Funken und Rauch, einen leichten Kamerarückstoß
+  (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
+  haben eigene Sounds mit Entfernungsdämpfung.
 - **Übungsziele** (`Assets/Scripts/Combat/PracticeTarget.cs`): 12 schwebende Drohnen
   entlang der Strecke ab dem Start, mit Leuchtkern und roten Flügeln. Treffer lassen sie
   weiß aufblitzen und kosten Leben (100 LP, 12 Schaden pro Kugel ≈ 9 Treffer); bei 0
   explodieren sie (Feuerball, Funken, Rauch) und erscheinen nach 4 s neu.
-- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Partikel-
-  Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
+- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer,
+  Partikel-Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
-  teilweisem Mitrollen, Sichtfeld-Erweiterung bei Speed, Zoom beim Zielen und leichtem
-  Tunnelblick ab etwa 4 g und zusätzlicher Verengung beim G-Blackout.
+  kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
+  bei Speed, Zoom beim Zielen und leichtem Tunnelblick ab etwa 4 g und zusätzlicher
+  Verengung beim G-Blackout.
+- **Sound** (`Assets/Scripts/Audio/JetAudio.cs`): komplett prozedural erzeugte Audio-Clips
+  (keine externen Dateien nötig): Turbinen-Dröhnen mit Schub- und Nachbrenner-Pitch,
+  Luftbremse-Rauschen, Kanonenschuss, Treffer-Ping und Explosionsrumble. Das Paket
+  `com.unity.modules.audio` ist aktiviert; Lautstärken sind im Inspector mischbar.
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): km/h, Höhe, Schub, GUN-Status, Hitze,
   G-Last (`G`-Leiste, grün bis 5,5 g, gelb bis 7,5 g, rot darüber), Fadenkreuz
   mit Banklinie (beim Zielen enges Zielkreuz + `AIM`), `ROLL`-Anzeige während einer Rolle,
@@ -147,20 +156,27 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Warnungen (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
-- **Szene**: 9 km × 9 km Gitterboden, 110 Landmarken, 5 Tore, Sonne, Nebel, Bloom.
-- **Jet**: Platzhalter aus Primitives als Prefab (`Assets/Prefabs/PlayerJet.prefab`),
-  inkl. Afterburner-Flammen, die mit Schub und Nachbrenner reagieren.
+- **Szene**: 9 km × 9 km strukturierter Gitterboden, 4,4 km Landebahn mit Markierungen,
+  110 Beton-Landmarken mit Textur, 5 Tore, Wolkenbänke, Sonne, Nebel, Bloom.
+- **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
+  prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
+  Höhen- und Seitenleitwerken, seitlichen Lufteinläufen, Zwillingsdüsen und Kanonenrohren.
+  Paneltextur mit Nieten und Staffelstreifen, Afterburner-Flammen mit HDR-Glow-Billboards
+  und Düsenlichtern, die auf Schub und Nachbrenner reagieren.
 
 ## Projektstruktur
 
 ```
 Assets/
-  Art/Materials, Art/Textures   generierte Materialien & Gittertextur
-  Editor/PrototypeSceneBuilder.cs  baut Prefab, Materialien und Szene
+  Art/Materials, Art/Textures   generierte Materialien & Prozedur-Texturen
+  Art/Meshes/SM_PlayerJet.asset generiertes Jet-Mesh
+  Editor/PrototypeSceneBuilder.cs  baut Materialien, Mesh, Prefabs und Szene
+  Editor/JetMeshFactory.cs      Low-Poly-Jet-Geometrie
   Prefabs/PlayerJet.prefab      Platzhalter-Jet
   Prefabs/PracticeTarget.prefab Übungsdrohne
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
+    Audio/    JetAudio (prozedurale Sounds)
     Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual
     Combat/   JetGun, PracticeTarget, CombatFx
     Cameras/  ChaseCamera
@@ -197,7 +213,12 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
   `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, 0 = aus),
-  `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0,12).
+  `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0,12),
+  `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
+- **JetAudio**: `Master Volume` sowie eigene Lautstärken für `Engine`, `Airbrake`,
+  `Gun`, `Impact` und `Explosion`, `One Shot Voices`.
+- **JetVisual**: `Cruise/Afterburner Flame Length`, `Cruise/Afterburner Emission`,
+  `Cruise/Afterburner Light Intensity`, `Flicker Amount`, `Length Sharpness`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
 ## Nächste Schritte (grob)
@@ -209,7 +230,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 5. Flugdynamik III: Rollen jederzeit unterbrechen (manuelle Kontrolle, Skill-Moment). – erledigt (v0.6)
 6. Flugdynamik IV: Umschaltbarer Spieler-Stil (Bank-Assist vs. direkte Manuell-Rolle, freie Schräglage). – erledigt (v0.7)
 7. Flugdynamik V: Luftbremse für Energie-/Tempo-Skill und G-Blackout (Tunnelblick + Autoritätsverlust). – erledigt (v0.8)
-8. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik.
+8. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik. – erledigt (v0.9)
 9. Baukasten für Jets (Prefab-Teile) + Hangar.
 10. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
 11. Fraktionen, Eroberung, Missionen, Wingmen, Progression.

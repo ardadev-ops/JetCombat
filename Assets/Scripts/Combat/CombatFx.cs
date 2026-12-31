@@ -12,12 +12,24 @@ namespace JetWars.Combat
     {
         public static CombatFx Instance { get; private set; }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            Instance = null;
+        }
+
         private ParticleSystem _fire;
         private ParticleSystem _sparks;
         private ParticleSystem _smoke;
         private Material _fireMaterial;
         private Material _sparkMaterial;
         private Material _smokeMaterial;
+        private Material _flashMaterial;
+        private Texture2D _flashTexture;
+        private GameObject _flash;
+        private Light _flashLight;
+        private float _flashUntil = -1f;
+        private float _flashIntensity;
 
         private void Awake()
         {
@@ -35,6 +47,8 @@ namespace JetWars.Combat
             _sparkMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(2.4f, 1.5f, 0.75f, 1f));
             // 0.5 alpha because the legacy particle shader doubles the tint (2 * tint * vertex).
             _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            _flashMaterial = CreateFlashMaterial();
+            BuildMuzzleFlash();
 
             _fire = CreateSystem("ExplosionFire", _fireMaterial, 0f, new GradientKey[]
             {
@@ -61,6 +75,25 @@ namespace JetWars.Combat
             DestroyRuntimeMaterial(_fireMaterial);
             DestroyRuntimeMaterial(_sparkMaterial);
             DestroyRuntimeMaterial(_smokeMaterial);
+            DestroyRuntimeMaterial(_flashMaterial);
+            if (_flashTexture != null) Destroy(_flashTexture);
+        }
+
+        private void Update()
+        {
+            if (_flash == null) return;
+            if (Time.time < _flashUntil)
+            {
+                float remaining = Mathf.Clamp01((_flashUntil - Time.time) / 0.055f);
+                _flashLight.intensity = _flashIntensity * remaining;
+                _flash.transform.localScale = Vector3.one * (0.9f + (1f - remaining) * 0.55f);
+                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation;
+            }
+            else if (_flash.activeSelf)
+            {
+                _flash.SetActive(false);
+                _flashLight.intensity = 0f;
+            }
         }
 
         private static void DestroyRuntimeMaterial(Material material)
@@ -69,6 +102,38 @@ namespace JetWars.Combat
         }
 
         // ------------------------------------------------------------------ public API
+
+        /// <summary>Brief HDR muzzle flash, point light, sparks and smoke at a cannon muzzle.</summary>
+        public void PlayMuzzleFlash(Vector3 position, Vector3 forward)
+        {
+            if (_flash != null)
+            {
+                _flash.transform.position = position + forward * 0.7f;
+                _flash.transform.localScale = Vector3.one * 0.9f;
+                if (Camera.main != null) _flash.transform.rotation = Camera.main.transform.rotation;
+                _flash.SetActive(true);
+                _flashLight.intensity = 6.5f;
+                _flashIntensity = 6.5f;
+                _flashUntil = Time.time + 0.055f;
+            }
+
+            if (_sparks != null)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 dir = (forward + Random.insideUnitSphere * 0.22f).normalized;
+                    Emit(_sparks, position, dir * Random.Range(45f, 85f), Random.Range(0.18f, 0.32f),
+                        Random.Range(0.05f, 0.11f), new Color(1f, 0.9f, 0.55f, 1f));
+                }
+            }
+
+            if (_smoke != null)
+            {
+                Vector3 dir = (forward + Random.insideUnitSphere * 0.4f).normalized;
+                Emit(_smoke, position + forward * 0.5f, dir * Random.Range(6f, 14f), Random.Range(0.5f, 0.9f),
+                    Random.Range(0.22f, 0.42f), new Color(0.55f, 0.52f, 0.48f, 0.4f));
+            }
+        }
 
         /// <summary>Fireball, sparks and smoke for a destroyed drone.</summary>
         public void PlayExplosion(Vector3 position, float scale)
@@ -131,6 +196,67 @@ namespace JetWars.Combat
         }
 
         // ------------------------------------------------------------------ setup helpers
+
+        private void BuildMuzzleFlash()
+        {
+            _flash = new GameObject("MuzzleFlash");
+            _flash.transform.SetParent(transform, false);
+
+            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.name = "FlashQuad";
+            quad.transform.SetParent(_flash.transform, false);
+            quad.transform.localScale = Vector3.one * 3.2f;
+            MeshRenderer renderer = quad.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = _flashMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            GameObject lightGo = new GameObject("MuzzleLight");
+            lightGo.transform.SetParent(_flash.transform, false);
+            _flashLight = lightGo.AddComponent<Light>();
+            _flashLight.type = LightType.Point;
+            _flashLight.color = new Color(1f, 0.72f, 0.32f);
+            _flashLight.range = 28f;
+            _flashLight.intensity = 0f;
+            _flashLight.shadows = LightShadows.None;
+
+            _flash.SetActive(false);
+        }
+
+        private Material CreateFlashMaterial()
+        {
+            const int size = 64;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            _flashTexture = texture;
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f;
+                    float dy = (y + 0.5f) / size * 2f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float core = Mathf.Exp(-d * d * 14f);
+                    float star = Mathf.Exp(-Mathf.Abs(dx) * 22f) * Mathf.Exp(-Mathf.Abs(dy) * 2.5f)
+                               + Mathf.Exp(-Mathf.Abs(dy) * 22f) * Mathf.Exp(-Mathf.Abs(dx) * 2.5f);
+                    float alpha = Mathf.Clamp01(core + star * 0.65f) * Mathf.Clamp01((1f - d) * 4f);
+                    pixels[y * size + x] = new Color(1f, 0.72f, 0.28f, alpha);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+
+            Shader shader = Shader.Find("Legacy Shaders/Particles/Additive");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
+            if (shader == null) return null;
+
+            Material material = new Material(shader);
+            material.mainTexture = texture;
+            if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", new Color(3.2f, 2f, 0.8f, 1f));
+            if (material.HasProperty("_Color")) material.SetColor("_Color", new Color(3.2f, 2f, 0.8f, 1f));
+            return material;
+        }
 
         private struct GradientKey
         {

@@ -12,6 +12,10 @@ namespace JetWars.Flight
 
         [Tooltip("Pivots placed at the engine exhaust. The pivot's local Z scale is the flame length.")]
         [SerializeField] private Transform[] flamePivots;
+        [Tooltip("Additive glow billboards at the exhaust nozzles.")]
+        [SerializeField] private Transform[] glowQuads;
+        [Tooltip("Point lights at the exhaust nozzles that react to throttle and afterburner.")]
+        [SerializeField] private Light[] engineLights;
 
         [Header("Look")]
         [SerializeField] private float cruiseFlameLength = 0.65f;
@@ -22,11 +26,16 @@ namespace JetWars.Flight
         [SerializeField] private Color afterburnerFlameColor = new Color(0.45f, 0.70f, 1f);
         [SerializeField] private float cruiseEmission = 4f;
         [SerializeField] private float afterburnerEmission = 9f;
+        [SerializeField] private float cruiseLightIntensity = 2f;
+        [SerializeField] private float afterburnerLightIntensity = 9f;
 
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
 
         private Renderer[] _flameRenderers;
         private MaterialPropertyBlock[] _propertyBlocks;
+        private Renderer[] _glowRenderers;
+        private MaterialPropertyBlock[] _glowBlocks;
         private float _visibleLength;
 
         private void Awake()
@@ -41,6 +50,17 @@ namespace JetWars.Flight
                 {
                     _flameRenderers[i] = flamePivots[i] != null ? flamePivots[i].GetComponentInChildren<Renderer>() : null;
                     _propertyBlocks[i] = new MaterialPropertyBlock();
+                }
+            }
+
+            if (glowQuads != null)
+            {
+                _glowRenderers = new Renderer[glowQuads.Length];
+                _glowBlocks = new MaterialPropertyBlock[glowQuads.Length];
+                for (int i = 0; i < glowQuads.Length; i++)
+                {
+                    _glowRenderers[i] = glowQuads[i] != null ? glowQuads[i].GetComponent<Renderer>() : null;
+                    _glowBlocks[i] = new MaterialPropertyBlock();
                 }
             }
 
@@ -70,18 +90,46 @@ namespace JetWars.Flight
             float emission = (afterburner ? afterburnerEmission : cruiseEmission * Mathf.Lerp(0.35f, 1f, throttle)) * flicker;
             Color hdr = color * emission;
 
-            if (flamePivots == null) return;
-            for (int i = 0; i < flamePivots.Length; i++)
+            if (flamePivots != null)
             {
-                Transform pivot = flamePivots[i];
-                if (pivot == null) continue;
+                for (int i = 0; i < flamePivots.Length; i++)
+                {
+                    Transform pivot = flamePivots[i];
+                    if (pivot == null) continue;
 
-                pivot.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, _visibleLength));
+                    pivot.localScale = new Vector3(1f, 1f, Mathf.Max(0.05f, _visibleLength));
 
-                Renderer r = _flameRenderers[i];
-                if (r == null) continue;
-                _propertyBlocks[i].SetColor(EmissionColorId, hdr);
-                r.SetPropertyBlock(_propertyBlocks[i]);
+                    Renderer r = _flameRenderers[i];
+                    if (r == null) continue;
+                    _propertyBlocks[i].SetColor(EmissionColorId, hdr);
+                    r.SetPropertyBlock(_propertyBlocks[i]);
+                }
+            }
+
+            if (glowQuads != null)
+            {
+                Camera cam = Camera.main;
+                for (int i = 0; i < glowQuads.Length; i++)
+                {
+                    Transform glow = glowQuads[i];
+                    if (glow == null) continue;
+                    if (cam != null) glow.rotation = cam.transform.rotation;
+                    float size = (afterburner ? 2.2f : 1.15f) * Mathf.Lerp(0.5f, 1f, throttle) * flicker;
+                    glow.localScale = Vector3.one * size;
+                    Renderer r = _glowRenderers[i];
+                    if (r == null) continue;
+                    _glowBlocks[i].SetColor(TintColorId, hdr * 0.8f);
+                    r.SetPropertyBlock(_glowBlocks[i]);
+                }
+            }
+
+            if (engineLights != null)
+            {
+                float intensity = Mathf.Lerp(cruiseLightIntensity, afterburnerLightIntensity, afterburner ? 1f : throttle * 0.45f) * flicker;
+                for (int i = 0; i < engineLights.Length; i++)
+                {
+                    if (engineLights[i] != null) engineLights[i].intensity = intensity;
+                }
             }
         }
     }

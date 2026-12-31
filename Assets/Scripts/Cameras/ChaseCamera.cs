@@ -41,11 +41,23 @@ namespace JetWars.Cameras
         [Tooltip("Additional FOV narrowing at full G-blackout (0 = off).")]
         [SerializeField, Range(0f, 0.25f)] private float blackoutFovNarrowing = 0.12f;
 
+        [Header("Weapon recoil")]
+        [Tooltip("Backwards/upwards camera kick per cannon shot (metres).")]
+        [SerializeField, Min(0f)] private float recoilKick = 0.22f;
+        [Tooltip("Small pitch kick per shot (degrees).")]
+        [SerializeField, Min(0f)] private float recoilPitch = 0.35f;
+        [Tooltip("How quickly the recoil settles (per second).")]
+        [SerializeField, Min(1f)] private float recoilRecovery = 14f;
+        [Tooltip("Cap on accumulated recoil while firing continuously.")]
+        [SerializeField, Range(0.2f, 3f)] private float recoilMax = 1.2f;
+
         private Camera _camera;
         private JetInputReader _input;
         private JetFlightModel _flight;
         private Vector3 _smoothedPosition;
         private Vector3 _positionVelocity;
+        private float _recoil;
+        private float _recoilImpulse;
 
         public Transform Target => target;
 
@@ -70,11 +82,19 @@ namespace JetWars.Cameras
             SnapToTarget();
         }
 
+        /// <summary>Adds a short camera kick when the cannon fires.</summary>
+        public void AddRecoil(float strength = 1f)
+        {
+            _recoil = Mathf.Min(recoilMax, _recoil + Mathf.Max(0f, strength));
+        }
+
         /// <summary>Jump straight to the ideal camera pose (after spawn/respawn).</summary>
         public void SnapToTarget()
         {
             if (target == null) return;
             if (_camera == null) _camera = GetComponent<Camera>();
+            _recoil = 0f;
+            _recoilImpulse = 0f;
 
             _smoothedPosition = IdealPosition();
             _positionVelocity = Vector3.zero;
@@ -105,16 +125,25 @@ namespace JetWars.Cameras
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            // Recoil decays smoothly; a fast attack on each shot and slower release give
+            // a punchy kick without shaking the view apart at full fire rate.
+            _recoil = Mathf.Max(0f, _recoil - recoilRecovery * dt);
+            float kick = Mathf.Max(0f, _recoil - _recoilImpulse);
+            _recoilImpulse = Mathf.Lerp(_recoilImpulse, _recoil, 1f - Mathf.Exp(-recoilRecovery * 1.6f * dt));
+            float punch = Mathf.Max(kick, _recoil * 0.35f);
+
             Vector3 desiredPosition = IdealPosition();
             _smoothedPosition = Vector3.SmoothDamp(_smoothedPosition, desiredPosition, ref _positionVelocity, positionSmoothTime, Mathf.Infinity, dt);
-            transform.position = _smoothedPosition;
+            Vector3 recoilOffset = (-target.forward * 0.75f + target.up * 0.25f) * recoilKick * punch;
+            transform.position = _smoothedPosition + recoilOffset;
 
             Vector3 lookAt = target.position + target.forward * lookAhead;
             Vector3 up = Vector3.Slerp(Vector3.up, target.up, rollFollow);
             if (up.sqrMagnitude < 0.001f) up = Vector3.up;
             Quaternion desiredRotation = Quaternion.LookRotation(lookAt - transform.position, up);
             float rotationBlend = 1f - Mathf.Exp(-rotationSharpness * dt);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, rotationBlend);
+            Quaternion recoilRotation = Quaternion.Euler(-recoilPitch * punch, 0f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, rotationBlend) * recoilRotation;
 
             float speed = targetBody != null ? targetBody.linearVelocity.magnitude : 0f;
             float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using JetWars.Audio;
 using UnityEngine;
 
 namespace JetWars.Combat
@@ -106,6 +107,7 @@ namespace JetWars.Combat
             SetVisible(false);
             SetColliders(false);
             if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(transform.position, 1f);
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(transform.position);
         }
 
         private void Respawn()
