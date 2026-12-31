@@ -38,6 +38,7 @@ namespace JetWars.Audio
         private AudioSource _engineSource;
         private AudioSource _brakeSource;
         private AudioSource[] _voices;
+        private GameObject _voiceRoot;
         private int _nextVoice;
         private AudioListener _listener;
 
@@ -61,10 +62,15 @@ namespace JetWars.Audio
             _engineSource = CreateLoop("EngineLoop", CreateClip("SFX_Engine", BuildEngineLoop(sampleRate), sampleRate), engineVolume * masterVolume);
             _brakeSource = CreateLoop("AirbrakeLoop", CreateClip("SFX_Airbrake", BuildAirbrakeLoop(sampleRate), sampleRate), 0f);
 
+            // Every voice needs its own object outside the jet: PlayOneShot moves it to the sound's
+            // position, and a voice on the jet itself would teleport the jet to every hit.
+            _voiceRoot = new GameObject("JetAudioVoices");
             _voices = new AudioSource[Mathf.Max(2, oneShotVoices)];
             for (int i = 0; i < _voices.Length; i++)
             {
-                AudioSource source = gameObject.AddComponent<AudioSource>();
+                GameObject voiceObject = new GameObject("Voice_" + i.ToString("00"));
+                voiceObject.transform.SetParent(_voiceRoot.transform, false);
+                AudioSource source = voiceObject.AddComponent<AudioSource>();
                 source.playOnAwake = false;
                 source.loop = false;
                 source.spatialBlend = 0.15f;
@@ -77,6 +83,7 @@ namespace JetWars.Audio
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            if (_voiceRoot != null) Destroy(_voiceRoot);
         }
 
         private void Update()

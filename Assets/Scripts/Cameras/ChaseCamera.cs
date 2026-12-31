@@ -15,7 +15,7 @@ namespace JetWars.Cameras
 
         [Header("Rig")]
         [Tooltip("Camera offset in the jet's local space (x = right, y = up, z = forward).")]
-        [SerializeField] private Vector3 offset = new Vector3(0f, 4.5f, -17f);
+        [SerializeField] private Vector3 offset = new Vector3(0f, 6f, -21f);
         [Tooltip("How far in front of the jet the camera looks (metres).")]
         [SerializeField] private float lookAhead = 80f;
 
@@ -27,7 +27,7 @@ namespace JetWars.Cameras
         [SerializeField, Range(0f, 1f)] private float rollFollow = 0.25f;
 
         [Header("Field of view")]
-        [SerializeField] private float baseFov = 60f;
+        [SerializeField] private float baseFov = 64f;
         [Tooltip("Field of view while the aim button (right mouse / LT) is held.")]
         [SerializeField] private float aimFov = 36f;
         [Tooltip("Extra degrees of FOV per m/s of speed.")]
@@ -37,15 +37,15 @@ namespace JetWars.Cameras
 
         [Header("G-force")]
         [Tooltip("Fraction the field of view narrows at high G (0 = off). Gives a light tunnel-vision feel in hard turns.")]
-        [SerializeField, Range(0f, 0.25f)] private float highGFovNarrowing = 0.1f;
+        [SerializeField, Range(0f, 0.25f)] private float highGFovNarrowing = 0f;
         [Tooltip("Additional FOV narrowing at full G-blackout (0 = off).")]
-        [SerializeField, Range(0f, 0.25f)] private float blackoutFovNarrowing = 0.12f;
+        [SerializeField, Range(0f, 0.25f)] private float blackoutFovNarrowing = 0f;
 
         [Header("Weapon recoil")]
         [Tooltip("Backwards/upwards camera kick per cannon shot (metres).")]
-        [SerializeField, Min(0f)] private float recoilKick = 0.22f;
+        [SerializeField, Min(0f)] private float recoilKick = 0.1f;
         [Tooltip("Small pitch kick per shot (degrees).")]
-        [SerializeField, Min(0f)] private float recoilPitch = 0.35f;
+        [SerializeField, Min(0f)] private float recoilPitch = 0.12f;
         [Tooltip("How quickly the recoil settles (per second).")]
         [SerializeField, Min(1f)] private float recoilRecovery = 14f;
         [Tooltip("Cap on accumulated recoil while firing continuously.")]
@@ -54,8 +54,9 @@ namespace JetWars.Cameras
         private Camera _camera;
         private JetInputReader _input;
         private JetFlightModel _flight;
-        private Vector3 _smoothedPosition;
-        private Vector3 _positionVelocity;
+        private Vector3 _smoothedOffset;
+        private Vector3 _offsetVelocity;
+        private Quaternion _smoothedRotation = Quaternion.identity;
         private float _recoil;
         private float _recoilImpulse;
 
@@ -96,27 +97,23 @@ namespace JetWars.Cameras
             _recoil = 0f;
             _recoilImpulse = 0f;
 
-            _smoothedPosition = IdealPosition();
-            _positionVelocity = Vector3.zero;
-            transform.position = _smoothedPosition;
+            _smoothedOffset = IdealOffset();
+            _offsetVelocity = Vector3.zero;
+            transform.position = target.position + _smoothedOffset;
 
             Vector3 lookAt = target.position + target.forward * lookAhead;
             Vector3 up = Vector3.Slerp(Vector3.up, target.up, rollFollow);
             if (up.sqrMagnitude < 0.001f) up = Vector3.up;
-            transform.rotation = Quaternion.LookRotation(lookAt - transform.position, up);
+            _smoothedRotation = Quaternion.LookRotation(lookAt - transform.position, up);
+            transform.rotation = _smoothedRotation;
 
             _camera.fieldOfView = baseFov;
         }
 
-        /// <summary>
-        /// Camera offset plus a velocity lead that cancels the steady-state lag of
-        /// SmoothDamp, so the jet keeps the same size on screen at any speed.
-        /// </summary>
-        private Vector3 IdealPosition()
+        /// <summary>Ideal camera offset from the jet, in world orientation.</summary>
+        private Vector3 IdealOffset()
         {
-            Vector3 position = target.TransformPoint(offset);
-            if (targetBody != null) position += targetBody.linearVelocity * positionSmoothTime;
-            return position;
+            return target.TransformPoint(offset) - target.position;
         }
 
         private void LateUpdate()
@@ -132,25 +129,30 @@ namespace JetWars.Cameras
             _recoilImpulse = Mathf.Lerp(_recoilImpulse, _recoil, 1f - Mathf.Exp(-recoilRecovery * 1.6f * dt));
             float punch = Mathf.Max(kick, _recoil * 0.35f);
 
-            Vector3 desiredPosition = IdealPosition();
-            _smoothedPosition = Vector3.SmoothDamp(_smoothedPosition, desiredPosition, ref _positionVelocity, positionSmoothTime, Mathf.Infinity, dt);
+            // Smooth the offset, not the world position: otherwise the distance to the jet depends
+            // on speed and frame time, and every hitch (e.g. an explosion) looks like a sudden zoom.
+            _smoothedOffset = Vector3.SmoothDamp(_smoothedOffset, IdealOffset(), ref _offsetVelocity, positionSmoothTime, Mathf.Infinity, dt);
+            Vector3 smoothedPosition = target.position + _smoothedOffset;
             Vector3 recoilOffset = (-target.forward * 0.75f + target.up * 0.25f) * recoilKick * punch;
-            transform.position = _smoothedPosition + recoilOffset;
+            transform.position = smoothedPosition + recoilOffset;
 
             Vector3 lookAt = target.position + target.forward * lookAhead;
             Vector3 up = Vector3.Slerp(Vector3.up, target.up, rollFollow);
             if (up.sqrMagnitude < 0.001f) up = Vector3.up;
-            Quaternion desiredRotation = Quaternion.LookRotation(lookAt - transform.position, up);
+            Quaternion desiredRotation = Quaternion.LookRotation(lookAt - smoothedPosition, up);
             float rotationBlend = 1f - Mathf.Exp(-rotationSharpness * dt);
             Quaternion recoilRotation = Quaternion.Euler(-recoilPitch * punch, 0f, 0f);
-            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRotation, rotationBlend) * recoilRotation;
+            // Recoil sits on top of the smoothed pose. Feeding it back would add it up every frame
+            // and push the view away from the target during sustained fire.
+            _smoothedRotation = Quaternion.Slerp(_smoothedRotation, desiredRotation, rotationBlend);
+            transform.rotation = _smoothedRotation * recoilRotation;
 
             float speed = targetBody != null ? targetBody.linearVelocity.magnitude : 0f;
             float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;
             bool aiming = _input != null && _input.AimHeld;
             float targetFov = aiming ? aimFov + speedFov * 0.25f : baseFov + speedFov;
 
-            // Light tunnel vision from about 4 G upward, plus the sustained blackout effect.
+            // Optional tunnel vision; off by default because it reads as an unwanted zoom.
             float gStress = _flight != null ? Mathf.Clamp01((_flight.GLoad - 4f) / 5f) : 0f;
             float blackout = _flight != null ? Mathf.Clamp01(_flight.GBlackout) : 0f;
             targetFov *= 1f - Mathf.Clamp01(gStress * highGFovNarrowing + blackout * blackoutFovNarrowing);

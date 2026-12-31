@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using JetWars.Combat;
 using JetWars.Flight;
 using UnityEngine;
@@ -38,6 +39,10 @@ namespace JetWars.UI
         private Texture2D _vignette;
         private Camera _camera;
         private bool _showHelp = true;
+        private float _helpHideAt = -1f;
+
+        private const float HelpAutoHideSeconds = 10f;
+        private const float MarkerRange = 3000f;
 
         private static readonly Color Accent = new Color(0.55f, 0.95f, 0.88f, 1f);
         private static readonly Color Warn = new Color(1f, 0.55f, 0.18f, 1f);
@@ -49,7 +54,15 @@ namespace JetWars.UI
         private void Update()
         {
             Keyboard kb = Keyboard.current;
-            if (kb != null && kb.f1Key.wasPressedThisFrame) _showHelp = !_showHelp;
+            if (kb != null && kb.f1Key.wasPressedThisFrame)
+            {
+                _showHelp = !_showHelp;
+                _helpHideAt = float.PositiveInfinity; // opened by hand: stays until F1
+            }
+
+            // The controls cover the lower view, so they only stay up at the start.
+            if (_helpHideAt < 0f) _helpHideAt = Time.unscaledTime + HelpAutoHideSeconds;
+            if (_showHelp && Time.unscaledTime >= _helpHideAt) _showHelp = false;
         }
 
         private void EnsureStyles()
@@ -144,6 +157,7 @@ namespace JetWars.UI
             DrawBlackout(w, h);
             DrawMainPanel();
             DrawReticle(cx, cy);
+            DrawTargetMarkers(scale);
             DrawTargetLock(scale);
             DrawWarnings(cx, cy);
             DrawHelp(w, h);
@@ -309,6 +323,37 @@ namespace JetWars.UI
                 DrawRect(new Rect(cx + gap, cy - thickness * 0.5f, length, thickness), color);
             }
             GUI.matrix = old;
+        }
+
+        /// <summary>Small box and distance for every drone in range, so distant targets are easy to find.</summary>
+        private void DrawTargetMarkers(float scale)
+        {
+            if (_camera == null) _camera = Camera.main;
+            if (_camera == null) return;
+
+            Vector3 eye = _camera.transform.position;
+            IReadOnlyList<PracticeTarget> targets = PracticeTarget.All;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                PracticeTarget target = targets[i];
+                if (target == null || !target.IsAlive) continue;
+                if (HasLock && target == gun.LockedTarget) continue;
+
+                float distance = Vector3.Distance(eye, target.transform.position);
+                if (distance > MarkerRange) continue;
+                Vector3 screen = _camera.WorldToScreenPoint(target.transform.position);
+                if (screen.z <= 0f) continue;
+
+                float gx = screen.x / scale;
+                float gy = (Screen.height - screen.y) / scale;
+                Color c = new Color(1f, 0.42f, 0.30f, Mathf.Lerp(0.95f, 0.45f, distance / MarkerRange));
+                const float r = 13f;
+                DrawRect(new Rect(gx - r, gy - r, r * 2f, 2f), c);
+                DrawRect(new Rect(gx - r, gy + r - 2f, r * 2f, 2f), c);
+                DrawRect(new Rect(gx - r, gy - r, 2f, r * 2f), c);
+                DrawRect(new Rect(gx + r - 2f, gy - r, 2f, r * 2f), c);
+                Text(new Rect(gx + r + 6f, gy - 13f, 90f, 26f), (distance / 1000f).ToString("0.0") + " km", _small, _smallShadow);
+            }
         }
 
         /// <summary>Orange tracking brackets around the drone the aim assist is locked on.</summary>

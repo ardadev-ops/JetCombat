@@ -29,8 +29,11 @@ namespace JetWars.Flight
         [SerializeField] private float cruiseLightIntensity = 2f;
         [SerializeField] private float afterburnerLightIntensity = 9f;
 
-        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
+
+        // The additive shader doubles the tint and the plume overlaps itself up to four times.
+        private const float FlameTintScale = 0.1f;
+        private const float GlowTintScale = 0.22f;
 
         private Renderer[] _flameRenderers;
         private MaterialPropertyBlock[] _propertyBlocks;
@@ -67,6 +70,13 @@ namespace JetWars.Flight
             _visibleLength = cruiseFlameLength * 0.45f;
         }
 
+        /// <summary>Colour scaling also scales alpha, which would dim the additive blend twice.</summary>
+        private static Color Opaque(Color color)
+        {
+            color.a = 1f;
+            return color;
+        }
+
         private void LateUpdate()
         {
             if (flight == null) return;
@@ -101,7 +111,7 @@ namespace JetWars.Flight
 
                     Renderer r = _flameRenderers[i];
                     if (r == null) continue;
-                    _propertyBlocks[i].SetColor(EmissionColorId, hdr);
+                    _propertyBlocks[i].SetColor(TintColorId, Opaque(hdr * FlameTintScale));
                     r.SetPropertyBlock(_propertyBlocks[i]);
                 }
             }
@@ -118,7 +128,7 @@ namespace JetWars.Flight
                     glow.localScale = Vector3.one * size;
                     Renderer r = _glowRenderers[i];
                     if (r == null) continue;
-                    _glowBlocks[i].SetColor(TintColorId, hdr * 0.8f);
+                    _glowBlocks[i].SetColor(TintColorId, Opaque(hdr * GlowTintScale));
                     r.SetPropertyBlock(_glowBlocks[i]);
                 }
             }

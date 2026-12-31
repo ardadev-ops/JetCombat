@@ -19,6 +19,9 @@ namespace JetWars.EditorTools
                 new List<int>(), new List<int>(), new List<int>(), new List<int>()
             };
 
+            /// <summary>Gives every quad its own vertices, so its edges are shaded crisply.</summary>
+            public bool HardEdges;
+
             public int AddVertex(Vector3 position, Vector2 uv)
             {
                 int index = Vertices.Count;
@@ -29,6 +32,14 @@ namespace JetWars.EditorTools
 
             public void AddQuad(int a, int b, int c, int d, int submesh, bool flip)
             {
+                if (HardEdges)
+                {
+                    a = AddVertex(Vertices[a], Uvs[a]);
+                    b = AddVertex(Vertices[b], Uvs[b]);
+                    c = AddVertex(Vertices[c], Uvs[c]);
+                    d = AddVertex(Vertices[d], Uvs[d]);
+                }
+
                 List<int> target = Triangles[submesh];
                 if (flip)
                 {
@@ -40,6 +51,42 @@ namespace JetWars.EditorTools
                     target.Add(a); target.Add(b); target.Add(c);
                     target.Add(a); target.Add(c); target.Add(d);
                 }
+            }
+
+            public Mesh ToMesh(string name, int submeshes = 4)
+            {
+                // Drop vertices that hard-edged quads replaced with their own copies.
+                Dictionary<int, int> remap = new Dictionary<int, int>();
+                List<Vector3> vertices = new List<Vector3>();
+                List<Vector2> uvs = new List<Vector2>();
+                foreach (List<int> indices in Triangles)
+                {
+                    for (int i = 0; i < indices.Count; i++)
+                    {
+                        int source = indices[i];
+                        if (!remap.TryGetValue(source, out int index))
+                        {
+                            index = vertices.Count;
+                            remap.Add(source, index);
+                            vertices.Add(Vertices[source]);
+                            uvs.Add(Uvs[source]);
+                        }
+                        indices[i] = index;
+                    }
+                }
+
+                Mesh mesh = new Mesh { name = name };
+                mesh.SetVertices(vertices);
+                mesh.SetUVs(0, uvs);
+                mesh.subMeshCount = submeshes;
+                for (int i = 0; i < submeshes; i++)
+                {
+                    mesh.SetTriangles(Triangles[i], i);
+                }
+                mesh.RecalculateNormals();
+                mesh.RecalculateTangents();
+                mesh.RecalculateBounds();
+                return mesh;
             }
         }
 
@@ -75,6 +122,14 @@ namespace JetWars.EditorTools
             };
             AddLoft(b, fuselage, 16, 0, 0f);
 
+            // Dark bulkhead closing the tail between the nozzles.
+            Ring[] bulkhead =
+            {
+                new Ring(-6.27f, 0.01f, 0.01f, 0.02f),
+                new Ring(-6.25f, 0.85f, 0.70f, 0.02f),
+            };
+            AddLoft(b, bulkhead, 16, 3, 0f);
+
             // Raised bubble canopy over the forward fuselage.
             Ring[] canopy =
             {
@@ -86,6 +141,9 @@ namespace JetWars.EditorTools
                 new Ring(3.35f, 0.04f, 0.04f, 0.70f),
             };
             AddLoft(b, canopy, 12, 2, 0f);
+
+            // Fuselage and canopy stay smooth; wings, fins and intakes get crisp edges.
+            b.HardEdges = true;
 
             // Swept main wings with a thin cambered airfoil and red accent tips.
             AddWing(b, +1f, 1.25f, 5.15f, 1.75f, -2.30f, -0.95f, -2.60f, -0.06f, -0.24f, 0.32f, 0.12f, 0);
@@ -105,18 +163,39 @@ namespace JetWars.EditorTools
             AddIntake(b, +1f);
             AddIntake(b, -1f);
 
-            Mesh mesh = new Mesh { name = "SM_PlayerJet" };
-            mesh.SetVertices(b.Vertices);
-            mesh.SetUVs(0, b.Uvs);
-            mesh.subMeshCount = b.Triangles.Length;
-            for (int i = 0; i < b.Triangles.Length; i++)
+            return b.ToMesh("SM_PlayerJet");
+        }
+
+        /// <summary>
+        /// Tapered exhaust plume from z = 0 (nozzle) to z = -2. The flame pivot scales it along z.
+        /// </summary>
+        public static Mesh CreateFlameMesh()
+        {
+            Builder b = new Builder();
+            Ring[] plume =
             {
-                mesh.SetTriangles(b.Triangles[i], i);
+                new Ring(-2.00f, 0.01f, 0.01f, 0f),
+                new Ring(-1.50f, 0.10f, 0.10f, 0f),
+                new Ring(-0.90f, 0.21f, 0.21f, 0f),
+                new Ring(-0.35f, 0.31f, 0.31f, 0f),
+                new Ring( 0.00f, 0.27f, 0.27f, 0f),
+            };
+            Ring[] core =
+            {
+                new Ring(-1.15f, 0.01f, 0.01f, 0f),
+                new Ring(-0.70f, 0.09f, 0.09f, 0f),
+                new Ring(-0.25f, 0.18f, 0.18f, 0f),
+                new Ring( 0.00f, 0.17f, 0.17f, 0f),
+            };
+            AddLoft(b, plume, 14, 0, 0f);
+            AddLoft(b, core, 14, 0, 0f); // additive, so the overlap reads as a hot centre
+            // v runs from the nozzle (0) to the tip (1) for the fade-out texture.
+            for (int i = 0; i < b.Uvs.Count; i++)
+            {
+                b.Uvs[i] = new Vector2(b.Uvs[i].x, b.Vertices[i].z / -2f);
             }
-            mesh.RecalculateNormals();
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            return mesh;
+            // Single material: only the first submesh is used.
+            return b.ToMesh("SM_JetFlame", 1);
         }
 
         private static void AddLoft(Builder b, Ring[] rings, int segments, int submesh, float uOffset)
@@ -240,7 +319,8 @@ namespace JetWars.EditorTools
         {
             float xInner = 0.95f * sign;
             float xOuter = 1.78f * sign;
-            float yTop = 0.05f;
+            // The top stays inside the wing root; higher and it pokes through the upper wing skin.
+            float yTop = -0.14f;
             float yBottom = -0.78f;
             float zFront = 0.55f;
             float zBack = -2.75f;
@@ -249,8 +329,8 @@ namespace JetWars.EditorTools
             int i1 = b.AddVertex(new Vector3(xOuter, yTop, zFront), new Vector2(1f, 0f));
             int i2 = b.AddVertex(new Vector3(xOuter, yBottom, zFront), new Vector2(1f, 1f));
             int i3 = b.AddVertex(new Vector3(xInner, yBottom, zFront), new Vector2(0f, 1f));
-            int i4 = b.AddVertex(new Vector3(xInner * 0.8f, yTop + 0.15f, zBack), new Vector2(0f, 0f));
-            int i5 = b.AddVertex(new Vector3(xOuter * 0.72f, yTop + 0.15f, zBack), new Vector2(1f, 0f));
+            int i4 = b.AddVertex(new Vector3(xInner * 0.8f, yTop, zBack), new Vector2(0f, 0f));
+            int i5 = b.AddVertex(new Vector3(xOuter * 0.72f, yTop, zBack), new Vector2(1f, 0f));
             int i6 = b.AddVertex(new Vector3(xOuter * 0.72f, yBottom + 0.4f, zBack), new Vector2(1f, 1f));
             int i7 = b.AddVertex(new Vector3(xInner * 0.8f, yBottom + 0.4f, zBack), new Vector2(0f, 1f));
 

@@ -26,6 +26,8 @@ namespace JetWars.Combat
         private Material _smokeMaterial;
         private Material _flashMaterial;
         private Texture2D _flashTexture;
+        private Texture2D _puffTexture;
+        private Texture2D _sparkTexture;
         private GameObject _flash;
         private Light _flashLight;
         private float _flashUntil = -1f;
@@ -40,13 +42,17 @@ namespace JetWars.Combat
             }
             Instance = this;
 
+            // Without a texture every particle would be a hard-edged square.
+            _puffTexture = CreateParticleTexture(128, true);
+            _sparkTexture = CreateParticleTexture(32, false);
+
             // The legacy additive particle shader is always available in the editor and gives
             // proper additive blending; Sprites/Default is only a fallback. Brightness above 1
             // comes from the material tint so the bloom pass makes the effects glow.
-            _fireMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(1.9f, 0.85f, 0.35f, 1f));
-            _sparkMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(2.4f, 1.5f, 0.75f, 1f));
+            _fireMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(1.9f, 0.85f, 0.35f, 1f), _puffTexture);
+            _sparkMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(2.4f, 1.5f, 0.75f, 1f), _sparkTexture);
             // 0.5 alpha because the legacy particle shader doubles the tint (2 * tint * vertex).
-            _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), _puffTexture);
             _flashMaterial = CreateFlashMaterial();
             BuildMuzzleFlash();
 
@@ -77,6 +83,8 @@ namespace JetWars.Combat
             DestroyRuntimeMaterial(_smokeMaterial);
             DestroyRuntimeMaterial(_flashMaterial);
             if (_flashTexture != null) Destroy(_flashTexture);
+            if (_puffTexture != null) Destroy(_puffTexture);
+            if (_sparkTexture != null) Destroy(_sparkTexture);
         }
 
         private void Update()
@@ -270,7 +278,42 @@ namespace JetWars.Combat
             }
         }
 
-        private static Material CreateParticleMaterial(string legacyShaderName, Color tint)
+        /// <summary>Soft round sprite; <paramref name="billowy"/> breaks it up into a smoke-like puff.</summary>
+        private static Texture2D CreateParticleTexture(int size, bool billowy)
+        {
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f;
+                    float dy = (y + 0.5f) / size * 2f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float shade = 1f;
+                    float alpha;
+                    if (billowy)
+                    {
+                        float noise = Mathf.PerlinNoise(dx * 2.2f + 11.3f, dy * 2.2f + 5.7f) * 0.65f
+                                    + Mathf.PerlinNoise(dx * 5.1f + 31.9f, dy * 5.1f + 17.2f) * 0.35f;
+                        // The noise pushes the rim inwards but never past the quad's border.
+                        alpha = Mathf.SmoothStep(0f, 1f, (1f - d - noise * 0.35f) * 2.4f);
+                        shade = Mathf.Lerp(0.7f, 1f, noise);
+                    }
+                    else
+                    {
+                        alpha = Mathf.Exp(-d * d * 5f) * Mathf.Clamp01((1f - d) * 4f);
+                    }
+                    pixels[y * size + x] = new Color(shade, shade, shade, alpha);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
+
+        private static Material CreateParticleMaterial(string legacyShaderName, Color tint, Texture2D texture)
         {
             Shader shader = Shader.Find(legacyShaderName);
             if (shader == null) shader = Shader.Find("Sprites/Default");
@@ -278,6 +321,7 @@ namespace JetWars.Combat
             if (shader == null) return null;
 
             Material material = new Material(shader);
+            material.mainTexture = texture;
             // Legacy particle shaders multiply by 2 * _TintColor; Sprites/Default uses _Color.
             if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", tint);
             if (material.HasProperty("_Color")) material.SetColor("_Color", tint * 2f);
@@ -331,6 +375,8 @@ namespace JetWars.Combat
             ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
             renderer.alignment = ParticleSystemRenderSpace.View;
+            // Flying through an explosion must not fill the screen with one swelling puff.
+            renderer.maxParticleSize = 0.25f;
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;

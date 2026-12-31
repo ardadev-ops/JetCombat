@@ -4,7 +4,7 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.9 – Realismus-Pass)**. Ein detailierter
+Aktueller Stand: **Flugprototyp (v0.10 – Design-Pass)**. Ein detailierter
 Platzhalter-Jet fliegt über eine Testlandschaft mit Gitterboden, Landebahn, Landmarken,
 Toren und Wolken, schießt mit Mündungsfeuer, Rückstoß und Kanonensound auf
 Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
@@ -23,7 +23,8 @@ Schwarzwerden.
 
 Die Szene wird per Menü **JetWars → Build Flight Prototype Scene** komplett aus Code neu
 erzeugt (Materialien, Platzhalter-Jet-Prefab, Welt). Alles Generierte kann jederzeit
-gefahrlos gelöscht und neu gebaut werden.
+gefahrlos gelöscht und neu gebaut werden. Für Vorher/Nachher-Vergleiche rendert
+**JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD).
 
 ## Steuerung
 
@@ -142,8 +143,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
-  bei Speed, Zoom beim Zielen und leichtem Tunnelblick ab etwa 4 g und zusätzlicher
-  Verengung beim G-Blackout.
+  bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
+  dunkelt nur den Bildrand ab.
 - **Sound** (`Assets/Scripts/Audio/JetAudio.cs`): komplett prozedural erzeugte Audio-Clips
   (keine externen Dateien nötig): Turbinen-Dröhnen mit Schub- und Nachbrenner-Pitch,
   Luftbremse-Rauschen, Kanonenschuss, Treffer-Ping und Explosionsrumble. Das Paket
@@ -156,7 +157,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Warnungen (PULL UP / STALL), Hilfe (`F1`).
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
-- **Szene**: 9 km × 9 km strukturierter Gitterboden, 4,4 km Landebahn mit Markierungen,
+- **Szene**: 9 km × 9 km Landschaftsboden (Wiesen, Felder, feines 25-m-Raster als
+  Tempo-Referenz), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
   110 Beton-Landmarken mit Textur, 5 Tore, Wolkenbänke, Sonne, Nebel, Bloom.
 - **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
   prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
@@ -171,7 +173,9 @@ Assets/
   Art/Materials, Art/Textures   generierte Materialien & Prozedur-Texturen
   Art/Meshes/SM_PlayerJet.asset generiertes Jet-Mesh
   Editor/PrototypeSceneBuilder.cs  baut Materialien, Mesh, Prefabs und Szene
-  Editor/JetMeshFactory.cs      Low-Poly-Jet-Geometrie
+  Editor/JetMeshFactory.cs      Low-Poly-Jet- und Flammen-Geometrie
+  Editor/WorldMeshFactory.cs    Bergkulisse
+  Editor/DesignShotTool.cs      Vergleichs-Screenshots nach Logs/DesignShots
   Prefabs/PlayerJet.prefab      Platzhalter-Jet
   Prefabs/PracticeTarget.prefab Übungsdrohne
   Scenes/FlightPrototype.unity  Spielbare Szene
@@ -212,8 +216,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **PracticeTarget**: `Max Health`, `Respawn Delay`, `Flash Duration`, `Hover Amplitude`,
   `Hover Speed`, `Spin Speed` (0 = stehende Ziele), `Spawn Anim Duration`.
 - **ChaseCamera**: `Offset`, `Look Ahead`, `Roll Follow`, `Base Fov`, `Aim Fov`,
-  `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, 0 = aus),
-  `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0,12),
+  `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, Standard 0 = aus),
+  `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0 = aus),
   `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
 - **JetAudio**: `Master Volume` sowie eigene Lautstärken für `Engine`, `Airbrake`,
   `Gun`, `Impact` und `Explosion`, `One Shot Voices`.
@@ -231,6 +235,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 6. Flugdynamik IV: Umschaltbarer Spieler-Stil (Bank-Assist vs. direkte Manuell-Rolle, freie Schräglage). – erledigt (v0.7)
 7. Flugdynamik V: Luftbremse für Energie-/Tempo-Skill und G-Blackout (Tunnelblick + Autoritätsverlust). – erledigt (v0.8)
 8. Realismus-Pass: Waffen-Feel (Mündungsfeuer, Rückstoß, Sound), Jet- und Weltgrafik. – erledigt (v0.9)
-9. Baukasten für Jets (Prefab-Teile) + Hangar.
-10. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-11. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+9. Design-Pass: Landschaft, Berge, Wolken, Flammen, Zielmarker, ruhigere Kamera. – erledigt (v0.10)
+10. HUD-Neugestaltung, Drohnen mit Gegenwehr.
+11. Baukasten für Jets (Prefab-Teile) + Hangar.
+12. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
+13. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
