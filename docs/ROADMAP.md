@@ -1,0 +1,55 @@
+# Roadmap
+
+Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
+
+## M0: Absichern (läuft)
+- [x] Alle Änderungen seit v0.10 committen, `.gitattributes`
+- [x] Assembly Definitions
+- [x] Erste Tests für Flug, Raketenlenkung und Schaden
+- [x] Dokumentation
+- [x] Messung, die die Ursache von Rucklern ins Log schreibt
+- [x] Tests in Unity ausgeführt: 20 bestanden
+- [ ] v0.18 im Spiel prüfen
+- [x] Ruckler eingegrenzt: nur in der ersten halben Sekunde nach dem Start
+
+## M1: Eine spielbare Mission
+Gemeinsame Schnittstelle für Ziele, `MissionDirector`, Bodenziele, Aufprall an Gebäuden.
+**Fertig, wenn** jemand Fremdes die Mission ohne Hilfe zu Ende spielt.
+
+## M2: Kampf mit Tiefe
+Gegnerische Raketen, Warnungen, Täuschkörper, drei Gegnerrollen, Kurvenrate abhängig vom Tempo, Wolken stören die Aufschaltung.
+**Fertig, wenn** drei Testspieler Bremse, Nachbrenner und Ausweichen von sich aus nutzen.
+
+## M3: Anzeige und Aufbau
+HUD auf uGUI, Ereignisse für Ton und Effekte, Szenen-Builder aufteilen.
+
+## M4: Jets und Fortschritt
+Jet-Werte als Daten, drei Jets, echtes Modell, zweite Waffe, Menü, Speichern.
+
+## M5: Kleine Kampagne
+Drei bis fünf Missionen, Funksprüche, Wertung, fertiger Build.
+
+## Danach
+Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
+
+## Bekannte Fehler
+- Zwei lange Bilder (200 und 95 ms) in der ersten halben Sekunde nach dem Start von Play. Die genaue Ursache ist offen. In den gemessenen 20 Sekunden Flug danach gab es keinen Ruckler.
+- Rund 43 KB Speichermüll pro Bild im Editor. Verursacher noch nicht gemessen, `OnGUI` im HUD ist verdächtig (M3).
+- Der Jet fliegt durch Gebäude (M1).
+- Kein Online-Backup des Repos.
+
+## Messwerte
+| Stand | Ø FPS | 1 % low | Ort |
+|---|---|---|---|
+| v0.18, Editor | 128–139 | 76–88 | verschiedene |
+| M0, Editor | 122 | 76 | 20 s Flug, schlechtestes Bild 18 ms |
+
+Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
+
+## Testliste vor jedem Commit
+- [ ] **JetWars → Run Tests** ohne Fehler
+- [ ] Szene baut ohne Fehler
+- [ ] Start, Kurven, Rolle, Bremse, Nachbrenner
+- [ ] Kanone und Rakete treffen, Abschuss zählt, Sicht bleibt ruhig
+- [ ] Eigener Abschuss, Neustart, `R`
+- [ ] FPS im Log über 60

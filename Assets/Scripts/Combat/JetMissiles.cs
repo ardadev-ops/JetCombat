@@ -250,23 +250,18 @@ namespace JetWars.Combat
             // Clear the wing before steering.
             if (target != null && missile.Age > 0.2f)
             {
-                Vector3 offset = target.transform.position - position;
-                float time = offset.magnitude / Mathf.Max(1f, missile.Speed);
-                Vector3 lead = offset + target.Velocity * time;
-                if (Vector3.Angle(missile.Direction, offset) > 110f) missile.Target = target = null; // overshot
-                else missile.Direction = Vector3.RotateTowards(missile.Direction, lead.normalized, turnRate * Mathf.Deg2Rad * dt, 0f).normalized;
+                Vector3 toTarget = target.transform.position - position;
+                if (!MissileGuidance.TrySteer(ref missile.Direction, toTarget, target.Velocity, missile.Speed, turnRate, dt))
+                {
+                    missile.Target = target = null; // overshot
+                }
             }
 
             float distance = missile.Speed * dt;
-            if (target != null)
+            if (target != null && MissileGuidance.PassesWithin(missile.Direction, distance, target.transform.position - position, proximityRadius))
             {
-                Vector3 offset = target.transform.position - position;
-                float along = Mathf.Clamp(Vector3.Dot(offset, missile.Direction), 0f, distance);
-                if ((offset - missile.Direction * along).sqrMagnitude < proximityRadius * proximityRadius)
-                {
-                    Hit(missile, target, target.transform.position);
-                    return;
-                }
+                Hit(missile, target, target.transform.position);
+                return;
             }
             if (Physics.Raycast(position, missile.Direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
                 && !hit.collider.transform.IsChildOf(transform))

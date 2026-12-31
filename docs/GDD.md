@@ -1,0 +1,36 @@
+# Game Design
+
+Beschreibt, was es im Spiel gibt. Geplantes steht in [ROADMAP.md](ROADMAP.md).
+
+## Spielidee
+Arcade-Luftkampf in modernen Jets über einer dicht bebauten Landschaft. Der Jet reagiert sofort, trotzdem sollen Tempo und Kurven echte Entscheidungen sein.
+
+**Fernziel:** zwei Fraktionen, eroberbare Hangars, Koop und PvP, eigene Jets. Beginnt erst nach der kleinen Kampagne (M5).
+
+## Was der Spieler heute tut
+Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und keine Niederlage.** Das ändert M1.
+
+## Flug
+- Automatischer Schub bis 340 m/s (1224 km/h), Nachbrenner und Luftbremse.
+- `A`/`D` legt den Jet in die Kurve, beim Loslassen richtet er sich auf. `Q`/`E` rollt einmal ganz herum.
+- Harte Kurven kosten Tempo. Zu lange hohe G-Last verdunkelt den Bildrand.
+- An Hügeln und Bergen zerschellt der Jet, durch Gebäude fliegt er noch hindurch.
+
+## Waffen
+| | Kanone | Lenkrakete |
+|---|---|---|
+| Taste | linke Maustaste | Leertaste, `F`, mittlere Maustaste |
+| Schaden | 14 pro Treffer | 150 |
+| Grenze | überhitzt | 2 geladen, je 5 s Nachladen |
+| Ziel | Zielhilfe bis 7° | Ziel 0,9 s im Blick halten |
+
+## Drohnen
+100 Lebenspunkte, Rückkehr nach 8 s. Drei Zustände: Patrouille, Angriff, Ausweichen. Höchstens zwei greifen gleichzeitig an. Nach einem Neustart ist der Spieler 5 s geschützt.
+
+## Eigener Jet
+100 Lebenspunkte, repariert sich nach 6 s ohne Treffer. Neustart 2 s nach der Zerstörung.
+
+## Vorlieben (vom Projektinhaber entschieden)
+- Der Zoom beim Zielen bleibt.
+- Abschüsse und Explosionen verändern die Sicht nicht.
+- Rollen nur mit `Q` und `E`, kein Doppeltippen.

@@ -4,13 +4,12 @@ Ein 3D-Kampfjet-Spiel mit riesiger persistenter Welt, zwei Fraktionen, eroberbar
 Hangars, Missionen, Koop + PvP und frei designbaren Jets. Setting: reale moderne Jets.
 Engine: **Unity 6000.7 LTS** (URP, Input System), Sprache: **C#**.
 
-Aktueller Stand: **Flugprototyp (v0.18 – Raketen und Licht)**. Ein detailierter
-Platzhalter-Jet fliegt über eine Testlandschaft mit Gitterboden, Landebahn, Landmarken,
-Toren und Wolken, schießt mit Mündungsfeuer, Rückstoß und Kanonensound auf
-Übungsdrohnen, fliegt volle 360°-Rollen (Barrel Rolls, jederzeit manuell unterbrechbar),
-kann zwischen Bank-Assist und direktem Manuell-Roll umschalten, bremst mit der Luftbremse
-für enge Dogfight-Kurven und bekommt bei anhaltend hoher G-Last Tunnelblick /
-Schwarzwerden.
+Aktueller Stand: **Flugprototyp (v0.18)**. Man fliegt frei über drei Großstädte und eine
+Berglandschaft und kämpft mit Kanone und Lenkraketen gegen Drohnen. Eine Mission mit Ziel
+und Ende kommt als Nächstes.
+
+Mehr dazu: [Spieldesign](docs/GDD.md) · [Technik](docs/TECHNIK.md) ·
+[Roadmap](docs/ROADMAP.md) · [Recherche](docs/RESEARCH.md)
 
 ## Starten
 
@@ -124,11 +123,11 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Nachbrenner, Luftbremse, Modus-Umschaltung; `Q`/`E` für die
   Rolle, D-Pad am Gamepad; alles auch per Gamepad.
 - **Bordkanone** (`Assets/Scripts/Combat/JetGun.cs`): Platzhalter-Zwillingskanone mit
-  15 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
+  20 Schuss/s im Wechsel aus zwei Mündungen, gepoolten Leuchtspur-Tracern mit HDR-Glühen
   und echten Einschlägen (jede Kugel wird pro Frame gegen die Welt gestrahlt).
   **Zielhilfe:** Die Kugeln fliegen nicht mehr stur geradeaus, sondern konvergieren auf den
   Punkt unter dem Fadenkreuz (700 m, bzw. die Weltoberfläche darunter). Kommt eine Drohne
-  ins Visier (bis 4° Abstand zum Fadenkreuz), wird sie automatisch verfolgt – inklusive
+  ins Visier (bis 7° Abstand zum Fadenkreuz), wird sie automatisch verfolgt – inklusive
   kleinem Vorhalt wegen der Schwebe-Bewegung – und das HUD markiert sie mit orangen
   Klammern und `LOCK`.
   Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
@@ -137,7 +136,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
   haben eigene Sounds mit Entfernungsdämpfung.
 - **Drohnen** (`Assets/Scripts/Combat/PracticeTarget.cs`, `DroneBrain.cs`): 12 Drohnen mit
-  100 LP (≈ 9 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens drei
+  100 LP (8 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens zwei
   gleichzeitig, kurze Feuerstöße mit Vorhalt) und schlagen nach einem Treffer Haken. Wer
   geradeaus fliegt, wird getroffen; wer kurvt, weicht den Schüssen aus. `Fights Back` am
   `DroneBrain` schaltet die Angriffe ab.
@@ -164,11 +163,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Richtung des Schützen. Hilfe (`F1`) blendet sich nach 10 s aus.
 - **Respawn** (`Assets/Scripts/Flight/JetRespawn.cs`): automatisch bei Bodenberührung
   (y < 2 m), Verlassen des Gebiets, Überschreiten der Maximalhöhe oder per `R`.
-- **Szene**: 9 km × 9 km Landschaftsboden (Wiesen, Felder, feines 25-m-Raster als
-  Tempo-Referenz), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
+- **Szene**: 9 km × 9 km Landschaftsboden (Wiesen und Felder), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
   drei Großstädte im Stil von New York, Berlin und London mit Wahrzeichen, Flüssen und Verkehr,
   vier Vororte, 15 Dörfer, Höfe, Hügel und Berge (Aufprall zerstört den Jet), Wälder,
-  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, 5 Tore, Wolkenbänke, Sonne, Nebel, Bloom.
+  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, Wolkenbänke, Sonne, Nebel, Bloom.
 - **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
   prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
   Höhen- und Seitenleitwerken, seitlichen Lufteinläufen, Zwillingsdüsen und Kanonenrohren.
@@ -197,11 +195,14 @@ Assets/
   Prefabs/PracticeTarget.prefab Übungsdrohne
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
+    Core/     HealthPool (Lebenspunkte)
     Audio/    JetAudio (prozedurale Sounds)
     Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
-    Combat/   JetGun, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
+    Combat/   JetGun, JetMissiles, MissileGuidance, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
     Cameras/  ChaseCamera
     UI/       FlightHud
+    World/    Verkehr, Wetter, Luftverkehr, PerformanceGuard
+  Tests/EditMode/               automatische Tests (JetWars → Run Tests)
   Settings/   URP-Konfiguration (nicht löschen)
 ```
 
@@ -244,7 +245,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Cruise/Afterburner Light Intensity`, `Flicker Amount`, `Length Sharpness`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
 
-## Nächste Schritte (grob)
+## Bisherige Versionen
 
 1. Fluggefühl mit dir abstimmen (Feedback zum Prototyp). – erledigt (v0.2)
 2. Ziele & Schaden: Platzhalter-Drohnen, Trefferfeedback, Überhitzung. – erledigt (v0.3)
@@ -263,6 +264,5 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 15. Runde, verdrehte und gestufte Hochhäuser, Erker, gewachsene Stadtränder. – umgesetzt (v0.16)
 16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
 17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
-18. Baukasten für Jets (Prefab-Teile) + Hangar.
-19. Online-Grundlage (FishNet), Gefechtszonen, Strategiekarte.
-20. Fraktionen, Eroberung, Missionen, Wingmen, Progression.
+
+Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

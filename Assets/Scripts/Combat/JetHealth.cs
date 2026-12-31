@@ -1,4 +1,5 @@
 using JetWars.Audio;
+using JetWars.Core;
 using JetWars.Flight;
 using JetWars.World;
 using UnityEngine;
@@ -27,7 +28,7 @@ namespace JetWars.Combat
         [Tooltip("Seconds after a respawn in which drones hold their fire and hits do nothing.")]
         [SerializeField, Min(0f)] private float protectionTime = 5f;
 
-        public float Health01 => Mathf.Clamp01(_health / Mathf.Max(1f, maxHealth));
+        public float Health01 => _health != null ? _health.Fraction : 1f;
         public bool IsAlive { get; private set; } = true;
         public bool IsProtected => Time.time < _protectedUntil;
         /// <summary>Time.time of the last hit and the world position it was fired from (HUD).</summary>
@@ -39,7 +40,7 @@ namespace JetWars.Combat
 
         private Rigidbody _rb;
         private JetMissiles _missiles;
-        private float _health;
+        private HealthPool _health;
         private float _protectedUntil;
         private float _respawnAt;
         private Vector3 _lastPosition;
@@ -53,7 +54,7 @@ namespace JetWars.Combat
             if (gun == null) gun = GetComponent<JetGun>();
             _rb = GetComponent<Rigidbody>();
             _missiles = GetComponent<JetMissiles>();
-            _health = maxHealth;
+            _health = new HealthPool(maxHealth);
             _lastPosition = transform.position;
         }
 
@@ -75,10 +76,7 @@ namespace JetWars.Combat
                 return;
             }
 
-            if (_health < maxHealth && Time.time - LastHitTime > repairDelay)
-            {
-                _health = Mathf.Min(maxHealth, _health + repairPerSecond * Time.deltaTime);
-            }
+            if (Time.time - LastHitTime > repairDelay) _health.Repair(repairPerSecond * Time.deltaTime);
         }
 
         /// <summary>
@@ -115,17 +113,17 @@ namespace JetWars.Combat
         {
             if (!IsAlive || IsProtected) return;
 
-            _health -= Mathf.Max(0f, damage);
+            bool destroyed = _health.Damage(damage);
             LastHitTime = Time.time;
             LastHitSource = source;
             if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(transform.position, true);
-            if (_health <= 0f) Die();
+            if (destroyed) Die();
         }
 
         private void Die()
         {
             IsAlive = false;
-            _health = 0f;
+            _health.Kill();
             _respawnAt = Time.time + respawnDelay;
 
             if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(transform.position, 1f);
@@ -139,7 +137,7 @@ namespace JetWars.Combat
         private void OnRespawned()
         {
             IsAlive = true;
-            _health = maxHealth;
+            _health.Refill();
             LastHitTime = -100f;
             _protectedUntil = Time.time + protectionTime;
             _lastPosition = _rb.position; // the jump to the spawn point is not a flight path

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using JetWars.Audio;
+using JetWars.Core;
 using UnityEngine;
 
 namespace JetWars.Combat
@@ -47,13 +48,13 @@ namespace JetWars.Combat
         private Vector3 _basePosition;
         private Vector3 _visualBaseScale;
         private float _phase;
-        private float _health;
+        private HealthPool _health;
         private float _flash;
         private float _respawnAt = -1f;
         private float _spawnAnim = 1f;
 
-        public bool IsAlive => _health > 0f;
-        public float Health01 => Mathf.Clamp01(_health / Mathf.Max(1f, maxHealth));
+        public bool IsAlive => _health != null && _health.IsAlive;
+        public float Health01 => _health != null ? _health.Fraction : 0f;
         /// <summary>Current hover velocity, used by the gun's lead calculation.</summary>
         public Vector3 Velocity { get; private set; }
         public DroneBrain Brain { get; private set; }
@@ -88,7 +89,7 @@ namespace JetWars.Combat
             _basePosition = transform.position;
             _visualBaseScale = visual.localScale;
             _phase = Mathf.Repeat(transform.position.x * 0.13f + transform.position.z * 0.07f, Mathf.PI * 2f);
-            _health = maxHealth;
+            _health = new HealthPool(maxHealth);
         }
 
         /// <summary>
@@ -99,10 +100,10 @@ namespace JetWars.Combat
         {
             if (!IsAlive) return false;
 
-            _health -= Mathf.Max(0f, damage);
+            bool destroyed = _health.Damage(damage);
             _flash = 1f;
 
-            if (_health <= 0f)
+            if (destroyed)
             {
                 Die();
                 return true;
@@ -115,7 +116,6 @@ namespace JetWars.Combat
 
         private void Die()
         {
-            _health = 0f;
             _flash = 0f;
             ApplyFlash();
             if (FallingWrecks.Instance != null) FallingWrecks.Instance.Spawn(Visual, Velocity);
@@ -129,7 +129,7 @@ namespace JetWars.Combat
 
         private void Respawn()
         {
-            _health = maxHealth;
+            _health.Refill();
             _respawnAt = -1f;
             transform.position = _basePosition;
             _spawnAnim = 0f;

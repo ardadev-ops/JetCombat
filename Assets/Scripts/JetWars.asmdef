@@ -1,0 +1,10 @@
+{
+    "name": "JetWars",
+    "rootNamespace": "JetWars",
+    "references": [
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "autoReferenced": true
+}

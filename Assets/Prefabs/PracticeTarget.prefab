@@ -218,7 +218,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91dd85fd76273fd27845d2cbdb5f88c9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Combat.PracticeTarget
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.PracticeTarget
   visual: {fileID: 9196538532807088656}
   maxHealth: 100
   respawnDelay: 8
@@ -238,7 +238,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4963acf1f7a8069419061695533e9fd9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Combat.DroneBrain
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.DroneBrain
   fightsBack: 1
   patrolSpeed: 95
   attackSpeed: 150

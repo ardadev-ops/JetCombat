@@ -125,6 +125,8 @@ namespace JetWars.Flight
         public float BankAngle { get; private set; }
         /// <summary>Pitch angle in degrees, positive = nose up.&lt;/summary&gt;
         public float PitchAngle => Mathf.DeltaAngle(0f, _pitch);
+        /// <summary>Compass course in degrees, 0..360.</summary>
+        public float Heading => Mathf.Repeat(_heading, 360f);
         /// <summary>True while a full 360-degree roll maneuver is in progress.&lt;/summary&gt;
         public bool IsBarrelRolling => _rollManeuverDirection != 0f;
         /// <summary>True when A/D rolls directly without auto-level / bank assist.&lt;/summary&gt;
@@ -204,28 +206,42 @@ namespace JetWars.Flight
         private void FixedUpdate()
         {
             if (input == null) return;
-            float dt = Time.fixedDeltaTime;
+            Simulate(new FlightCommand
+            {
+                Pitch = input.Pitch,
+                Roll = input.Roll,
+                Yaw = input.Yaw,
+                Throttle = input.Throttle,
+                Afterburner = input.Afterburner,
+                Airbrake = input.AirbrakeHeld,
+                Aim = input.AimHeld,
+                RollManeuver = input.ConsumeRollRequest(),
+            }, Time.fixedDeltaTime);
+        }
 
-            float rollRequest = input.ConsumeRollRequest();
+        /// <summary>Advances the jet by one physics step. Knows nothing about keys or devices.</summary>
+        public void Simulate(in FlightCommand command, float dt)
+        {
+            float rollRequest = command.RollManeuver;
             if (rollRequest != 0f) StartRollManeuver(rollRequest);
             if (!enableRollManeuver && _rollManeuverDirection != 0f) EndRollManeuver();
 
             // Steering against the roll (A/D or stick) interrupts the maneuver: the auto-roll
             // stops right away and manual bank control takes over from the current angle.
-            if (_rollManeuverDirection != 0f && input.Roll * _rollManeuverDirection < -0.2f)
+            if (_rollManeuverDirection != 0f && command.Roll * _rollManeuverDirection < -0.2f)
             {
                 CancelRollManeuver();
             }
 
             // --- Rotation rates -------------------------------------------------
-            AirbrakeActive = input.AirbrakeHeld;
+            AirbrakeActive = command.Airbrake;
             float authority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
             float turnBoost = AirbrakeActive ? airbrakeTurnBoost : 1f;
             float blackoutAuthority = 1f - GBlackout * blackoutPitchPenalty;
 
-            float aimPitch = input.AimHeld ? aimPitchScale : 1f;
-            float bankCommand = maxBankAngle * (input.AimHeld ? aimBankScale : 1f);
-            float pitchTarget = input.Pitch * aimPitch * pitchRate * turnBoost * blackoutAuthority * authority;
+            float aimPitch = command.Aim ? aimPitchScale : 1f;
+            float bankCommand = maxBankAngle * (command.Aim ? aimBankScale : 1f);
+            float pitchTarget = command.Pitch * aimPitch * pitchRate * turnBoost * blackoutAuthority * authority;
 
             float rollTarget;
             if (_rollManeuverDirection != 0f)
@@ -241,12 +257,12 @@ namespace JetWars.Flight
             else if (manualRollControl)
             {
                 // Direct roll: A/D is roll rate, release holds the current bank angle.
-                rollTarget = input.Roll * maxRollRate * authority;
+                rollTarget = command.Roll * maxRollRate * authority;
             }
             else
             {
                 // A/D commands a bank angle (A = left, D = right); no input commands wings level.
-                rollTarget = Mathf.Clamp((input.Roll * bankCommand - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
+                rollTarget = Mathf.Clamp((command.Roll * bankCommand - _roll) * bankRollGain, -maxRollRate, maxRollRate) * authority;
             }
 
             // Banking turns the jet. Fades out when the nose points steeply up or down,
@@ -256,8 +272,8 @@ namespace JetWars.Flight
             float bankToTurn = _rollManeuverDirection != 0f
                 ? 0f
                 : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnBoost * turnFactor;
-            float directTurn = _rollManeuverDirection != 0f ? 0f : input.Roll * directTurnRate * turnFactor;
-            float yawTarget = (input.Yaw * yawRate + bankToTurn + directTurn) * authority;
+            float directTurn = _rollManeuverDirection != 0f ? 0f : command.Roll * directTurnRate * turnFactor;
+            float yawTarget = (command.Yaw * yawRate + bankToTurn + directTurn) * authority;
 
             float response = 1f - Mathf.Exp(-rotationResponse * dt);
             _pitchRateNow = Mathf.Lerp(_pitchRateNow, pitchTarget, response);
@@ -267,7 +283,7 @@ namespace JetWars.Flight
             _pitch += _pitchRateNow * dt;
             _roll += _rollRateNow * dt;
             _heading += _yawRateNow * dt;
-            ApplySteerAssist(dt);
+            ApplySteerAssist(command, dt);
 
             if (_rollManeuverDirection != 0f)
             {
@@ -310,8 +326,8 @@ namespace JetWars.Flight
             Vector3 forward = targetRotation * Vector3.forward;
 
             // --- Thrust, drag and gravity along the nose -------------------------
-            float throttle = input.Throttle;
-            AfterburnerActive = input.Afterburner && !AirbrakeActive;
+            float throttle = command.Throttle;
+            AfterburnerActive = command.Afterburner && !AirbrakeActive;
 
             float thrustAccel = Mathf.Lerp(minThrustAcceleration, maxThrustAcceleration, throttle);
             if (AfterburnerActive) thrustAccel += afterburnerAcceleration;
@@ -365,14 +381,14 @@ namespace JetWars.Flight
             _assistUntil = Time.time + 0.1f;
         }
 
-        private void ApplySteerAssist(float dt)
+        private void ApplySteerAssist(in FlightCommand command, float dt)
         {
             if (Time.time > _assistUntil || _rollManeuverDirection != 0f) return;
             // Heading flips when the nose is near vertical or the jet is inverted in a loop.
             if (Mathf.Cos(_pitch * Mathf.Deg2Rad) < 0.35f) return;
 
-            _heading += AssistStep(Mathf.DeltaAngle(_heading, _assistHeading), input.Roll) * dt;
-            _pitch += AssistStep(Mathf.DeltaAngle(_pitch, _assistPitch), input.Pitch) * dt;
+            _heading += AssistStep(Mathf.DeltaAngle(_heading, _assistHeading), command.Roll) * dt;
+            _pitch += AssistStep(Mathf.DeltaAngle(_pitch, _assistPitch), command.Pitch) * dt;
         }
 
         /// <summary>Steering away from the target nearly switches the pull off: the player always wins.</summary>

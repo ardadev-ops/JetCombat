@@ -29,7 +29,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 0.4}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4144638473918329907}
+  - {fileID: 2493476514735015664}
   m_Father: {fileID: 9064819557323859519}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &763664725161390333
@@ -247,96 +247,6 @@ Transform:
   - {fileID: 9090953067752668091}
   m_Father: {fileID: 9064819557323859519}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1926745193347503213
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 4144638473918329907}
-  - component: {fileID: 7780824627666723816}
-  - component: {fileID: 3135344028550636455}
-  m_Layer: 0
-  m_Name: FlameMesh
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &4144638473918329907
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1926745193347503213}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 4529097243337635970}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &7780824627666723816
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1926745193347503213}
-  m_Mesh: {fileID: 4300000, guid: d138379c28ac2ac71b884822792cede4, type: 2}
---- !u!23 &3135344028550636455
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1926745193347503213}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 33e13270f91b58563b7054b03ab63a85, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &2059832445244988039
 GameObject:
   m_ObjectHideFlags: 0
@@ -817,7 +727,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 84fbbc48a1ed29f96a336059854a9091, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Flight.JetInputReader
+  m_EditorClassIdentifier: JetWars::JetWars.Flight.JetInputReader
   gamepadDeadzone: 0.12
   gamepadStickExponent: 1.5
   gamepadTriggerThreshold: 0.4
@@ -837,7 +747,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 39d028688f3fdd4fea01d12e816c3b21, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Flight.JetFlightModel
+  m_EditorClassIdentifier: JetWars::JetWars.Flight.JetFlightModel
   input: {fileID: 821925213693931034}
   topSpeed: 340
   minThrustAcceleration: 2.5
@@ -885,7 +795,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ec961e0c6cd1a89c29e97bd689cd8c93, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Flight.JetRespawn
+  m_EditorClassIdentifier: JetWars::JetWars.Flight.JetRespawn
   flight: {fileID: 1796155937307096286}
   input: {fileID: 821925213693931034}
   spawnPoint: {fileID: 0}
@@ -905,7 +815,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 67d6ca2f8ca315b6ebe77cab2695495c, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Flight.JetVisual
+  m_EditorClassIdentifier: JetWars::JetWars.Flight.JetVisual
   flight: {fileID: 1796155937307096286}
   flamePivots:
   - {fileID: 8525037457646098355}
@@ -937,7 +847,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: afa4cdc66b1f8243495f390927f1807d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Combat.JetGun
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.JetGun
   input: {fileID: 821925213693931034}
   flight: {fileID: 1796155937307096286}
   muzzles:
@@ -972,7 +882,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 31f58e53df200bb388ec50700ee0bc33, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Combat.JetMissiles
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.JetMissiles
   input: {fileID: 821925213693931034}
   gun: {fileID: 3883641919945892481}
   bodyMaterial: {fileID: 2100000, guid: 3caeae8fcb902745e8b440e1e35e5ff3, type: 2}
@@ -999,7 +909,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b327a86b6bc643887bb798ec5e054d6a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Audio.JetAudio
+  m_EditorClassIdentifier: JetWars::JetWars.Audio.JetAudio
   flight: {fileID: 1796155937307096286}
   input: {fileID: 821925213693931034}
   masterVolume: 0.75
@@ -1022,7 +932,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ba924a50042282123b9088be83cdac6e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Combat.JetHealth
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.JetHealth
   flight: {fileID: 1796155937307096286}
   respawn: {fileID: 4018080454381889342}
   gun: {fileID: 3883641919945892481}
@@ -1043,7 +953,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b385702c9185d52a0be153902b82ea9b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::JetWars.Flight.JetSpeedFx
+  m_EditorClassIdentifier: JetWars::JetWars.Flight.JetSpeedFx
   flight: {fileID: 1796155937307096286}
   respawn: {fileID: 4018080454381889342}
   wingTrails:
@@ -1575,6 +1485,96 @@ TrailRenderer:
   m_Autodestruct: 0
   m_Emitting: 0
   m_ApplyActiveColorSpace: 1
+--- !u!1 &9118757837457013380
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2493476514735015664}
+  - component: {fileID: 4661413923544371916}
+  - component: {fileID: 5863020889532253810}
+  m_Layer: 0
+  m_Name: FlameMesh
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2493476514735015664
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9118757837457013380}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4529097243337635970}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &4661413923544371916
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9118757837457013380}
+  m_Mesh: {fileID: 4300000, guid: d138379c28ac2ac71b884822792cede4, type: 2}
+--- !u!23 &5863020889532253810
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9118757837457013380}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 33e13270f91b58563b7054b03ab63a85, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &9176844198567304559
 GameObject:
   m_ObjectHideFlags: 0

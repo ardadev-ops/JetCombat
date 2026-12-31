@@ -1,0 +1,49 @@
+# Technik
+
+Unity 6000.7.1f1, URP, Input System, C#.
+
+## Assemblies
+| Assembly | Ordner | Darf benutzen |
+|---|---|---|
+| `JetWars` | `Assets/Scripts` | Unity, URP, Input System |
+| `JetWars.Editor` | `Assets/Editor` | `JetWars`, `FastNoiseLite` |
+| `JetWars.Tests` | `Assets/Tests/EditMode` | `JetWars`, Test Framework |
+| `FastNoiseLite` | `Assets/ThirdParty/FastNoiseLite` | nichts |
+
+Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblies pro Bereich kommen erst, wenn M3 die gegenseitigen Zugriffe auflöst.
+
+## Bereiche
+- **Core:** `HealthPool` (Lebenspunkte, ohne Unity).
+- **Flight:** `JetInputReader` liest Geräte. `JetFlightModel` bekommt nur einen `FlightCommand` und rechnet einen Schritt. Dadurch können auch Tests und später eine KI den Jet fliegen.
+- **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx`.
+- **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
+- **Cameras, UI, Audio:** Darstellung.
+- **Editor:** erzeugt Welt, Materialien, Prefabs und Szene aus Code.
+
+## Wichtig zu wissen
+- Die Szene entsteht durch **JetWars → Build Flight Prototype Scene**. Änderungen von Hand in der Szene gehen beim nächsten Build verloren.
+- Werte aus `[SerializeField]` stehen in Prefab und Szene. Neue Standardwerte im Code wirken erst nach einem Build.
+- Beim Start von Play lädt Unity den Code nicht neu. Statische Felder müssen deshalb mit `RuntimeInitializeOnLoadMethod` zurückgesetzt werden.
+- Meshes mit mehr als 65.535 Punkten brauchen `IndexFormat.UInt32`.
+- Tonquellen dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
+
+## Regeln
+- Ein Skript, eine Aufgabe. Unter 300 Zeilen ist ein Richtwert.
+- Regeln (Schaden, Lenkung, Flug) von Darstellung trennen, dann sind sie testbar.
+- Verbindungen im Inspector setzen. Keine neuen `Instance`-Zugriffe.
+- Schnittstellen erst, wenn es zwei echte Fälle gibt.
+- Häufige Objekte wiederverwenden, in `Update` nichts suchen.
+- Vor und nach einer Optimierung messen.
+
+## Tests
+**JetWars → Run Tests** oder *Window → General → Test Runner*. Das Ergebnis steht in der Console. Jeder behobene Regelfehler bekommt einen Test.
+
+## Technische Schulden
+| Was | Folge | Abbau |
+|---|---|---|
+| Waffen, HUD und Radar kennen nur `PracticeTarget` | keine anderen Ziele möglich | M1 |
+| `FlightHud`: ein großes Skript mit `OnGUI` | schwer zu ändern, erzeugt Speichermüll | M3 |
+| `PrototypeSceneBuilder` mit über 2000 Zeilen | unübersichtlich | M3 |
+| Rund 50 `Instance`-Zugriffe auf Ton und Effekte | enge Kopplung | M3 |
+| `CityMeshes.asset` (69 MB) liegt in Git | jede Änderung vergrößert das Repo um etwa 30 MB | nur bei echten Änderungen committen; vor einem Online-Repo Git LFS einrichten oder die Datei ausschließen |
+| Drohnen fliegen mit eigener, einfacher Bewegung | andere Regeln als der Spieler | M2 prüfen |

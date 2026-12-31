@@ -1,0 +1,13 @@
+{
+    "name": "JetWars.Editor",
+    "rootNamespace": "JetWars.EditorTools",
+    "references": [
+        "JetWars",
+        "FastNoiseLite",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": true
+}
