@@ -42,6 +42,7 @@ namespace JetWars.Combat
 
         private Rigidbody _rb;
         private JetMissiles _missiles;
+        private JetBomb _bomb;
         private HealthPool _health;
         private float _protectedUntil;
         private float _respawnAt;
@@ -57,6 +58,7 @@ namespace JetWars.Combat
             if (gun == null) gun = GetComponent<JetGun>();
             _rb = GetComponent<Rigidbody>();
             _missiles = GetComponent<JetMissiles>();
+            _bomb = GetComponent<JetBomb>();
             _health = new HealthPool(maxHealth);
             _lastPosition = transform.position;
         }
@@ -163,6 +165,7 @@ namespace JetWars.Combat
             if (flight != null) flight.enabled = active;
             if (gun != null) gun.enabled = active;
             if (_missiles != null) _missiles.SetArmed(active);
+            if (_bomb != null) _bomb.SetArmed(active);
         }
     }
 }

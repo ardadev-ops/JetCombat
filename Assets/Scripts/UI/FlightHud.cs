@@ -17,6 +17,7 @@ namespace JetWars.UI
         [SerializeField] private JetInputReader input;
         [SerializeField] private JetGun gun;
         [SerializeField] private JetMissiles missiles;
+        [SerializeField] private JetBomb bomb;
         [SerializeField] private JetHealth health;
         [Tooltip("Radius covered by the radar (metres).")]
         [SerializeField, Min(200f)] private float radarRange = 3000f;
@@ -214,6 +215,7 @@ namespace JetWars.UI
                 DrawTargetMarkers(scale, w, h);
                 DrawTargetLock(scale);
                 DrawMissileSeeker(scale);
+                DrawBombSight(scale);
                 DrawWarnings(cx, cy);
             }
             DrawStatusPanel(h);
@@ -426,9 +428,10 @@ namespace JetWars.UI
         private void DrawStatusPanel(float h)
         {
             const float x = HudLayout.Margin;
-            float y = h - 218f;
-            DrawRect(new Rect(x, y, HudLayout.StatusWidth, 182f), PanelBack);
-            DrawRect(new Rect(x, y, 4f, 182f), Accent);
+            const float tall = 216f;
+            float y = h - HudLayout.Margin - tall;
+            DrawRect(new Rect(x, y, HudLayout.StatusWidth, tall), PanelBack);
+            DrawRect(new Rect(x, y, 4f, tall), Accent);
 
             float hull = health != null ? health.Health01 : 1f;
             Color hullColor = hull > 0.6f ? Accent : (hull > 0.3f ? Warn : Danger);
@@ -446,11 +449,39 @@ namespace JetWars.UI
             {
                 float reload = missiles.Reload01(i);
                 if (reload >= 1f) ready++;
-                const float width = 62f;
-                DrawRect(new Rect(x + 112f + i * 68f, y + 148f, width, 10f), new Color(0f, 0f, 0f, 0.5f));
-                DrawRect(new Rect(x + 112f + i * 68f, y + 148f, width * reload, 10f), reload >= 1f ? Accent : Warn);
+                const float width = 21f, pitch = 26f;
+                DrawRect(new Rect(x + 112f + i * pitch, y + 148f, width, 10f), new Color(0f, 0f, 0f, 0.5f));
+                DrawRect(new Rect(x + 112f + i * pitch, y + 148f, width * reload, 10f), reload >= 1f ? Accent : Warn);
             }
-            Text(new Rect(x + 250f, y + 138f, 80f, 30f), ready.ToString(), _small, _smallShadow);
+            Text(new Rect(x + 280f, y + 138f, 44f, 30f), ready.ToString(), _small, _smallShadow);
+
+            if (bomb == null) return;
+            Text(new Rect(x + 18f, y + 172f, 96f, 30f), "A-BOMBE", _small, _smallShadow);
+            DrawRect(new Rect(x + 112f, y + 182f, 151f, 10f), new Color(0f, 0f, 0f, 0.5f));
+            DrawRect(new Rect(x + 112f, y + 182f, 151f * bomb.Reload01, 10f), bomb.IsReady ? Danger : Warn);
+            Text(new Rect(x + 280f, y + 172f, 44f, 30f), bomb.IsReady ? "B" : "", _small, _smallShadow);
+        }
+
+        /// <summary>Ring where the bomb would hit if it were dropped now, red with a countdown while it falls.</summary>
+        private void DrawBombSight(float scale)
+        {
+            if (bomb == null || !bomb.HasImpact) return;
+            if (_camera == null) _camera = Camera.main;
+            if (_camera == null) return;
+            bool falling = bomb.IsFalling;
+            Vector3 screen = _camera.WorldToScreenPoint(bomb.Impact);
+            if (screen.z <= 0f) return;
+            Vector2 center = new Vector2(screen.x / scale, (Screen.height - screen.y) / scale);
+            Color color = falling ? Danger : new Color(Warn.r, Warn.g, Warn.b, 0.75f);
+            const int corners = 16;
+            const float radius = 20f;
+            for (int i = 0; i < corners; i += falling ? 1 : 2)
+            {
+                float a = i * Mathf.PI * 2f / corners, b = (i + 1) * Mathf.PI * 2f / corners;
+                DrawLine(center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius, center + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * radius, falling ? 3f : 2f, color);
+            }
+            DrawRect(new Rect(center.x - 2f, center.y - 2f, 4f, 4f), color);
+            if (falling) Text(new Rect(center.x - 150f, center.y + 24f, 300f, 28f), "EINSCHLAG " + Mathf.CeilToInt(bomb.SecondsToImpact), _center, _centerShadow);
         }
 
         /// <summary>Diamond that closes in on the drone while the missile seeker locks, red when ready to fire.</summary>
@@ -780,9 +811,9 @@ namespace JetWars.UI
                 return;
             }
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F4 Wolken  ·  F5 Unschärfe  ·  F1 Hilfe";
-            const string line2 = "Q/E = Rolle links / rechts  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  Leertaste Rakete  ·  RMB Zielen  ·  I Pitch umkehren";
-            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer, A Rakete  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F4 Wolken  ·  F5 Unschärfe  ·  F6 Spiegelung  ·  F1 Hilfe";
+            const string line2 = "Q/E = Rolle links / rechts  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  Leertaste Rakete  ·  B Atombombe  ·  RMB Zielen  ·  I Pitch umkehren";
+            const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer, A Rakete, Y Atombombe  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
 
             const string all = line1 + "\n" + line2 + "\n" + line3;
 

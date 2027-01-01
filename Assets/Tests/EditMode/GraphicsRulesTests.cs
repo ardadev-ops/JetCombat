@@ -115,5 +115,115 @@ namespace JetWars.Tests
             ladder.Decide(4f, 4f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
             Assert.AreEqual(0, ladder.Tier);
         }
+
+        [Test]
+        public void Mood_TintsWithoutChangingBrightness()
+        {
+            // Alpha 1 in the fourth number once made every shadow five times brighter.
+            Vector4 wheel = WeatherGrade.Wheel(new Color(0.9f, 1f, 1.2f, 1f));
+            Assert.AreEqual(0f, wheel.w);
+            Assert.AreEqual(1f, Linear(wheel.x) * 0.2126f + Linear(wheel.y) * 0.7152f + Linear(wheel.z) * 0.0722f, 0.002f);
+            Assert.Greater(wheel.z, wheel.x);
+
+            static float Linear(float gamma) => Mathf.GammaToLinearSpace(gamma);
+        }
+
+        [Test]
+        public void Mood_WithoutValues_ChangesNothing()
+        {
+            Assert.AreEqual(new Vector4(1f, 1f, 1f, 0f), WeatherGrade.Wheel(default));
+            Mood half = Mood.Lerp(default, new Mood { Saturation = -20f, Shadows = new Color(0.8f, 1f, 1.2f) }, 0.5f);
+            Assert.AreEqual(-10f, half.Saturation, 0.001f);
+            Assert.Greater(half.Shadows.b, half.Shadows.r);
+        }
+
+        [Test]
+        public void Sunbeams_GetCheaperWithTheQuality_ButNeverVanish()
+        {
+            int high = CloudQuality.For(CloudLevel.High).ShaftSteps, medium = CloudQuality.For(CloudLevel.Medium).ShaftSteps, low = CloudQuality.For(CloudLevel.Low).ShaftSteps;
+            Assert.Greater(high, medium);
+            Assert.Greater(medium, low);
+            Assert.Greater(low, 0);
+        }
+
+        [Test]
+        public void QualityLadder_DropsTheMirrorInTheWaterFirst()
+        {
+            QualityLadder ladder = new QualityLadder(0.45f);
+            Assert.IsTrue(ladder.Decision(CloudLevel.High, true).Mirror);
+            QualityDecision d = ladder.Decide(8f, 8f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+            Assert.IsFalse(d.Mirror);
+            Assert.IsTrue(d.Ssao);
+            Assert.AreEqual(CloudLevel.High, d.Clouds);
+        }
+
+        [Test]
+        public void Mirror_FadesOutWithHeightAndDistance()
+        {
+            Assert.AreEqual(1f, MirrorRules.Strength(30f, 0f));
+            Assert.AreEqual(0.5f, MirrorRules.Strength(300f, 0f), 0.001f);
+            Assert.AreEqual(0f, MirrorRules.Strength(420f, 0f));
+            Assert.AreEqual(0f, MirrorRules.Strength(30f, 5000f));
+            Assert.AreEqual(0f, MirrorRules.Strength(-2f, 0f));
+            Assert.AreEqual(0f, MirrorRules.Strength(30f, float.PositiveInfinity));
+        }
+
+        [Test]
+        public void Mirror_FindsOnlyWaterInView()
+        {
+            GameObject go = new GameObject("eye");
+            Camera eye = go.AddComponent<Camera>();
+            eye.farClipPlane = 5000f;
+            go.transform.position = new Vector3(0f, 30f, 0f);
+            Plane[] view = new Plane[6];
+            GeometryUtility.CalculateFrustumPlanes(eye, view);
+            Bounds ahead = new Bounds(new Vector3(0f, 0f, 1000f), new Vector3(400f, 1f, 400f)), behind = new Bounds(new Vector3(0f, 0f, -300f), new Vector3(100f, 1f, 100f));
+            Assert.AreEqual(Vector3.Distance(go.transform.position, new Vector3(0f, 0.5f, 800f)), MirrorRules.NearestInView(view, new[] { behind, ahead }, go.transform.position), 0.1f);
+            Assert.IsTrue(float.IsInfinity(MirrorRules.NearestInView(view, new[] { behind }, go.transform.position)));
+            Object.DestroyImmediate(go);
+        }
+
+        [Test]
+        public void Mirror_LooksAlongTheReflectedRay()
+        {
+            Quaternion look = Quaternion.Euler(12f, 40f, 25f);
+            MirrorRules.Place(new Vector3(5f, 30f, 7f), look, -1f, out Vector3 position, out Quaternion mirrored);
+            Assert.AreEqual(-32f, position.y, 0.001f);
+            Vector3 straight = look * Vector3.forward, below = mirrored * Vector3.forward;
+            Assert.AreEqual(0f, Vector3.Distance(new Vector3(straight.x, -straight.y, straight.z), below), 0.001f);
+            // Left stays left, so triangles keep their front sides.
+            Vector3 right = look * Vector3.right, mirroredRight = mirrored * Vector3.right;
+            Assert.AreEqual(0f, Vector3.Distance(new Vector3(right.x, -right.y, right.z), mirroredRight), 0.001f);
+        }
+
+        [Test]
+        public void StreetShade_IsDarkBelowAndOpenAtTheRoofs()
+        {
+            Assert.AreEqual(1f, StreetShade.Sky(100f, 90f, 20f), 0.001f, "above the roofs");
+            float last = -1f;
+            for (float y = 0f; y <= 90f; y += 10f)
+            {
+                float sky = StreetShade.Sky(y, 90f, 20f);
+                Assert.Greater(sky, last);
+                last = sky;
+            }
+            Assert.Less(StreetShade.Sky(0f, 90f, 20f), 0.3f);
+            // The stored distance gives back the share of sky it was made from.
+            foreach (float sky in new[] { 0.2f, 0.5f, 0.8f, 0.95f })
+            {
+                float roofs = 60f, gap = StreetShade.Gap(ref roofs, sky);
+                Assert.AreEqual(sky, StreetShade.Sky(0f, roofs, gap), 0.01f);
+                Assert.LessOrEqual(gap, StreetShade.WidestGap);
+            }
+        }
+
+        [Test]
+        public void StreetShade_WithoutHousesIsWhite()
+        {
+            // Meshes without colours are white; that has to mean: nothing around, nothing tinted.
+            Assert.AreEqual(StreetShade.Open, StreetShade.Pack(0f, StreetShade.WidestGap, 0));
+            Assert.Less(StreetShade.Pack(0f, 10f, 123456789).b, 251);
+            Assert.Less(StreetShade.Pack(0f, 10f, -5).a, 251);
+        }
     }
 }

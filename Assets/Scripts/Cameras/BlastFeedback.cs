@@ -59,7 +59,7 @@ namespace JetWars.Cameras
         private void OnExploded(Blast blast)
         {
             Vector3 away = transform.position - blast.Position;
-            float shock = BlastRules.Shake(blast.Shake, away.magnitude) * explosionShake;
+            float shock = BlastRules.Shake(blast.Shake, away.magnitude / BlastRules.ShakeReach(blast.FireSize)) * explosionShake;
             if (shock <= 0.01f) return;
             // The jolt arrives together with the bang.
             if (_pending == MaxPending) return;

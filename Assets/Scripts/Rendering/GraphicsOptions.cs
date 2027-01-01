@@ -7,8 +7,8 @@ using UnityEngine.Rendering.Universal;
 namespace JetWars.Rendering
 {
     /// <summary>
-    /// Graphics choices of the player: F4 cycles the cloud quality, F5 switches motion blur.
-    /// Both are remembered. Blur pauses while aiming, so targets stay sharp.
+    /// Graphics choices of the player: F4 cycles the cloud quality, F5 switches motion blur,
+    /// F6 the reflections in the water. All are remembered. Blur pauses while aiming, so targets stay sharp.
     /// </summary>
     public sealed class GraphicsOptions : MonoBehaviour
     {
@@ -17,17 +17,21 @@ namespace JetWars.Rendering
         [Tooltip("Cloud quality until the player chooses another one with F4.")]
         [SerializeField] private CloudLevel cloudQuality = CloudQuality.Default;
         [Tooltip("Motion blur until the player switches it with F5.")]
-        [SerializeField] private bool motionBlur = true;
+        [SerializeField] private bool motionBlur;
         [Tooltip("Length of the blur. Keep it low: targets must stay readable.")]
         [SerializeField, Range(0f, 1f)] private float blurIntensity = 0.22f;
 
-        private const string CloudKey = "JetWars.CloudQuality", BlurKey = "JetWars.MotionBlur";
+        [Tooltip("City and mountains mirrored in the water until the player switches it with F6.")]
+        [SerializeField] private bool waterMirror = true;
+
+        private const string MirrorKey = "JetWars.WaterMirror";
+        private const string CloudKey = "JetWars.CloudQuality", BlurKey = "JetWars.MotionBlurWanted"; // new name: blur used to be on by default and was saved that way
 
         private MotionBlur _blur;
 
         /// <summary>Player's ceiling for the automatic quality governor; F4/F5 can only lower it.</summary>
         public static CloudLevel CloudCeiling { get; private set; } = CloudQuality.Default;
-        public static bool MotionBlurAllowed { get; private set; } = true;
+        public static bool MotionBlurAllowed { get; private set; }
         /// <summary>Set by PerformanceGuard when the frame budget cannot pay for motion blur.</summary>
         public static bool GovernorBlur { get; set; } = true;
 
@@ -35,7 +39,7 @@ namespace JetWars.Rendering
         private static void ResetStaticState()
         {
             CloudCeiling = CloudQuality.Default;
-            MotionBlurAllowed = true;
+            MotionBlurAllowed = false;
             GovernorBlur = true;
         }
 
@@ -43,6 +47,8 @@ namespace JetWars.Rendering
         {
             cloudQuality = (CloudLevel)Mathf.Clamp(PlayerPrefs.GetInt(CloudKey, (int)cloudQuality), (int)CloudLevel.Low, (int)CloudLevel.High);
             motionBlur = PlayerPrefs.GetInt(BlurKey, motionBlur ? 1 : 0) != 0;
+            waterMirror = PlayerPrefs.GetInt(MirrorKey, waterMirror ? 1 : 0) != 0;
+            WaterMirror.Allowed = waterMirror;
             CloudCeiling = cloudQuality;
             MotionBlurAllowed = motionBlur;
             CloudQuality.Level = cloudQuality;
@@ -67,6 +73,13 @@ namespace JetWars.Rendering
                 MotionBlurAllowed = motionBlur;
                 PlayerPrefs.SetInt(BlurKey, motionBlur ? 1 : 0);
                 Debug.Log("[JetWars] Motion blur: " + (motionBlur ? "on" : "off"));
+            }
+            if (keyboard != null && keyboard.f6Key.wasPressedThisFrame)
+            {
+                waterMirror = !waterMirror;
+                WaterMirror.Allowed = waterMirror;
+                PlayerPrefs.SetInt(MirrorKey, waterMirror ? 1 : 0);
+                Debug.Log("[JetWars] Water reflections: " + (waterMirror ? "on" : "off"));
             }
 
             if (_blur == null) return;

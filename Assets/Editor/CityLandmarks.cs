@@ -72,10 +72,10 @@ namespace JetWars.EditorTools
                         float r0 = width * 0.478f * Mathf.Lerp(1f, 0.66f, i / 5f), r1 = width * 0.478f * Mathf.Lerp(1f, 0.66f, (i + 1) / 5f);
                         for (int side = -1; side <= 1; side += 2)
                         {
-                            b.Beam(V3(-r0, y0, side * r0), V3(r1, y1, side * r1), 1.1f, Surface.Metal);
-                            b.Beam(V3(r0, y0, side * r0), V3(-r1, y1, side * r1), 1.1f, Surface.Metal);
-                            b.Beam(V3(side * r0, y0, -r0), V3(side * r1, y1, r1), 1.1f, Surface.Metal);
-                            b.Beam(V3(side * r0, y0, r0), V3(side * r1, y1, -r1), 1.1f, Surface.Metal);
+                            b.Beam(V3(-r0, y0, side * r0), V3(r1, y1, side * r1), 1.1f, Surface.Slate);
+                            b.Beam(V3(r0, y0, side * r0), V3(-r1, y1, side * r1), 1.1f, Surface.Slate);
+                            b.Beam(V3(side * r0, y0, -r0), V3(side * r1, y1, r1), 1.1f, Surface.Slate);
+                            b.Beam(V3(side * r0, y0, r0), V3(side * r1, y1, -r1), 1.1f, Surface.Slate);
                         }
                     }
                     break;

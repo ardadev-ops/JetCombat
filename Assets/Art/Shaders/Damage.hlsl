@@ -14,6 +14,30 @@ float4 _JwCraters[128];      // one per entry: centre x and z, radius, order (0 
 float4 _JwFires[14];         // place, brightness
 float _JwFireCount;
 
+float4 _JwCollapses[8];      // atomic hits: ground and radius (0 = none)
+float4 _JwCollapseTimes[8];  // when it happened
+
+/// Presses houses around an atomic hit into heaps of rubble once the pressure wave has come past.
+/// Smooth over the place, so the corners of a house stay together.
+float3 JwCollapse(float3 p)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        float4 hit = _JwCollapses[i];
+        if (hit.w <= 0.0) break;
+        float2 off = p.xz - hit.xz;
+        float far = length(off), tall = p.y - hit.y - 0.7;
+        if (far >= hit.w || tall <= 0.0) continue;
+        float fallen = saturate((_JwDamageClock - _JwCollapseTimes[i].x - far / 480.0) / 2.6);
+        float stays = smoothstep(0.45, 1.0, far / hit.w + 0.09 * sin(p.x * 0.041) * sin(p.z * 0.053));
+        float left = lerp(1.0, lerp(0.05, 1.0, stays), fallen * fallen);
+        // What comes down spreads away from the blast.
+        p.xz += off / max(far, 1.0) * min(tall * (1.0 - left) * 0.2, 14.0);
+        p.y = hit.y + 0.7 + tall * left;
+    }
+    return p;
+}
+
 struct JwDamage
 {
     float burn;    // 0..1, charred

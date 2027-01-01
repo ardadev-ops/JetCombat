@@ -21,6 +21,10 @@ namespace JetWars.EditorTools
             Shop,
             /// <summary>Atlas of tree pictures with transparent edges.</summary>
             Foliage,
+            /// <summary>Weathered boards of water tanks.</summary>
+            Wood,
+            /// <summary>Tyre marks on the runway.</summary>
+            Rubber,
         }
 
         public sealed class Structure
@@ -32,14 +36,14 @@ namespace JetWars.EditorTools
             public Bounds[] Colliders;
         }
 
-        private const int SurfaceCount = 27;
+        private const int SurfaceCount = 29;
         // Metres covered by one texture tile, per surface.
         private static readonly float[] TileSize = 
         {
             12f, 28f, 8f, 12f, 12f, 12f,
             24f, 28f, 28f, 8f, 16f, 24f, 24f, 12f, 40f, 12f,
             8f, 28f, 28f, 12f, 12f, 12f, 12f, 60f, 1f,
-            16.8f, 1f,
+            16.8f, 1f, 12f, 12f,
         };
 
         public const int SwatchColumns = 8;
@@ -49,13 +53,20 @@ namespace JetWars.EditorTools
         {
             return s == Surface.Windows || s == Surface.Glass || s == Surface.Brick || s == Surface.Office || s == Surface.Stucco
                 || s == Surface.Plaster || s == Surface.Road || s == Surface.Crosswalk || s == Surface.Pavement || s == Surface.Water
-                || s == Surface.Shop || s == Surface.Foliage || s == Surface.Roof || s == Surface.Grass;
+                || s == Surface.Shop || s == Surface.Foliage || s == Surface.Roof || s == Surface.Grass
+                || s == Surface.Concrete || s == Surface.Asphalt;
         }
 
         /// <summary>Walls with windows.</summary>
         private static bool IsFacade(Surface s)
         {
             return s == Surface.Windows || s == Surface.Glass || s == Surface.Brick || s == Surface.Office || s == Surface.Stucco || s == Surface.Plaster;
+        }
+
+        /// <summary>Rows of windows in one texture tile; 0 for everything without windows.</summary>
+        public static float StoreysPerTile(Surface s)
+        {
+            return IsFacade(s) ? 8f : s == Surface.Shop ? 4f : 0f;
         }
 
         public sealed class Builder
@@ -66,6 +77,12 @@ namespace JetWars.EditorTools
             private readonly List<Bounds> _colliders = new List<Bounds>();
             private Vector3 _origin;
             private int _quarterTurns;
+            private int _house;
+            // For the shade between the houses, one entry per vertex (see CityShade).
+            private readonly List<Vector3> _places = new List<Vector3>();
+            private readonly List<Vector2> _facings = new List<Vector2>();
+            private readonly List<int> _houses = new List<int>();
+            private Color32[] _colors;
 
             /// <summary>Merge all untextured surfaces into one submesh (far fewer draw calls).</summary>
             public bool UseSwatches;
@@ -89,6 +106,57 @@ namespace JetWars.EditorTools
             {
                 _origin = origin;
                 _quarterTurns = quarterTurns & 3;
+                // From the ground plan alone, so a tower matches the base it stands on.
+                int x = Mathf.RoundToInt(origin.x), z = Mathf.RoundToInt(origin.z);
+                unchecked
+                {
+                    int hash = x * 374761393 + z * 668265263;
+                    hash = (hash ^ (hash >> 13)) * 1274126177;
+                    _house = x == 0 && z == 0 ? 0 : (hash ^ (hash >> 16)) | 1;
+                }
+            }
+
+            /// <summary>Notes from where the corners of a new face look up to the sky.</summary>
+            private void Notice(int first, int count, Surface surface)
+            {
+                Vector3 a = _vertices[first], middle = Vector3.zero;
+                Vector3 normal = Vector3.Cross(_vertices[first + 1] - a, _vertices[first + 2] - a).normalized;
+                float foot = float.MaxValue;
+                for (int i = first; i < first + count; i++)
+                {
+                    middle += _vertices[i] / count;
+                    foot = Mathf.Min(foot, _vertices[i].y);
+                }
+                bool flat = Mathf.Abs(normal.y) > 0.6f, street = surface == Surface.Road || surface == Surface.Crosswalk || surface == Surface.Asphalt;
+                Vector2 facing = flat ? Vector2.zero : new Vector2(normal.x, normal.z).normalized;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 corner = _vertices[first + i];
+                    // Away from the crossing at the corner, towards the street canyon; pavements reach below the houses.
+                    Vector3 place = surface == Surface.Pavement ? Vector3.Lerp(corner, _vertices[first + (i + 1) % count], 0.3f)
+                        : Vector3.Lerp(corner, middle, street ? 0.25f : flat ? 0.3f : 0.1f);
+                    place.y = flat ? corner.y : foot;
+                    _places.Add(place + new Vector3(facing.x, 0f, facing.y) * 2f);
+                    _facings.Add(facing);
+                    _houses.Add(street || surface == Surface.Pavement || surface == Surface.Grass ? 0 : _house);
+                }
+            }
+
+            /// <summary>Enters all roofs and streets of this mesh.</summary>
+            internal void AddRoofs(CityShade shade)
+            {
+                for (int s = 0; s < SurfaceCount; s++)
+                {
+                    if (s == (int)Surface.Foliage) continue;
+                    List<int> t = _triangles[s];
+                    for (int i = 0; i < t.Count; i += 3) shade.AddRoof(_vertices[t[i]], _vertices[t[i + 1]], _vertices[t[i + 2]]);
+                }
+            }
+
+            /// <summary>Shade and the tone of each house, once all roofs of the town are known.</summary>
+            internal void Paint(CityShade shade)
+            {
+                _colors = shade.Colors(_places, _facings, _houses);
             }
 
             private Vector3 Transform(Vector3 p)
@@ -493,6 +561,7 @@ namespace JetWars.EditorTools
                 List<int> t = Submesh(surface, i, 4);
                 t.Add(i); t.Add(i + 1); t.Add(i + 2);
                 t.Add(i); t.Add(i + 2); t.Add(i + 3);
+                Notice(i, 4, surface);
             }
 
             private void Triangle(Vector3 a, Vector3 b, Vector3 c, Surface surface)
@@ -500,11 +569,16 @@ namespace JetWars.EditorTools
                 float tile = TileSize[(int)surface];
                 int i = _vertices.Count;
                 _vertices.Add(Transform(a)); _vertices.Add(Transform(b)); _vertices.Add(Transform(c));
-                _uvs.Add(new Vector2(a.x / tile, a.y / tile));
-                _uvs.Add(new Vector2(b.x / tile, b.y / tile));
-                _uvs.Add(new Vector2(c.x / tile, c.y / tile));
+                // Seen along the axis it faces most, or a level roof would show a single line of the texture.
+                Vector3 n = Vector3.Cross(b - a, c - a);
+                float nx = Mathf.Abs(n.x), ny = Mathf.Abs(n.y), nz = Mathf.Abs(n.z);
+                Vector2 Flatten(Vector3 p) => (ny >= nx && ny >= nz ? new Vector2(p.x, p.z) : nx > nz ? new Vector2(p.z, p.y) : new Vector2(p.x, p.y)) / tile;
+                _uvs.Add(Flatten(a));
+                _uvs.Add(Flatten(b));
+                _uvs.Add(Flatten(c));
                 List<int> t = Submesh(surface, i, 3);
                 t.Add(i); t.Add(i + 1); t.Add(i + 2);
+                Notice(i, 3, surface);
             }
 
             public void Collider(Vector3 center, Vector3 size)
@@ -594,6 +668,7 @@ namespace JetWars.EditorTools
                 if (_vertices.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 mesh.SetVertices(_vertices);
                 mesh.SetUVs(0, _uvs);
+                if (_colors != null) mesh.SetColors(_colors);
 
                 List<Surface> used = new List<Surface>();
                 for (int i = 0; i < SurfaceCount; i++)
@@ -609,8 +684,8 @@ namespace JetWars.EditorTools
                     foreach (KeyValuePair<int, Vector3> pair in _fixedNormals) normals[pair.Key] = pair.Value;
                     mesh.normals = normals;
                 }
-                // Only facades, shops and water have normal maps.
-                if (used.Exists(s => IsFacade(s) || s == Surface.Shop || s == Surface.Water)) mesh.RecalculateTangents();
+                // Plain colours and plants have no normal maps.
+                if (used.Exists(s => s != Surface.Swatches && s != Surface.Foliage && s != Surface.Grass && s != Surface.Tree)) mesh.RecalculateTangents();
                 mesh.RecalculateBounds();
                 return new Structure { Mesh = mesh, Surfaces = used.ToArray(), Colliders = _colliders.ToArray() };
             }

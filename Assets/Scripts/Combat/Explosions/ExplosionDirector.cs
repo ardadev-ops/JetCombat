@@ -37,7 +37,10 @@ namespace JetWars.Combat
         private BlastLights _lights;
         private GroundFires _fires, _smallFires;
         private FireVolumes _volumes;
+        private const float StreetAboveWater = 1.4f;
+
         private SmokeTowers _towers;
+        private MushroomClouds _mushrooms;
         private BlastWaves _waves;
         private BurnMarks _marks;
         private FireShine _shine;
@@ -82,6 +85,7 @@ namespace JetWars.Combat
         private void Update()
         {
             Step(Time.deltaTime);
+            _devastation.Rubble.Draw();
         }
 
         /// <summary>Creates all objects up front. Called by Awake, and by tools outside Play mode.</summary>
@@ -96,7 +100,7 @@ namespace JetWars.Combat
                 foreach (ExplosionProfile profile in profiles) if (profile != null) _originals[(int)profile.kind] = profile;
             }
             for (int i = 0; i < _originals.Length; i++) if (_originals[i] == null) _originals[i] = ExplosionProfile.CreateDefault((ExplosionKind)i);
-            _variants = new VariantPicker(_originals.Length, new System.Random());
+            _variants = new VariantPicker(_originals.Length, new System.Random(UnityEngine.Random.Range(0, int.MaxValue)));
             ApplyScale();
 
             _shine = new FireShine();
@@ -107,6 +111,7 @@ namespace JetWars.Combat
             _lights = new BlastLights(_root, _shine);
             _waves = new BlastWaves();
             _towers = new SmokeTowers(_fx);
+            _mushrooms = new MushroomClouds(_fx);
             _fires = new GroundFires(_root, _fx, maxFires, false, _shine);
             _smallFires = new GroundFires(_root, _fx, MaxSmallFires, true, _shine);
             _marks = new BurnMarks(_root, scorchBox, scorchMaterial, MaxMarks);
@@ -151,6 +156,7 @@ namespace JetWars.Combat
         {
             _volumes.Step(dt);
             _towers.Step(dt);
+            _mushrooms.Step(dt);
             _waves.Step(dt);
             _hotAir.Step(dt);
             _devastation.Step(dt);
@@ -170,6 +176,12 @@ namespace JetWars.Combat
             Step(dt);
             _devastation.Craters.Finish();
             _layers.Simulate(dt);
+        }
+
+        /// <summary>The flying lumps as they are now, for pictures outside Play mode. Returns their material.</summary>
+        public Material FreezeRubble(Mesh into)
+        {
+            return _devastation.Rubble.Freeze(into);
         }
 
         // ------------------------------------------------------------------ explosions
@@ -193,15 +205,33 @@ namespace JetWars.Combat
             Explode(kind, position, normal, Vector3.zero);
         }
 
+        /// <summary>An atomic bomb went off. Returns the centre: the ground below, not the roof it hit.</summary>
+        public Vector3 Detonate(in RaycastHit hit)
+        {
+            Vector3 ground = hit.point;
+            bool water = hit.point.y < waterHeight;
+            foreach (RaycastHit below in Physics.RaycastAll(hit.point + Vector3.up * 2f, Vector3.down, 800f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (below.collider.GetComponent<World.TerrainSurface>() != null) ground = below.point;
+            }
+            // Below the streets of New York the terrain lies under water.
+            ground.y = water ? waterHeight : Mathf.Max(ground.y, waterHeight + StreetAboveWater);
+            Explode(ExplosionKind.Atomic, ground, Vector3.up, Vector3.zero);
+            return ground;
+        }
+
         public void Explode(ExplosionKind kind, Vector3 position, Vector3 normal, Vector3 velocity)
         {
             if (_fx == null) return;
             if (!Mathf.Approximately(_usedScale, explosionScale)) ApplyScale();
             ExplosionProfile p = _byKind[(int)kind];
+            // Simulated fire and smoke, if installed. What is left over comes from the particles.
+            ExplosionProfile rest = BlastPainter.Paint?.Invoke(p, position, normal, velocity, _lights, _devastation.Craters);
+            if (rest != null) p = rest;
             ExplosionVariant variant = ExplosionVariant.All[_variants.Next((int)kind)];
-            bool surface = normal != Vector3.zero;
+            bool surface = normal != Vector3.zero, onWater = kind == ExplosionKind.Atomic && position.y <= waterHeight + 0.01f;
             _fx.Burst(p, position, normal, velocity);
-            _fx.Fireballs(p, variant, position, normal, velocity);
+            if (rest == null) _fx.Fireballs(p, variant, position, normal, velocity);
             _lights.Flash(position + normal * (p.fireballSize * 0.5f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife * 1.5f);
             _waves.Start(position, p.shockSize);
             _hotAir.Add(position, Mathf.Max(p.smokeSize, p.fireballSize));
@@ -209,12 +239,24 @@ namespace JetWars.Combat
             if (surface)
             {
                 // Off a wall the tower starts in front of it, on the ground in the crater.
-                if (p.towerHeight > 0f) _towers.Raise(position + normal * (p.fireballSize * 0.3f), p.towerHeight, p.smokeLife, p.smokeColor);
-                _marks.Add(position, normal, p.scorchSize, kind == ExplosionKind.Building);
-                _devastation.OnSurface(position, normal, p.damageRadius, kind == ExplosionKind.Building);
+                if (kind == ExplosionKind.Atomic)
+                {
+                    _mushrooms.Raise(position, p.towerHeight, p.fireballSize, p.smokeLife, p.smokeColor);
+                    _devastation.Level(position, p.damageRadius);
+                }
+                else if (p.towerHeight > 0f) _towers.Raise(position + normal * (p.fireballSize * 0.3f), p.towerHeight, p.smokeLife, p.smokeColor);
+                if (onWater)
+                {
+                    _devastation.InAir(position, p.damageRadius); // burns the banks, but water keeps no crater
+                }
+                else
+                {
+                    _marks.Add(position, normal, p.scorchSize, kind == ExplosionKind.Building);
+                    _devastation.OnSurface(position, normal, p.damageRadius, kind == ExplosionKind.Building);
+                }
                 if (p.burnSeconds > 0f)
                 {
-                    _fires.Ignite(position, normal, p.burnSeconds, p.burnSize);
+                    if (!onWater) _fires.Ignite(position, normal, p.burnSeconds, p.burnSize);
                     Scatter(p, position);
                 }
             }

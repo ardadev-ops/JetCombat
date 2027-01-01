@@ -17,6 +17,7 @@ namespace JetWars.Combat
         private readonly CraterDebris _debris;
         private readonly Craters _craters;
         private readonly RubbleFlight _rubble;
+        private readonly Collapse _collapse = new Collapse();
         private readonly Texture2D _grid;
         private float _clock;
 
@@ -46,6 +47,12 @@ namespace JetWars.Combat
             _rubble.Throw(position, normal, radius);
         }
 
+        /// <summary>Brings down the houses around an atomic hit. Comes before <see cref="OnSurface"/>, which needs free ground.</summary>
+        public void Level(Vector3 ground, float radius)
+        {
+            _collapse.Level(ground, radius, _clock);
+        }
+
         /// <summary>A blast in the air only matters to what stands close below it.</summary>
         public void InAir(Vector3 position, float radius)
         {
@@ -66,6 +73,7 @@ namespace JetWars.Combat
         public void Release()
         {
             _map.Clear();
+            _collapse.Release();
             Shader.SetGlobalVector(WorldId, Vector4.zero);
             _rubble.Dispose();
             _debris.Dispose();

@@ -139,6 +139,15 @@ namespace JetWars.Combat
                     p.dustSpeed = 120f; p.dustColor = new Color(0.86f, 0.9f, 0.92f, 0.85f); p.loudness = 0.8f; p.rubble = 0.5f;
                     p.shake = 0.8f;
                     break;
+                case ExplosionKind.Atomic:
+                    p.flashSize = 1600f; p.flashLight = 900000f; p.lightRange = 3500f; p.shockSize = 1500f;
+                    p.fireballSize = 420f; p.fireballs = 7; p.fireballLife = 6.5f; p.spread = 95f;
+                    p.sparks = 300; p.drops = 90; p.debris = 30; p.debrisSize = 12f;
+                    p.fragmentSpeed = 150f; p.smokeSize = 320f; p.smokePuffs = 20; p.smokeLife = 45f;
+                    p.smokeColor = new Color(0.42f, 0.36f, 0.31f, 0.95f); p.towerHeight = 950f; p.dustRing = 60; p.dust = 40; p.dustSize = 130f;
+                    p.dustSpeed = 150f; p.dustColor = new Color(0.52f, 0.45f, 0.36f, 0.95f); p.burnSeconds = 240f; p.burnSize = 60f;
+                    p.damageRadius = 520f; p.smallFires = 30; p.loudness = 1f; p.rubble = 1f; p.shake = 1f;
+                    break;
             }
             return p;
         }

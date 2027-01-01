@@ -35,7 +35,8 @@ namespace JetWars.EditorTools
             if (Hit(OpenGround, Vector3.down, out RaycastHit ground))
             {
                 Vector3 p = ground.point;
-                With(source, d => d.ExplodeOnSurface(ground, false), new[] { 0.5f, 2f }, i => shoot("22_ground_" + i, p + new Vector3(-70f, 40f, -190f), p + Vector3.up * 30f, 50f));
+                Vector3 eye = ShotCamera.ClearView(p, new Vector3(-70f, 40f, -190f), 30f);
+                With(source, d => d.ExplodeOnSurface(ground, false), new[] { 0.5f, 2f }, i => shoot("22_ground_" + i, eye, p + Vector3.up * 30f, 50f));
                 With(source, d => d.ExplodeOnSurface(ground, true), new[] { 0.6f, 24f }, i =>
                 {
                     shoot("23_crash_" + i, p + new Vector3(-90f, 60f, -260f), p + Vector3.up * 50f, 55f);
@@ -53,6 +54,17 @@ namespace JetWars.EditorTools
             {
                 Vector3 p = wall.point;
                 With(source, d => d.ExplodeOnSurface(wall, false), new[] { 0.5f, 3f, 20f, 130f }, i => shoot("25_building_" + i, p + new Vector3(170f, 45f, -110f), p, 50f));
+            }
+
+            // The atomic bomb on New York, from the distance of a jet that has turned away.
+            if (Hit(new Vector3(-1900f, 900f, -300f), Vector3.down, out RaycastHit city))
+            {
+                Vector3 p = city.point, far = new Vector3(-700f, 420f, -2300f);
+                With(source, d => d.Detonate(city), new[] { 0.15f, 1.5f, 5f, 14f, 60f }, i =>
+                {
+                    shoot("30_atomic_" + i, far, p + Vector3.up * 380f, 62f);
+                    if (i == 4) shoot("31_atomic_ruins", p + new Vector3(250f, 420f, -950f), p, 60f);
+                });
             }
 
             Vector3 start = new Vector3(-250f, 480f, -2000f);
@@ -86,10 +98,16 @@ namespace JetWars.EditorTools
             GameObject copy = Object.Instantiate(source.gameObject);
             copy.hideFlags = HideFlags.HideAndDontSave;
             ExplosionDirector director = copy.GetComponent<ExplosionDirector>();
+            Mesh lumps = new Mesh { hideFlags = HideFlags.HideAndDontSave };
             try
             {
                 Physics.SyncTransforms();
                 director.Setup();
+                // Flying lumps as an ordinary object: it can be photographed any number of times.
+                GameObject rubble = new GameObject("Rubble");
+                rubble.transform.SetParent(copy.transform, false);
+                rubble.AddComponent<MeshFilter>().sharedMesh = lumps;
+                MeshRenderer shown = rubble.AddComponent<MeshRenderer>();
                 start(director);
                 float time = 0f;
                 for (int i = 0; i < moments.Length; i++)
@@ -99,6 +117,7 @@ namespace JetWars.EditorTools
                         every?.Invoke(director, time);
                         director.StepWithParticles(Step);
                     }
+                    shown.sharedMaterial = director.FreezeRubble(lumps);
                     picture(i);
                 }
             }
@@ -106,6 +125,7 @@ namespace JetWars.EditorTools
             {
                 director.Release();
                 Object.DestroyImmediate(copy);
+                Object.DestroyImmediate(lumps);
             }
         }
     }

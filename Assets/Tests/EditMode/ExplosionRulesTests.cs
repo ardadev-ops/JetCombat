@@ -54,12 +54,22 @@ namespace JetWars.Tests
             for (float age = 0f; age <= 2.5f; age += 0.02f)
             {
                 Assert.GreaterOrEqual(FireRules.Growth(age, 2.5f), size - 0.0001f);
-                Assert.LessOrEqual(FireRules.Heat(age / 2.5f), heat);
+                Assert.LessOrEqual(FireRules.Heat(age, 2.5f), heat);
                 size = FireRules.Growth(age, 2.5f);
-                heat = FireRules.Heat(age / 2.5f);
+                heat = FireRules.Heat(age, 2.5f);
             }
             Assert.AreEqual(1f, size, 0.01f);
             Assert.Less(heat, 0.1f);
+        }
+
+        [Test]
+        public void Fireball_StaysBright_ForHalfASecond_WhateverItsLife()
+        {
+            foreach (float life in new[] { 1.25f, 1.7f, 2.8f })
+            {
+                Assert.GreaterOrEqual(FireRules.Heat(0.49f, life), 0.95f);
+                Assert.Less(FireRules.Heat(life, life), 0f);
+            }
         }
 
         [Test]

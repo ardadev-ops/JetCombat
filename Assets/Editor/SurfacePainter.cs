@@ -7,7 +7,7 @@ namespace JetWars.EditorTools
     /// the scene builder turns them into colour, normal and metallic/smoothness maps.
     /// All painters are pure functions, so textures can be painted on several threads.
     /// </summary>
-    public static class SurfacePainter
+    public static partial class SurfacePainter
     {
         public struct Texel
         {
@@ -61,8 +61,8 @@ namespace JetWars.EditorTools
             // Ashlar blocks.
             int row = y / 32, shift = row % 2 * 32;
             bool joint = y % 32 < 1 || (x + shift) % 64 < 1;
-            Color wall = Shade(new Color(0.62f, 0.57f, 0.49f), (joint ? 0.84f : 1f) * (0.95f + Hash((x + shift) / 64, row, 70) * 0.09f));
-            return Punched(x, y, size, wall, joint ? -0.6f : 0f, new Color(0.30f, 0.31f, 0.31f), new Color(0.70f, 0.66f, 0.58f), 71);
+            Color wall = Shade(new Color(0.585f, 0.56f, 0.515f), (joint ? 0.84f : 1f) * (0.95f + Hash((x + shift) / 64, row, 70) * 0.09f));
+            return Punched(x, y, size, wall, joint ? -0.6f : 0f, new Color(0.30f, 0.31f, 0.31f), new Color(0.66f, 0.64f, 0.595f), 71);
         }
 
         public static Texel Brick(int x, int y, int size)
@@ -70,18 +70,18 @@ namespace JetWars.EditorTools
             int row = y / 4, shift = row % 2 * 5;
             bool joint = y % 4 == 0 || (x + shift) % 10 == 0;
             float tone = 0.80f + Hash((x + shift) / 10, row, 80) * 0.38f;
-            Color wall = joint ? new Color(0.44f, 0.37f, 0.32f) : Shade(new Color(0.42f, 0.21f, 0.15f), tone);
-            return Punched(x, y, size, wall, joint ? -0.5f : 0f, new Color(0.80f, 0.79f, 0.75f), new Color(0.66f, 0.62f, 0.54f), 81);
+            Color wall = joint ? new Color(0.42f, 0.385f, 0.35f) : Shade(new Color(0.345f, 0.235f, 0.20f), tone);
+            return Punched(x, y, size, wall, joint ? -0.5f : 0f, new Color(0.80f, 0.79f, 0.75f), new Color(0.63f, 0.605f, 0.555f), 81);
         }
 
         public static Texel Stucco(int x, int y, int size)
         {
-            return Punched(x, y, size, new Color(0.80f, 0.78f, 0.71f), 0f, new Color(0.88f, 0.88f, 0.86f), new Color(0.88f, 0.86f, 0.80f), 131);
+            return Punched(x, y, size, new Color(0.72f, 0.71f, 0.67f), 0f, new Color(0.84f, 0.84f, 0.82f), new Color(0.79f, 0.775f, 0.735f), 131);
         }
 
         public static Texel Plaster(int x, int y, int size)
         {
-            return Punched(x, y, size, new Color(0.70f, 0.57f, 0.39f), 0f, new Color(0.84f, 0.82f, 0.76f), new Color(0.80f, 0.73f, 0.60f), 141);
+            return Punched(x, y, size, new Color(0.62f, 0.555f, 0.455f), 0f, new Color(0.80f, 0.79f, 0.75f), new Color(0.73f, 0.69f, 0.61f), 141);
         }
 
         /// <summary>Wall with single windows: reveal, sash bars, sill, lintel, cornice and rain streaks.</summary>
@@ -162,25 +162,25 @@ namespace JetWars.EditorTools
             {
                 bool joint = x % cell < 2 || v < 0.02f;
                 float streak = 1f - 0.12f * Hash(x / 4, y / cell, 93) * (1f - v / 0.36f);
-                return new Texel(Shade(new Color(0.66f, 0.65f, 0.62f), weather * streak * (joint ? 0.6f : 1f)), joint ? 1.5f : 3f, 0f, 0.2f);
+                return new Texel(Shade(new Color(0.58f, 0.575f, 0.555f), weather * streak * (joint ? 0.6f : 1f)), joint ? 1.5f : 3f, 0f, 0.2f);
             }
             if (u < 0.07f || u > 0.96f) return new Texel(Shade(new Color(0.36f, 0.37f, 0.38f), weather), 1.5f, 0.5f, 0.5f);
             if (v < 0.39f || v > 0.975f) return new Texel(new Color(0.20f, 0.21f, 0.22f), -1f, 0.4f, 0.5f);
             return Pane(u, (v - 0.36f) / 0.64f, x / half, y / cell, v > 0.92f ? 0.5f : 1f, 94, false);
         }
 
-        /// <summary>Curtain wall. 16 x 8 panels; each one leans a little, which breaks up the reflection.</summary>
+        /// <summary>Curtain wall of coated glass: hardly any colour of its own, but a strong reflection. 16 x 8 panels; each one leans a little, which breaks up the reflection.</summary>
         public static Texel Glass(int x, int y, int size)
         {
             int panelX = size / 16, panelY = size / 8;
             float u = (x % panelX + 0.5f) / panelX, v = (y % panelY + 0.5f) / panelY;
             int column = x / panelX, storey = y / panelY;
-            if (u < 0.05f || v < 0.025f) return new Texel(new Color(0.34f, 0.37f, 0.39f), 3f, 0.7f, 0.55f);
-            float tone = 0.85f + Hash(column, storey, 101) * 0.3f + v * 0.12f;
+            if (u < 0.05f || v < 0.025f) return new Texel(new Color(0.33f, 0.345f, 0.355f), 3f, 0.7f, 0.52f);
+            float tone = 0.90f + Hash(column, storey, 101) * 0.16f + v * 0.12f;
             float tilt = (Hash(column, storey, 102) - 0.5f) * 5f * u + (Hash(column, storey, 103) - 0.5f) * 7f * v;
-            if (v < 0.24f) return new Texel(Shade(new Color(0.17f, 0.215f, 0.245f), tone), tilt, 0.12f, 0.8f); // slab edge behind the glass
-            if (Hash(column, storey, 104) > 0.93f) return new Texel(Shade(new Color(0.36f, 0.43f, 0.46f), tone), tilt, 0.2f, 0.85f);
-            return new Texel(Shade(new Color(0.27f, 0.365f, 0.42f), tone), tilt, 0.12f, 0.93f);
+            if (v < 0.24f) return new Texel(Shade(new Color(0.31f, 0.35f, 0.375f), tone), tilt, 0.6f, 0.8f); // slab edge behind the glass
+            if (Hash(column, storey, 104) > 0.975f) return new Texel(Shade(new Color(0.44f, 0.44f, 0.42f), tone), tilt, 0.35f, 0.85f);
+            return new Texel(Shade(new Color(0.475f, 0.535f, 0.57f), tone), tilt, 0.8f, 0.93f);
         }
 
         // ------------------------------------------------------------------ shops
@@ -364,7 +364,7 @@ namespace JetWars.EditorTools
             float tone = 0.78f + Hash(c, r, 621) * 0.30f + (Noise(x, y, size / 8, size, 622) - 0.5f) * 0.35f;
             tone *= Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(along * 4f)) * Mathf.Lerp(0.8f, 1f, curve);
             float moss = Mathf.Clamp01((Noise(x, y, size / 4, size, 623) - 0.62f) * 2.5f);
-            Color clay = Color.Lerp(new Color(0.44f, 0.24f, 0.17f), new Color(0.27f, 0.25f, 0.18f), moss) * tone;
+            Color clay = Color.Lerp(new Color(0.40f, 0.255f, 0.20f), new Color(0.27f, 0.255f, 0.20f), moss) * tone;
             clay.a = 1f;
             return new Texel { Color = clay, Height = curve * 0.8f + (1f - along) * 0.6f, Smoothness = 0.14f, Metallic = 0f };
         }

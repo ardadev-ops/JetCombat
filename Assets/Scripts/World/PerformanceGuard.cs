@@ -126,6 +126,7 @@ namespace JetWars.World
             _switches.Shadows = decision.Shadows;
             CloudQuality.Level = decision.Clouds;
             GraphicsOptions.GovernorBlur = decision.MotionBlur;
+            WaterMirror.GovernorAllows = decision.Mirror;
         }
 
         private static IEnumerator SaveScreenshot()

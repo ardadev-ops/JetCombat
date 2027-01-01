@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using JetWars.Combat;
 using JetWars.Flight;
 using JetWars.Rendering;
 using Unity.Collections;
@@ -17,7 +18,7 @@ namespace JetWars.EditorTools
     /// </summary>
     internal static class PictureCheck
     {
-        private const int Width = 960, Height = 540, Views = 48, Samples = 4;
+        private const int Width = 960, Height = 540, Views = 48, WaterViews = 12, Samples = 4;
 
         [MenuItem("JetWars/Check For Invalid Pixels")]
         public static void Run()
@@ -65,9 +66,10 @@ namespace JetWars.EditorTools
                     weather.Show(i);
                     int bad = 0, pictures = 0;
                     string first = null;
-                    for (int view = 0; view < Views; view++)
+                    for (int view = 0; view < Views + WaterViews; view++)
                     {
-                        Place(cam.transform, jet.transform, view);
+                        if (view < Views) Place(cam.transform, jet.transform, view);
+                        else OverWater(cam.transform, view - Views);
                         visual.PreviewAfterburner(cam.transform.rotation);
                         cam.Render();
                         int found = Count(target, image, out Vector2Int at);
@@ -81,7 +83,10 @@ namespace JetWars.EditorTools
                     if (bad > 0) report.Append(" in ").Append(pictures).Append(" pictures, first ").Append(first);
                     report.Append(i < weather.Count - 1 ? "; " : "");
                 }
-                string text = "[JetWars] Invalid pixels in " + Views + " pictures per weather: " + total + " (" + report + ")";
+                int fire = Explosions(cam, target, image);
+                total += fire;
+                report.Append("; explosions: ").Append(fire);
+                string text = "[JetWars] Invalid pixels in " + (Views + WaterViews) + " pictures per weather: " + total + " (" + report + ")";
                 if (total == 0) Debug.Log(text);
                 else Debug.LogError(text);
             }
@@ -101,6 +106,29 @@ namespace JetWars.EditorTools
             }
         }
 
+        /// <summary>A large explosion from afar, from close by and from inside the fire, at every age.</summary>
+        private static int Explosions(Camera cam, RenderTexture target, Texture2D image)
+        {
+            ExplosionDirector source = Object.FindAnyObjectByType<ExplosionDirector>();
+            if (source == null) return 0;
+            int bad = 0;
+            Vector3 place = new Vector3(300f, 420f, -1900f);
+            float[] distances = { 0f, 45f, 110f, 400f };
+            ExplosionShots.With(source, d => d.ExplodeInAir(ExplosionKind.DroneKill, place, Vector3.zero), new[] { 0.02f, 0.1f, 0.4f, 0.9f, 1.5f, 2.1f, 2.55f }, moment =>
+            {
+                for (int i = 0; i < distances.Length; i++)
+                {
+                    Vector3 dir = Quaternion.Euler(10f * i, 50f * (moment + i), 0f) * Vector3.forward;
+                    cam.transform.SetPositionAndRotation(place - dir * distances[i], Quaternion.LookRotation(dir));
+                    cam.Render();
+                    int found = Count(target, image, out Vector2Int at);
+                    bad += found;
+                    if (found > 0) Debug.LogWarning("[JetWars] Invalid pixels " + moment + " s after the explosion, " + distances[i] + " m away, first at pixel " + at + ": " + image.GetPixel(at.x, at.y));
+                }
+            });
+            return bad;
+        }
+
         /// <summary>Evenly spread around the jet, mostly at the distance of the chase camera.</summary>
         private static void Place(Transform eye, Transform jet, int view)
         {
@@ -109,6 +137,12 @@ namespace JetWars.EditorTools
             Vector3 centre = jet.TransformPoint(new Vector3(0f, 0f, -6f));
             eye.position = centre + dir.normalized * (10f + view % 4 * 4f);
             eye.LookAt(centre);
+        }
+
+        /// <summary>Low over the river at New York, all around: waves and the mirror image.</summary>
+        private static void OverWater(Transform eye, int view)
+        {
+            eye.SetPositionAndRotation(new Vector3(-1100f, view % 2 == 0 ? 6f : 60f, -1400f), Quaternion.Euler(view % 3 * 12f, view * 360f / WaterViews, 0f));
         }
 
         private static int Count(RenderTexture target, Texture2D image, out Vector2Int at)

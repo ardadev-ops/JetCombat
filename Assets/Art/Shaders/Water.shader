@@ -51,6 +51,22 @@ Shader "JetWars/Water"
             #define JW_WEATHER(p) SAMPLE_TEXTURE2D_LOD(_JwWeather, sampler_LinearRepeat, (p), 0)
             #include "Atmosphere.hlsl"
 
+            TEXTURE2D(_JwMirror);      // the world seen from below the water (WaterMirror), empty where the sky is
+            SAMPLER(sampler_JwMirror);
+            float4x4 _JwMirrorMatrix;
+            float4 _JwMirrorInfo;      // strength, height of the water, height of the picture in pixels
+
+            /// Light of the mirrored world in this direction; a = share that hides the sky.
+            float4 Mirrored(float3 position, float3 dir, float mip)
+            {
+                // Waves bend the ray. How far that moves the picture depends on the distance of what is mirrored: a skyline away.
+                float4 clip = mul(_JwMirrorMatrix, float4(position + dir * 700.0, 1.0));
+                if (clip.w <= 0.0) return 0.0;
+                float2 uv = clip.xy / clip.w * 0.5 + 0.5;
+                float2 inside = saturate((0.5 - abs(uv - 0.5)) * 25.0);
+                return SAMPLE_TEXTURE2D_LOD(_JwMirror, sampler_JwMirror, uv, mip) * (inside.x * inside.y);
+            }
+
             float2 Slope(float2 uv)
             {
                 return UnpackNormal(SAMPLE_TEXTURE2D(_WaveMap, sampler_WaveMap, uv)).xy;
@@ -115,9 +131,27 @@ Shader "JetWars/Water"
                 float cloud = JwRemap(JW_WEATHER((p + mirrored.xz / mirrored.y * 1600.0 + _JwWind.xy) / 21000.0).r + (_JwCloud.z - 0.5) * 1.6, 0.55, 1.0);
                 reflection = lerp(reflection, _JwHorizon * 0.8 + _JwSunColor * 0.12, cloud * 0.5);
 
+                // Mountains, city, bridges and the jet hide the sky. Fountains lie at other heights and keep the plain sky.
+                float hidden = 0.0;
+                if (_JwMirrorInfo.x > 0.0 && abs(input.positionWS.y - _JwMirrorInfo.y) < 0.5)
+                {
+                    float3 calm = normalize(float3(normal.x * 0.4, normal.y, normal.z * 0.4));
+                    float3 bent = reflect(dir, calm);
+                    bent.y = max(bent.y, 0.002);
+                    // Waves too small to see pull the picture apart, mostly upwards.
+                    float spread = lerp(0.03, 0.01, flatten) + 0.2 * abs(calm.y - normal.y);
+                    float4 found = 0.0;
+                    for (int i = 0; i < 4; i++) found += Mirrored(input.positionWS, normalize(bent + float3(0.0, spread * i, 0.0)), 1.0) * 0.25;
+                    found *= _JwMirrorInfo.x;
+                    hidden = found.a;
+                    // Dims fire and sun glints as a whole. Cutting each channel would turn orange into yellow-green.
+                    found.rgb *= min(1.0, 1.4 / max(max(found.r, found.g), max(found.b, 0.001)));
+                    reflection = found.rgb + reflection * (1.0 - hidden);
+                }
+
                 float sharpness = lerp(90.0, 900.0, flatten);
                 float glitter = pow(saturate(dot(mirrored, _JwSunDir)), sharpness) * sharpness * 0.012;
-                float3 color = lerp(body, reflection, fresnel) + _JwSunColor * glitter * shadow * (0.15 + fresnel);
+                float3 color = lerp(body, reflection, fresnel) + _JwSunColor * glitter * shadow * (0.15 + fresnel) * (1.0 - hidden);
                 color = lerp(color, light * 0.62, foam);
                 return half4(color, 1.0);
             }

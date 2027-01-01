@@ -31,6 +31,7 @@ namespace JetWars.Rendering
             new View { Name = "stadt", Position = new Vector3(-420f, 420f, -1750f), LookAt = new Vector3(-1900f, 130f, -100f) },
             new View { Name = "gebirge", Position = new Vector3(-3900f, 520f, -1700f), LookAt = new Vector3(-2400f, 60f, -2500f) },
             new View { Name = "wolken", Position = new Vector3(-500f, 2300f, -3300f), LookAt = new Vector3(600f, 2150f, 1500f) },
+            new View { Name = "wasser", Position = new Vector3(-1100f, 29f, -1400f), LookAt = new Vector3(-1900f, 60f, -200f) },
             new View { Name = "gegenlicht", Position = new Vector3(1500f, 1500f, -1500f), LookAt = new Vector3(238f, 2140f, -514f) },
         };
 
@@ -49,6 +50,7 @@ namespace JetWars.Rendering
         private SkyWeather _weather;
         private Tonemapping _tone;
         private MotionBlur _blur;
+        private WaterMirror _mirror;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoRunFromCommandLine()
@@ -106,6 +108,7 @@ namespace JetWars.Rendering
             }
 
             _cam = cam;
+            _mirror = FindAnyObjectByType<WaterMirror>();
             PerformanceGuard guard = FindAnyObjectByType<PerformanceGuard>();
             if (guard != null) guard.enabled = false; // it would lower the resolution and spoil the comparison
             _switches = new PipelineSwitches();
@@ -134,7 +137,8 @@ namespace JetWars.Rendering
             List<Case> cases = Cases();
             int views = Mathf.Clamp(CommandLineInt("-jw-views", Views.Length), 1, Views.Length);
             if (views < Views.Length) _flightSeconds = 6f; // the short run, for comparing two builds
-            for (int i = 0; i < views; i++)
+            int first = Mathf.Clamp(CommandLineInt("-jw-first-view", 0), 0, Views.Length - 1);
+            for (int i = first; i < Mathf.Min(first + views, Views.Length); i++)
             {
                 View view = Views[i];
                 cam.transform.SetPositionAndRotation(view.Position, Quaternion.LookRotation(view.LookAt - view.Position));
@@ -221,6 +225,9 @@ namespace JetWars.Rendering
                 float s = scale;
                 cases.Add(new Case { Name = "stp_" + (s * 100f).ToString("000"), Apply = () => Temporal(s) });
             }
+            CloudSettings noBeams = new CloudSettings(high.Steps, high.StepFactor, high.Farthest, high.DetailDistance, high.Downsample);
+            cases.Add(new Case { Name = "stp_060_ohne_strahlen", Apply = () => { Temporal(0.6f); CloudQuality.Override = noBeams; } });
+            cases.Add(new Case { Name = "stp_060_ohne_spiegelung", Apply = () => { Temporal(0.6f); if (_mirror != null) _mirror.enabled = false; } });
             cases.Add(new Case { Name = "alles_hoch_nochmal", Apply = () => { } }); // shows how much the machine drifts
             return cases;
         }
@@ -229,6 +236,8 @@ namespace JetWars.Rendering
         private void Standard()
         {
             CloudQuality.Override = CloudQuality.For(CloudLevel.High);
+            WaterMirror.GovernorAllows = true;
+            if (_mirror != null) _mirror.enabled = true;
             if (_sprites != null) _sprites.SetActive(false);
             if (!_weather.enabled) _weather.enabled = true;
             if (_blur != null) _blur.active = true;

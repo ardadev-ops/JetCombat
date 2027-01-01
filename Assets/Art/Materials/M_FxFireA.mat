@@ -31,7 +31,7 @@ Material:
     m_Floats:
     - _Ember: 0
     - _Erode: 0.35
-    - _Fire: 6
+    - _Fire: 3.5
     - _Grain: 0.0085
     - _MaxCover: 1.1
     m_Colors:

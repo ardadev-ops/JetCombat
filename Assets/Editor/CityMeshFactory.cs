@@ -282,7 +282,7 @@ namespace JetWars.EditorTools
             density.SetNoiseType(FastNoiseLite.NoiseType.OpenSimplex2);
             density.SetFrequency(0.28f);
 
-            List<Chunk> chunks = new List<Chunk>();
+            List<Site> sites = new List<Site>();
             System.Random rng = new System.Random(spec.Seed);
 
             for (int cx = 0; cx < spec.Columns; cx += BlocksPerChunk)
@@ -312,9 +312,20 @@ namespace JetWars.EditorTools
                         }
                     }
 
-                    string name = "SM_" + spec.Name + "_" + chunks.Count.ToString("00");
-                    chunks.Add(new Chunk { Main = site.Main.Build(name), Detail = site.Detail.Build(name + "_Detail") });
+                    sites.Add(site);
                 }
+            }
+
+            // The shade in a street also comes from houses of the neighbouring district.
+            CityShade shade = new CityShade(Size(spec));
+            foreach (Site site in sites) site.Main.AddRoofs(shade);
+            List<Chunk> chunks = new List<Chunk>();
+            foreach (Site site in sites)
+            {
+                site.Main.Paint(shade);
+                site.Detail.Paint(shade);
+                string name = "SM_" + spec.Name + "_" + chunks.Count.ToString("00");
+                chunks.Add(new Chunk { Main = site.Main.Build(name), Detail = site.Detail.Build(name + "_Detail") });
             }
             return chunks;
         }
@@ -646,7 +657,7 @@ namespace JetWars.EditorTools
                 // Wooden water tank on legs.
                 Vector3 tank = new Vector3(size.x * 0.2f, top, size.y * site.Range(-0.25f, 0.25f));
                 site.Detail.Tower(tank, new Vector2(3f, 3f), new Vector2(3f, 3f), 2.5f, Surface.Dark, Surface.Dark, false);
-                site.Detail.Cylinder(tank + Vector3.up * 2.5f, 2.2f, 2.2f, 4f, 7, Surface.Roof, Surface.Roof, false);
+                site.Detail.Cylinder(tank + Vector3.up * 2.5f, 2.2f, 2.2f, 4f, 7, Surface.Wood, Surface.Wood, false);
                 site.Detail.Cone(tank + Vector3.up * 6.5f, 2.5f, 1.8f, 7, Surface.Dark);
             }
             else

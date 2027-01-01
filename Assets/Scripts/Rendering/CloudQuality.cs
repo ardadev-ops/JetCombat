@@ -17,14 +17,17 @@ namespace JetWars.Rendering
         public readonly float DetailDistance;
         /// <summary>The clouds are rendered at one over this fraction of the screen size.</summary>
         public readonly int Downsample;
+        /// <summary>Samples along one view ray when looking for sunbeams. 0 = no sunbeams.</summary>
+        public readonly int ShaftSteps;
 
-        public CloudSettings(int steps, float stepFactor, float farthest, float detailDistance, int downsample)
+        public CloudSettings(int steps, float stepFactor, float farthest, float detailDistance, int downsample, int shaftSteps = 0)
         {
             Steps = steps;
             StepFactor = stepFactor;
             Farthest = farthest;
             DetailDistance = detailDistance;
             Downsample = downsample;
+            ShaftSteps = shaftSteps;
         }
 
         public Vector4 ToShader()
@@ -54,9 +57,9 @@ namespace JetWars.Rendering
         {
             switch (level)
             {
-                case CloudLevel.Low: return new CloudSettings(56, 1.8f, 24000f, 5000f, 3);
-                case CloudLevel.Medium: return new CloudSettings(80, 1.35f, 28000f, 9000f, 2);
-                default: return new CloudSettings(110, 1f, 32000f, 14000f, 2);
+                case CloudLevel.Low: return new CloudSettings(56, 1.8f, 24000f, 5000f, 3, 12);
+                case CloudLevel.Medium: return new CloudSettings(80, 1.35f, 28000f, 9000f, 2, 18);
+                default: return new CloudSettings(110, 1f, 32000f, 14000f, 2, 24);
             }
         }
 

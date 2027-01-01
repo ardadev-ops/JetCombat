@@ -34,6 +34,8 @@ namespace JetWars.Combat
         /// <summary>Radius and depth of the hole (metres). Loose earth settles at about a fifth of the width.</summary>
         public static Vector2 SizeFor(float damageRadius)
         {
+            // The atomic bomb digs wider, but flatter.
+            if (damageRadius > 200f) return new Vector2(Mathf.Min(damageRadius * 0.16f, 90f), Mathf.Min(damageRadius * 0.16f, 90f) * 0.22f);
             float radius = Mathf.Clamp(damageRadius * 0.28f, 5f, 34f);
             return new Vector2(radius, radius * 0.34f);
         }

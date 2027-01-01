@@ -27,6 +27,6 @@ Material:
     m_Floats:
     - _Glow: 1.35
     m_Colors:
-    - _Soot: {r: 0.03, g: 0.026, b: 0.023, a: 1}
+    - _Soot: {r: 0.2, g: 0.18, b: 0.165, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

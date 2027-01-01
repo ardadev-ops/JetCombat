@@ -30,17 +30,28 @@ namespace JetWars.EditorTools
             Texture2D glow = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Textures/T_Glow.png");
             SerializedProperty materials = so.FindProperty("materials");
             void Assign(string name, Material material) => materials.FindPropertyRelative(name).objectReferenceValue = material;
-            Assign("shock", Create("M_Shockwave", "JetWars/Shockwave", null));
+            Material shock = Create("M_Shockwave", "JetWars/Shockwave", null);
+            if (shock != null)
+            {
+                shock.SetFloat("_Strength", 0.045f);
+                shock.SetFloat("_Mist", 0.35f);
+            }
+            Assign("shock", shock);
             Assign("billow", Puff("M_FxBillow", "T_Billow", 8, 0f, 0.55f, 0.75f));
             Material smoke = Puff("M_FxSmoke", "T_Billow", 8, 0f, 0.55f, 0.75f);
             if (smoke != null) smoke.SetFloat("_Ember", 2.2f);
             Assign("smoke", smoke);
             Material fireball = Create("M_Fireball", "JetWars/Fireball", null);
+            if (fireball != null)
+            {
+                fireball.SetFloat("_Glow", 1.35f);
+                fireball.SetColor("_Soot", new Color(0.20f, 0.18f, 0.165f));
+            }
             if (fireball != null) fireball.SetFloat("_Glow", 1.35f);
             so.FindProperty("fireballMaterial").objectReferenceValue = fireball;
             Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 1.15f, 0.5f, 0.7f));
-            Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 6f, 0.35f, 1.1f));
-            Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 6f, 0.35f, 1.1f));
+            Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 3.5f, 0.35f, 1.1f));
+            Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 3.5f, 0.35f, 1.1f));
             Assign("spark", Glow("M_FxSpark", glow, new Color(9f, 6.3f, 4f), false));
             Assign("flash", Glow("M_FxFlash", glow, new Color(13f, 11f, 8.5f), false));
             Assign("smokeLine", Glow("M_FxSmokeLine", null, Color.white, true));
@@ -66,6 +77,7 @@ namespace JetWars.EditorTools
             foreach (FallingWrecks wrecks in Object.FindObjectsByType<FallingWrecks>()) Connect(wrecks, director);
             Connect(jet.GetComponent<JetHealth>(), director);
             Connect(jet.GetComponent<JetMissiles>(), director);
+            Connect(jet.GetComponent<JetBomb>(), director);
             ChaseCamera chase = Object.FindAnyObjectByType<ChaseCamera>();
             if (chase == null) return;
             BlastFeedback feedback = chase.gameObject.AddComponent<BlastFeedback>();
@@ -145,6 +157,7 @@ namespace JetWars.EditorTools
             material.SetColor("_BaseColor", new Color(0.60f, 0.54f, 0.46f));
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", 1f);
+            material.SetFloat("_Cutoff", 0f); // rubble stays as it is, see City.shader
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.ColourPath));
             material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.NormalPath));
             material.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.MaskPath));

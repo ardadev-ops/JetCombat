@@ -45,6 +45,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Roll-Modus: Bank-Assist / Manuell | `C` | `LB` |
 | Feuer (Bordkanone) | Linke Maustaste | `RT` |
 | Rakete (Ziel im Blick halten, bis die Raute rot ist) | `Leertaste` / `F` / mittlere Maustaste | `A` |
+| Atombombe (fällt auf den Ring im Bild) | `B` | `Y` |
 | Zielen (Zoom + enges Fadenkreuz) | Rechte Maustaste | `LT` |
 | Nachbrenner | `Shift` | `RB` |
 | Luftbremse (halten) | `X` | `B` |
@@ -54,6 +55,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Wetter wechseln (klar, Abendrot, bedeckt, Sturm) | `F3` | – |
 | Wolkenqualität (niedrig, mittel, hoch) | `F4` | – |
 | Bewegungsunschärfe an/aus | `F5` | – |
+| Spiegelung im Wasser an/aus | `F6` | – |
 | Bildschirmfoto nach `Logs/DesignShots` | `F12` | – |
 
 - **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den
@@ -219,7 +221,7 @@ Assets/
     Core/     HealthPool (Lebenspunkte)
     Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche, Echo, Begrenzer
     Flight/   JetInputReader, JetFlightModel, FlightEnvelope, PathLoad, JetRespawn, JetVisual, JetSpeedFx, JetVapour, JetControlSurfaces
-    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx, Explosions/
+    Combat/   JetGun, JetMissiles, JetBomb, BombRules, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx, Explosions/
     Cameras/  ChaseCamera, BlastShake, BlastFeedback
     UI/       FlightHud
     World/    Verkehr, Wetter, Luftverkehr, PerformanceGuard

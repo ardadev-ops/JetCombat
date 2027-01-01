@@ -292,6 +292,11 @@ namespace JetWars.EditorTools
                 AddStores(b, side);
             }
             AddSmallParts(b);
+            AddFoil(b, new Foil // pylon of the bomb
+            {
+                RootLead = V(0f, -0.55f, 0.25f), RootTrail = V(0f, -0.55f, -1.35f), TipLead = V(0f, -0.76f, 0.05f), TipTrail = V(0f, -0.76f, -1.2f),
+                Up = Vector3.right, RootThickness = 0.14f, TipThickness = 0.12f,
+            }, 0f, 1f, 0f, 1f, Part.Dark, true);
             return b.ToMesh("SM_PlayerJet", PartCount);
         }
 
@@ -536,7 +541,44 @@ namespace JetWars.EditorTools
             AddFoil(b, strake, 0f, 1f, 0f, 1f, Part.Skin, true);
         }
 
-        /// <summary>Missiles on the wing tips and on two pylons per side.</summary>
+        /// <summary>One missile around its own middle; it hangs at JetMissiles.RailPositions.</summary>
+        public static Mesh CreateMissileMesh(int rail)
+        {
+            Builder b = new Builder();
+            int pair = rail / 2; // wing tip, outer pylon, inner pylon
+            if (pair == 0) AddMissile(b, Vector3.zero, 2.9f, 0.065f, 0.24f);
+            else if (pair == 1) AddMissile(b, Vector3.zero, 3.0f, 0.068f, 0.22f);
+            else AddMissile(b, Vector3.zero, 3.6f, 0.090f, 0.24f);
+            return b.ToMesh("SM_JetMissile" + pair, PartCount);
+        }
+
+        /// <summary>The atomic bomb: thick body, blunt nose, four square fins.</summary>
+        public static Mesh CreateBombMesh()
+        {
+            Builder b = new Builder();
+            Loft(b, new[]
+            {
+                Round(-1.85f, 0.004f, 0f, 0f), Round(-1.84f, 0.10f, 0f, 0f), Round(-1.1f, 0.21f, 0f, 0f), Round(-0.4f, 0.28f, 0f, 0f), Round(0.75f, 0.28f, 0f, 0f),
+            }, 24, Part.Missile);
+            Loft(b, new[]
+            {
+                Round(0.75f, 0.28f, 0f, 0f), Round(1.1f, 0.262f, 0f, 0f), Round(1.4f, 0.205f, 0f, 0f), Round(1.58f, 0.12f, 0f, 0f), Round(1.64f, 0.004f, 0f, 0f),
+            }, 24, Part.Dark);
+            Loft(b, new[] { Round(-0.25f, 0.286f, 0f, 0f), Round(-0.13f, 0.286f, 0f, 0f) }, 24, Part.Dark);
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = (45f + i * 90f) * Mathf.Deg2Rad;
+                Vector3 outward = V(Mathf.Cos(angle), Mathf.Sin(angle), 0f), root = outward * 0.1f + V(0f, 0f, -1.1f), tip = outward * 0.46f + V(0f, 0f, -1.3f);
+                AddFoil(b, new Foil
+                {
+                    RootLead = root, RootTrail = root + V(0f, 0f, -0.7f), TipLead = tip, TipTrail = tip + V(0f, 0f, -0.55f),
+                    Up = V(-Mathf.Sin(angle), Mathf.Cos(angle), 0f), RootThickness = 0.035f, TipThickness = 0.02f,
+                }, 0f, 1f, 0f, 1f, Part.Missile);
+            }
+            return b.ToMesh("SM_JetBomb", PartCount);
+        }
+
+        /// <summary>Rails on the wing tips and two pylons per side. The missiles on them are objects of their own.</summary>
         private static void AddStores(Builder b, int side)
         {
             Foil rail = new Foil
@@ -546,7 +588,6 @@ namespace JetWars.EditorTools
                 Up = Vector3.up, RootThickness = 0.10f, TipThickness = 0.10f,
             };
             AddFoil(b, rail, 0f, 1f, 0f, 1f, Part.Dark);
-            AddMissile(b, V(side * 5.84f, -0.24f, -1.85f), 2.9f, 0.065f, 0.24f);
 
             float[] stations = { 2.55f, 3.75f };
             for (int i = 0; i < stations.Length; i++)
@@ -559,7 +600,6 @@ namespace JetWars.EditorTools
                     Up = Vector3.right, RootThickness = 0.12f, TipThickness = 0.09f,
                 };
                 AddFoil(b, pylon, 0f, 1f, 0f, 1f, Part.Skin, true);
-                AddMissile(b, V(x, y - 0.50f, z + 0.05f), i == 0 ? 3.6f : 3.0f, i == 0 ? 0.090f : 0.068f, i == 0 ? 0.24f : 0.22f);
             }
         }
 

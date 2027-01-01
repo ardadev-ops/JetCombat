@@ -1,3 +1,4 @@
+using JetWars.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -324,6 +325,7 @@ namespace JetWars.Combat
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(transform, false);
+            go.layer = WaterMirror.UnmirroredLayer;
 
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = ps.main;

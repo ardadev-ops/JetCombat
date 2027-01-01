@@ -57,7 +57,8 @@ namespace JetWars.Combat
             if (surface) axis = Vector3.ProjectOnPlane(axis, normal).normalized;
             float main = p.fireballSize * variant.Main;
             Vector3 centre = position + normal * (main * 0.38f);
-            _volumes.Light(centre, drift + normal * (main * 0.22f), main, p.fireballLife, 0f);
+            int blaze = _volumes.Begin(main);
+            _volumes.Light(blaze, centre, drift + normal * (main * 0.22f), main, p.fireballLife, 0f);
 
             int others = Mathf.Max(0, p.fireballs - 1 + variant.Extra);
             if (_volumes.Burning > FireVolumes.Crowded) others = Mathf.Min(others, 2);
@@ -70,10 +71,11 @@ namespace JetWars.Combat
                 if (surface) offset = i % 2 == 0 ? offset * 0.55f + normal * (Mathf.Abs(Vector3.Dot(offset, normal)) + main * 0.1f) : offset + normal * (Mathf.Abs(Vector3.Dot(offset, normal)) + main * 0.35f);
                 float size = p.fireballSize * variant.Others * Random.Range(0.34f, 0.68f);
                 float wait = i == 0 ? 0f : i * variant.Stagger * Random.Range(0.7f, 1.3f);
-                _volumes.Light(position + offset + drift * wait, drift + offset * 0.5f, size, p.fireballLife * Random.Range(0.55f, 0.95f), wait);
+                _volumes.Light(blaze, position + offset + drift * wait, drift + offset * 0.5f, size, p.fireballLife * Random.Range(0.55f, 0.95f), wait);
             }
             // Flat flames around the edge break up the round outline and carry the fire over into smoke.
-            for (int i = 0; i < 3; i++)
+            // An atomic blast has its own cloud; its flames would fly off as single balls.
+            for (int i = 0; i < 3 && p.fireballSize < 200f; i++)
             {
                 bool a = i % 2 == 0;
                 Vector3 dir = Direction(normal, surface, 1f);
@@ -114,15 +116,16 @@ namespace JetWars.Combat
         private void Ring(ExplosionProfile p, Vector3 position, Vector3 normal)
         {
             if (p.dustRing == 0) return;
-            float reach = p.shockSize * 0.5f, speed = Mathf.Sqrt(2f * 90f * reach), turn = Random.Range(0f, 360f);
+            // Starts under the fireball and keeps up with the pressure wave above it.
+            float start = p.fireballSize * 0.3f, reach = Mathf.Max(1f, p.shockSize * 0.55f - start), speed = Mathf.Sqrt(2f * FxLayerSpec.RingDrag * reach), turn = Random.Range(0f, 360f);
             Vector3 first = Vector3.ProjectOnPlane(Mathf.Abs(normal.y) > 0.5f ? Vector3.forward : Vector3.up, normal).normalized;
             for (int i = 0; i < p.dustRing; i++)
             {
                 Vector3 dir = Quaternion.AngleAxis(turn + (i + Random.Range(-0.3f, 0.3f)) * 360f / p.dustRing, normal) * first;
                 Color color = Shade(p.dustColor, 0.2f);
-                color.a *= 0.7f;
-                _layers.Emit(FxLayer.Ring, position + dir * (p.fireballSize * 0.2f) + normal * 3f, dir * (speed * Random.Range(0.70f, 1.02f)),
-                    p.shockSize * Random.Range(0.16f, 0.30f), Random.Range(3f, 5.5f), color);
+                color.a *= 0.95f;
+                _layers.Emit(FxLayer.Ring, position + dir * start + normal * 3f, dir * (speed * Random.Range(0.78f, 1.02f)),
+                    p.shockSize * Random.Range(0.20f, 0.34f), Random.Range(3f, 5.5f), color);
             }
         }
 
@@ -192,6 +195,14 @@ namespace JetWars.Combat
             }
         }
 
+        /// <summary>One puff of an atomic cloud. With "glow" it is hot inside.</summary>
+        public void CloudPuff(Vector3 position, Vector3 velocity, float size, float life, Color color, float glow)
+        {
+            color.a = 0.95f;
+            // Young smoke glows inside. A cloud that has cooled takes the layer without that glow.
+            _layers.Emit(glow > 0.05f ? FxLayer.Smoke : FxLayer.Cloud, position, velocity, size * BillowScale, life, Shade(color, 0.2f));
+        }
+
         /// <summary>Sparks and splinters hanging in the air in front of the jet, so it races through them.</summary>
         public void SparksAhead(Vector3 position, Vector3 forward, Vector3 away, float amount)
         {
@@ -235,12 +246,13 @@ namespace JetWars.Combat
         /// <summary>Rocket smoke along the path, evenly spaced at every speed and frame rate.</summary>
         public void MissileTrail(Vector3 from, Vector3 to, ref float carry)
         {
-            const float spacing = 3.5f;
+            // Puffs are 18 m and wider. With many missiles in the air they sit further apart, so none loses its trail.
+            float spacing = Mathf.Lerp(3.5f, 8f, Mathf.InverseLerp(1200f, 3600f, _layers.Count(FxLayer.Trail)));
             Vector3 path = to - from;
             float length = path.magnitude;
             if (length < 0.001f) return;
             Vector3 direction = path / length;
-            float at = spacing - carry;
+            float at = Mathf.Max(0f, spacing - carry);
             for (; at <= length; at += spacing)
             {
                 float white = Random.Range(0.82f, 0.95f);

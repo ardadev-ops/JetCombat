@@ -1,4 +1,4 @@
-// A fireball with a real surface, drawn inside a box (see Fireball.hlsl). Values come per ball from
+// The fireballs of one explosion, drawn inside one box (see Fireball.hlsl). Values come per blaze from
 // FireVolumes. The box is drawn from behind, so it still works while the camera is inside.
 Shader "JetWars/Fireball"
 {
@@ -32,9 +32,8 @@ Shader "JetWars/Fireball"
             CBUFFER_START(UnityPerMaterial)
                 float _Glow;
                 float4 _Soot;
-                float4 _Ball;   // centre, radius
-                float4 _Seed;   // place in the noise, age 0..1
-                float4 _State;  // seconds since it lit, heat
+                float4 _Blaze;  // middle of the box, radius of the largest ball (m)
+                float4 _Seed;   // place in the noise, seconds since it lit
             CBUFFER_END
 
             struct Varyings
@@ -53,39 +52,40 @@ Shader "JetWars/Fireball"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float3 ray = input.world - _WorldSpaceCameraPos;
-                float3 dir = normalize(ray);
-                float radius = max(_Ball.w, 0.01);
-                float3 origin = (_WorldSpaceCameraPos - _Ball.xyz) / radius;
+                float3 dir = normalize(input.world - _WorldSpaceCameraPos);
+                float scale = max(_Blaze.w, 0.01);
+                float3 origin = (_WorldSpaceCameraPos - _Blaze.xyz) / scale;
                 // Flying into the fire: it opens up in front of the lens instead of filling the picture.
-                float open = smoothstep(1.05, 1.9, length(origin));
+                float open = smoothstep(0.05, 0.9, JwFireUnion(origin).gap);
                 clip(open - 0.01);
 
-                JwFire fire;
-                fire.seed = _Seed.xyz;
-                fire.age = _Seed.w;
-                fire.seconds = _State.x;
-                fire.heat = _State.y;
-                float jitter = frac(52.9829189 * frac(dot(floor(input.positionCS.xy), float2(0.06711056, 0.00583715))));
-                float pixel = length(origin) * 2.0 / (abs(UNITY_MATRIX_P._m11) * _ScreenParams.y);
-                JwFireHit hit = JwFireTrace(origin, dir, jitter, pixel * 1.5, fire);
-                clip(hit.cover - 0.004);
+                // Where the ray runs through the box. A direction of exactly 0 must not divide.
+                float3 half3 = float3(length(UNITY_MATRIX_M._m00_m10_m20), length(UNITY_MATRIX_M._m01_m11_m21), length(UNITY_MATRIX_M._m02_m12_m22)) * (0.5 / scale);
+                float3 safe = (dir < 0.0 ? -1.0 : 1.0) * max(abs(dir), 0.00001);
+                float3 first = (-half3 - origin) / safe, second = (half3 - origin) / safe;
+                float3 nearer = min(first, second), further = max(first, second);
+                float from = max(max(max(nearer.x, nearer.y), nearer.z), 0.0), to = min(min(further.x, further.y), further.z);
 
                 float2 uv = GetNormalizedScreenSpaceUV(input.positionCS);
-                float scene = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
-                float metres = hit.at * radius;
-                float eye = metres * dot(dir, -UNITY_MATRIX_V[2].xyz);
-                float alpha = hit.cover * open * saturate((scene - eye) / (radius * 0.08 + 0.3));
-                clip(alpha - 0.004);
+                float scene = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams) / max(dot(dir, -UNITY_MATRIX_V[2].xyz), 0.01) / scale;
+                to = min(to, scene);
+                clip(to - from);
 
-                float3 p = origin + dir * hit.at;
-                float3 up = normalize(p);
-                float2 heat = JwFireHeat(p, hit.surface, 1.0 - abs(dot(up, dir)), fire);
-                float3 light = _JwSunColor * JwFireSun(p, _JwSunDir, fire) + _JwZenith * (0.6 + 0.4 * up.y) + _JwHorizon * 0.2;
-                float3 color = _Soot.rgb * light * JwFireSoot(hit.surface, heat.y) + JwFireColor(heat.x) * _Glow;
-                float3 clear = JwTransmittance(_WorldSpaceCameraPos.y, dir, metres);
-                color = color * clear + JwInscatter(dir) * (1.0 - clear);
-                return half4(color * alpha, alpha);
+                JwFireLight light;
+                light.sunDir = _JwSunDir;
+                light.sun = _JwSunColor;
+                light.sky = _JwZenith;
+                light.ground = _JwHorizon * 0.2;
+                light.soot = _Soot.rgb;
+                light.glow = _Glow;
+                float jitter = frac(52.9829189 * frac(dot(floor(input.positionCS.xy), float2(0.06711056, 0.00583715))));
+                float at;
+                float4 fire = JwFireTrace(origin, dir, from, to, jitter, _Seed, light, at);
+                clip(fire.a - 0.004);
+
+                float3 clear = JwTransmittance(_WorldSpaceCameraPos.y, dir, at * scale);
+                float3 color = fire.rgb * clear + JwInscatter(dir) * (1.0 - clear) * fire.a;
+                return half4(color * open, fire.a * open);
             }
             ENDHLSL
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using JetWars.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -13,6 +14,7 @@ namespace JetWars.Combat
         Column,
         Ring,
         Smoke,
+        Cloud,
         Dust,
         Debris,
         Flames,
@@ -34,6 +36,9 @@ namespace JetWars.Combat
     /// <summary>How the particles of one layer move and change. Everything else comes with each particle.</summary>
     public struct FxLayerSpec
     {
+        /// <summary>Slows the dust ring down (m/s per second); its speed is chosen to match.</summary>
+        public const float RingDrag = 260f;
+
         public int Max;
         public float Gravity;
         /// <summary>Unity takes this off the speed every second, whatever the speed is (m/s per second).</summary>
@@ -61,7 +66,7 @@ namespace JetWars.Combat
                     s.Max = 40; s.Size = Curve(0f, 0.1f, 0.4f, 0.64f, 1f, 1f);
                     break;
                 case FxLayer.Trail: // grows from a jet to a solid white rope, then drifts apart
-                    s.Max = 2600; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
+                    s.Max = 5200; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
                     s.Size = Curve(0f, 0.22f, 0.04f, 0.55f, 0.4f, 0.85f, 1f, 1.4f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
                     break;
                 case FxLayer.Column:
@@ -69,11 +74,12 @@ namespace JetWars.Combat
                     s.Size = Curve(0f, 0.22f, 0.25f, 0.55f, 1f, 1.5f); s.Alpha = Curve(0f, 0f, 0.03f, 1f, 0.6f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Ring: // dust racing outwards along the ground
-                    s.Max = 420; s.Drag = 90f; s.Drift = new Vector3(4f, 1.5f, 1.6f); s.Tiles = 8; s.Cycles = 0.4f;
+                    s.Max = 420; s.Drag = RingDrag; s.Drift = new Vector3(4f, 1.5f, 1.6f); s.Tiles = 8; s.Cycles = 0.4f;
                     s.Size = Curve(0f, 0.25f, 0.25f, 0.8f, 1f, 1.5f); s.Alpha = Curve(0f, 0.9f, 0.3f, 0.75f, 1f, 0f);
                     break;
                 case FxLayer.Smoke:
-                    s.Max = 2200; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                case FxLayer.Cloud: // the same smoke without embers inside
+                    s.Max = layer == FxLayer.Smoke ? 2200 : 900; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.2f, 1f, 2f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Dust: // shoots up, stops, sinks back
@@ -141,6 +147,8 @@ namespace JetWars.Combat
             }
         }
 
+        public int Count(FxLayer layer) => _systems[(int)layer].particleCount;
+
         public void Dispose()
         {
             if (Application.isPlaying) UnityEngine.Object.Destroy(_shard);
@@ -200,6 +208,8 @@ namespace JetWars.Combat
             FxLayerSpec spec = FxLayerSpec.For(layer);
             GameObject go = new GameObject("Fx" + layer);
             go.transform.SetParent(parent, false);
+            // Fire and smoke show in the water, small parts and the bent air do not.
+            if (layer is FxLayer.Shock or FxLayer.Debris or FxLayer.Sparks or FxLayer.Drops or FxLayer.Brands or FxLayer.Ring) go.layer = WaterMirror.UnmirroredLayer;
             ParticleSystem system = go.AddComponent<ParticleSystem>();
             system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 

@@ -122,5 +122,8 @@ Shader "JetWars/JetPaint"
         UsePass "Universal Render Pipeline/Lit/SHADOWCASTER"
         UsePass "Universal Render Pipeline/Lit/DEPTHONLY"
         UsePass "Universal Render Pipeline/Lit/DEPTHNORMALS"
+        // Without its own motion the jet counts as part of the landscape: STP and motion blur then
+        // smear it along the ground rushing past, although it stands almost still in the picture.
+        UsePass "Universal Render Pipeline/Lit/MOTIONVECTORS"
     }
 }

@@ -1,3 +1,4 @@
+using JetWars.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -70,6 +71,7 @@ namespace JetWars.Flight
         private void BuildStreaks()
         {
             _streakSpace = new GameObject("AirStreaks").transform;
+            _streakSpace.gameObject.layer = WaterMirror.UnmirroredLayer;
             _streaks = _streakSpace.gameObject.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = _streaks.main;
             main.playOnAwake = false;

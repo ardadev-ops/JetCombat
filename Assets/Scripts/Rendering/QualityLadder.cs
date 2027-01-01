@@ -8,20 +8,23 @@ namespace JetWars.Rendering
         public readonly bool Ssao;
         public readonly bool MotionBlur;
         public readonly bool Shadows;
+        /// <summary>The second view of the world for the water.</summary>
+        public readonly bool Mirror;
 
-        public QualityDecision(float scale, CloudLevel clouds, bool ssao, bool blur, bool shadows)
+        public QualityDecision(float scale, CloudLevel clouds, bool ssao, bool blur, bool shadows, bool mirror)
         {
             RenderScale = scale;
             Clouds = clouds;
             Ssao = ssao;
             MotionBlur = blur;
             Shadows = shadows;
+            Mirror = mirror;
         }
     }
 
     /// <summary>
     /// Spends the frame budget in order of least visible loss: render scale first (the temporal
-    /// upscaler hides most of it), then motion blur, ambient occlusion, cloud detail and finally
+    /// upscaler hides most of it), then motion blur and reflections in the water, ambient occlusion, cloud detail and finally
     /// sun shadows. Restores quality only after sustained headroom, so the picture does not flicker.
     /// </summary>
     public sealed class QualityLadder
@@ -76,7 +79,8 @@ namespace JetWars.Rendering
             return new QualityDecision(_scale, clouds,
                 ssao: _tier < 2,
                 blur: _tier < 1 && motionBlurAllowed,
-                shadows: _tier < 5);
+                shadows: _tier < 5,
+                mirror: _tier < 1);
         }
     }
 }

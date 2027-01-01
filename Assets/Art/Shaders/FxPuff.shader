@@ -119,7 +119,7 @@ Shader "JetWars/FxPuff"
             // Glowing soot: white-hot over yellow and orange to dark red.
             float3 Glow(float heat)
             {
-                return float3(1.0, 0.36, 0.07) * heat * heat * 0.6 + float3(1.0, 0.82, 0.52) * pow(heat, 9.0);
+                return float3(1.0, 0.36, 0.07) * heat * heat * 0.6 + float3(1.0, 0.66, 0.28) * pow(heat, 9.0);
             }
 
             half4 Frag(Varyings input) : SV_Target

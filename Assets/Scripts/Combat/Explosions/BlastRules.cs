@@ -25,6 +25,12 @@ namespace JetWars.Combat
             return Mathf.Clamp01(power) * Mathf.Pow(near, 1.35f);
         }
 
+        /// <summary>How much further the atomic bomb shakes than every other blast. Divide the distance by it.</summary>
+        public static float ShakeReach(float fireSize)
+        {
+            return Mathf.Clamp(fireSize / 160f, 1f, 3f);
+        }
+
         /// <summary>
         /// How much a blast dazzles, 0..1: the share of the picture the fire takes up, less so when it
         /// is off to the side. "facing" is the cosine between view and blast.

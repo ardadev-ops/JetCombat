@@ -13,9 +13,10 @@ namespace JetWars.Flight
     /// - C: toggle bank assist / direct manual roll control
     /// - Shift: afterburner, X: airbrake, C: roll-style toggle, R: reset, I: invert pitch
     /// - Left mouse button: fire, right mouse button: aim, Space / F / middle mouse button: missile
+    /// - B: atomic bomb
     /// Throttle is automatic (spools up to 100%).
     /// Gamepad: left stick pitch/roll, right stick X yaw, D-pad left/right roll,
-    /// RT fire, LT aim, A missile, RB afterburner, B airbrake, LB roll-style toggle, Start reset.
+    /// RT fire, LT aim, A missile, Y atomic bomb, RB afterburner, B airbrake, LB roll-style toggle, Start reset.
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-100)] // read input before anything uses it
@@ -63,13 +64,21 @@ namespace JetWars.Flight
         private float _keyPitch;
         private float _keyRoll;
         private float _pendingRollRequest;
-        private bool _pendingMissile;
+        private bool _pendingMissile, _pendingBomb;
 
         /// <summary>True once per missile button press.</summary>
         public bool ConsumeMissileRequest()
         {
             bool request = _pendingMissile;
             _pendingMissile = false;
+            return request;
+        }
+
+        /// <summary>True once per bomb button press.</summary>
+        public bool ConsumeBombRequest()
+        {
+            bool request = _pendingBomb;
+            _pendingBomb = false;
             return request;
         }
 
@@ -124,6 +133,7 @@ namespace JetWars.Flight
             bool reset = false;
             bool invertPressed = false;
             bool rollModePressed = false;
+            _pendingBomb = false;
             _pendingMissile = false; // a press only counts in its own frame
             float keyPitch = 0f;
             float keyRoll = 0f;
@@ -143,6 +153,7 @@ namespace JetWars.Flight
 
                 if (kb.rKey.wasPressedThisFrame) reset = true;
                 if (kb.spaceKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame) _pendingMissile = true;
+                if (kb.bKey.wasPressedThisFrame) _pendingBomb = true;
                 if (kb.iKey.wasPressedThisFrame) invertPressed = true;
                 if (kb.cKey.wasPressedThisFrame) rollModePressed = true;
 
@@ -184,6 +195,7 @@ namespace JetWars.Flight
                 afterburner |= gp.rightShoulder.isPressed;
                 airbrake |= gp.bButton.isPressed;
                 if (gp.aButton.wasPressedThisFrame) _pendingMissile = true;
+                if (gp.yButton.wasPressedThisFrame) _pendingBomb = true;
                 if (gp.leftShoulder.wasPressedThisFrame) rollModePressed = true;
 
                 if (gp.dpad.left.wasPressedThisFrame) _pendingRollRequest = -1f;

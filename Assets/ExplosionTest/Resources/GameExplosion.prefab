@@ -1,0 +1,524 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7181830645057898787
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3177700059398849751}
+  - component: {fileID: 2291532859640452085}
+  - component: {fileID: 5572413366179878767}
+  m_Layer: 0
+  m_Name: GameExplosion
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3177700059398849751
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7181830645057898787}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2291532859640452085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7181830645057898787}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 774017084a7a7c52caaf3765ca4d041f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.SimulatedBlast
+  volumes:
+  - name: Ball
+    data: {fileID: 4900000, guid: d97981631148c333d08f9a16d50d62c3, type: 3}
+    material: {fileID: 2100000, guid: 61a5f575cefc32d02a7365528daaf2d9, type: 2}
+    frames: 40
+    columns: 7
+    rows: 6
+    fine: {x: 96, y: 112, z: 96}
+    coarse: {x: 32, y: 37, z: 32}
+    seconds: 8.257712
+    crowding: 1.7
+    loop: 0
+    thick: 2.2421875
+    speed: 25.130209
+    middle: 0
+    half:
+    - 20.085812
+    - 20.845438
+    - 21.605062
+    - 23.124313
+    - 25.403187
+    - 27.682062
+    - 29.960938
+    - 31.480188
+    - 33.759064
+    - 36.037937
+    - 38.31681
+    - 40.595688
+    - 43.634186
+    - 45.913063
+    - 48.191936
+    - 49.71119
+    - 51.23044
+    - 52.749687
+    - 54.268936
+    - 55.78819
+    - 56.547813
+    - 58.067062
+    - 58.826687
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    - 59
+    top:
+    - 46.866898
+    - 48.639355
+    - 50.41181
+    - 53.95673
+    - 59.274105
+    - 64.59148
+    - 69.90885
+    - 73.45377
+    - 78.77115
+    - 84.088524
+    - 89.4059
+    - 94.723274
+    - 101.8131
+    - 107.13048
+    - 112.44785
+    - 115.99277
+    - 119.53769
+    - 123.0826
+    - 126.62752
+    - 130.17244
+    - 131.9449
+    - 135.4898
+    - 137.26227
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+    - 137.66667
+  - name: Flames
+    data: {fileID: 4900000, guid: 31b9fca9323414b121c81831d39832a1, type: 3}
+    material: {fileID: 2100000, guid: 15cdb61319b0a30049aa334ee693b43a, type: 2}
+    frames: 32
+    columns: 6
+    rows: 6
+    fine: {x: 64, y: 84, z: 64}
+    coarse: {x: 32, y: 42, z: 32}
+    seconds: 2.6
+    crowding: 1
+    loop: 1
+    thick: 0.27685547
+    speed: 44.4375
+    middle: 0
+    half:
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    - 13.5
+    top:
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+    - 35.4375
+  - name: Tower
+    data: {fileID: 4900000, guid: f40ccfb5d9e062d3e7393a16cf75e74a, type: 3}
+    material: {fileID: 2100000, guid: 66778c607382220bbb977134c9a6f01c, type: 2}
+    frames: 32
+    columns: 6
+    rows: 6
+    fine: {x: 64, y: 128, z: 64}
+    coarse: {x: 32, y: 64, z: 32}
+    seconds: 6.50032
+    crowding: 1
+    loop: 1
+    thick: 1.2841797
+    speed: 26.03125
+    middle: 0
+    half:
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    - 36
+    top:
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+    - 144
+  - name: Soil
+    data: {fileID: 4900000, guid: 10481de5ba3f124a11cbca9149f5b2f4, type: 3}
+    material: {fileID: 2100000, guid: a831891de2c13a7b99a007d19aa56358, type: 2}
+    frames: 36
+    columns: 6
+    rows: 6
+    fine: {x: 80, y: 80, z: 80}
+    coarse: {x: 40, y: 40, z: 40}
+    seconds: 4.1301947
+    crowding: 1.5
+    loop: 0
+    thick: 3
+    speed: 33.53125
+    middle: 0
+    half:
+    - 9.296875
+    - 9.296875
+    - 9.296875
+    - 10.584375
+    - 12.515625
+    - 14.446875
+    - 16.378124
+    - 18.309376
+    - 20.240625
+    - 22.815624
+    - 24.746876
+    - 26.678125
+    - 27.965626
+    - 29.896875
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    - 30
+    top:
+    - 18.59375
+    - 18.59375
+    - 18.59375
+    - 21.16875
+    - 25.03125
+    - 28.89375
+    - 32.75625
+    - 36.61875
+    - 40.48125
+    - 45.63125
+    - 49.49375
+    - 53.35625
+    - 55.93125
+    - 59.79375
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+    - 60
+  - name: Air
+    data: {fileID: 4900000, guid: a59e641cb694f5fdbb7944c098a44574, type: 3}
+    material: {fileID: 2100000, guid: e57f31bc44ebea5b3acc817db260adf6, type: 2}
+    frames: 40
+    columns: 7
+    rows: 6
+    fine: {x: 96, y: 96, z: 96}
+    coarse: {x: 32, y: 32, z: 32}
+    seconds: 8.257712
+    crowding: 1.7
+    loop: 0
+    thick: 1.9599609
+    speed: 29.192709
+    middle: 0.5
+    half:
+    - 14.086193
+    - 14.893806
+    - 16.567556
+    - 18.182785
+    - 20.605625
+    - 23.028465
+    - 25.451307
+    - 27.874147
+    - 30.29699
+    - 31.912216
+    - 33.527443
+    - 35.14267
+    - 35.950283
+    - 36.757896
+    - 38.3146
+    - 39.122215
+    - 40.737442
+    - 41.545055
+    - 42.35267
+    - 43.160286
+    - 44.775513
+    - 45.583126
+    - 46.39074
+    - 48.005966
+    - 48.81358
+    - 49.621193
+    - 50.428806
+    - 52.044033
+    - 52.851646
+    - 53.65926
+    - 54.466873
+    - 55.27449
+    - 56.082104
+    - 56.889717
+    - 57.69733
+    - 58.504944
+    - 59.312557
+    - 60.869263
+    - 61.676876
+    - 62.48449
+    top:
+    - 28.172386
+    - 29.787613
+    - 33.135113
+    - 36.36557
+    - 41.21125
+    - 46.05693
+    - 50.902615
+    - 55.748295
+    - 60.59398
+    - 63.824432
+    - 67.054886
+    - 70.28534
+    - 71.900566
+    - 73.51579
+    - 76.6292
+    - 78.24443
+    - 81.474884
+    - 83.09011
+    - 84.70534
+    - 86.32057
+    - 89.551025
+    - 91.16625
+    - 92.78148
+    - 96.01193
+    - 97.62716
+    - 99.242386
+    - 100.85761
+    - 104.088066
+    - 105.70329
+    - 107.31852
+    - 108.93375
+    - 110.54898
+    - 112.16421
+    - 113.779434
+    - 115.39466
+    - 117.00989
+    - 118.625114
+    - 121.738525
+    - 123.35375
+    - 124.96898
+  detail: {fileID: 4900000, guid: f18e79b74accc87b14370a8152f85129, type: 3}
+  sheets:
+  - material: {fileID: 2100000, guid: 920b02dd6b57b6f9595731fa49387c57, type: 2}
+    frames: 36
+    seconds: 5.5
+    crowding: 1.7
+    loop: 0
+    metres: {x: 34, y: 34}
+  ember: {fileID: 2100000, guid: 98703d9b4607b2ce9973696e7f54eecc, type: 2}
+  spark: {fileID: 2100000, guid: e106fc13daeb0f63a8302cedd7fc81d7, type: 2}
+  scorch: {fileID: 2100000, guid: 0e31c35b174b568be8a42550082c6f4c, type: 2}
+  scorchBox: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  ownLight: 0
+  size: 1
+  burnSeconds: 40
+  soilTint: {r: 0.46, g: 0.32, b: 0.2, a: 1}
+  dustTint: {r: 0.5, g: 0.39, b: 0.28, a: 1}
+  flashIntensity: 30000
+--- !u!114 &5572413366179878767
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7181830645057898787}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6509ea6703915abba5aae239d418027e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.GameExplosions
+  fullQuality: 3
+  allowedSlowdown: 1.5
+  enoughMs: 11
+  plasterTint: {r: 1.35, g: 1.3, b: 1.2, a: 1}
+  sprayTint: {r: 2.5, g: 2.6, b: 2.7, a: 1}
+  sprayRingTint: {r: 1.5, g: 1.55, b: 1.6, a: 1}

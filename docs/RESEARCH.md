@@ -456,3 +456,85 @@ Zusätzlich begrenzt: `HeatHaze.shader` an derselben Stelle und der Himmel genau
 | 6. Bäume, Staub | Physik je Baum (zu teuer), Vertex-Shader | Vertex-Shader: Stämme fallen vom Zentrum weg, weiter außen biegen sie sich mit der Druckwelle. Autos kommen in Stufe 2. |
 
 Übernommen wurde nur das Prinzip, kein fremder Code und keine fremden Dateien.
+
+# Spielzeug-Look, Schritt 1: Feuerball, Druckwelle, Bildfehler (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [Inigo Quilez: smooth minimum](https://iquilezles.org/articles/smin/): verschmilzt mehrere Formen weich zu einer. Derselbe Mischwert blendet auch Farbe und Alter.
+- **Mit Code:** [webgpu-volumetric-explosion](https://github.com/makieew/webgpu-volumetric-explosion) (`EAMRenderer.wgsl`) mit [Aufsatz der Universität Ljubljana](https://lgm.fri.uni-lj.si/wp-content/uploads/2025/09/244517635.pdf): Dichte und Hitze getrennt, Rauschen in beiden, Farbe über einen Verlauf, Strahl sammelt Farbe und Deckung. Ich habe keine Lizenzdatei gefunden, deshalb kein Code daraus.
+- **Mit Code:** [wallisc: Volumetric Rendering Part 2](https://wallisc.github.io/rendering/2020/05/02/Volumetric-Rendering-Part-2.html): große Schritte bis zur Form, darin kleine Schritte mit Beer-Lambert, Dichte wächst mit der Tiefe.
+- [Unity 6000.7: RenderMeshInstanced](https://docs.unity.com/en-us/engine/6000.7/script-reference/unityengine/graphics/rendermeshinstanced): zeichnet „für das aktuelle Bild“.
+- [Wikipedia: Condensation cloud](https://en.wikipedia.org/wiki/Condensation_cloud): Weißer Nebel entsteht nur in feuchter Luft und nur kurz.
+- Fotos zum Vergleich, nicht im Projekt: [Wall of Fire, US Navy](https://commons.wikimedia.org/wiki/File:US_Navy_021026-N-0000G-020_Wall_of_Fire_pyrotechnic_demonstration.jpg) und [Simulated Napalm Airstrike](https://commons.wikimedia.org/wiki/File:Simulated_Napalm_Airstrike.jpg) (beide gemeinfrei), [Avalon](https://commons.wikimedia.org/wiki/File:Avalon_explosion_at_air_show-1_(8526559324).jpg) (CC BY-SA 2.0).
+
+## Wahl
+| Problem | Wahl und Grund |
+|---|---|
+| Braune Seile | Im Play Mode nicht vorhanden. Rechnen und Zeichnen getrennt, das Werkzeug zeichnet die Brocken als ein festes Netz. |
+| Einzelne Kugeln | Alle Bälle einer Explosion in einem Kasten, verschmolzen mit `smin` (eigene Umsetzung der Formel). |
+| Lava | Erst überall Weiß bis Orange, dann Ruß außen und Glut in den Fugen, wie auf den Fotos. Rand als Gas statt als Schnittkante. |
+| Glaskugel | Fast nur Verzerrung. Nebel in Fetzen und nach einem Bruchteil der Zeit weg. |
+
+# Spielzeug-Look, Schritt 2: Licht, Schatten, Farbe (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [Inigo Quilez: Fog](https://iquilezles.org/articles/fog/): Dunst hat zwei Teile, Abschwächung und zugefügtes Licht, je Farbkanal eigene Werte.
+- **Mit Code:** `LutBuilderHdr.shader` und `ColorUtils.cs` aus dem installierten URP 17.7: Reihenfolge der Farbkorrektur. Die vierte Zahl der Farbräder ist zusätzliche Helligkeit, kein Alpha.
+- [Unity: Shadow cascades](https://docs.unity3d.com/6000.3/Documentation/Manual/shadow-cascades.html): Stufen helfen gegen grobe Schatten nahe der Kamera.
+- [Unity 6000.7: Shadows Midtones Highlights](https://docs.unity3d.com/Manual/urp/Post-Processing-Shadows-Midtones-Highlights.html): Schatten und Lichter getrennt färben.
+
+## Wahl
+| Thema | Wahl und Grund |
+|---|---|
+| Schatten | 7000 m, nahe Stufen unverändert. Nur die letzte wird gröber. |
+| Dunst | Strecke `d² / (d + 3000)`: 3 km zählen wie 1,5 km, 20 km wie 17,4 km. Ohne Kante, anders als der alte Abzug von 250 m. |
+| Farbstimmung | `Shadows Midtones Highlights` statt `Split Toning`, weil es linear rechnet und die Helligkeit bleibt. |
+| Wiesen | etwas weniger Sättigung nur im Grün, über `Hue vs Sat`. |
+
+# Spielzeug-Look, Schritt 3: Sonnenstrahlen (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [CristianQiu: Unity-URP-Volumetric-Light](https://github.com/CristianQiu/Unity-URP-Volumetric-Light) (MIT), `VolumetricFog.hlsl` und `DepthAwareUpsample.hlsl`: versetzter Start je Pixel, Schattenkarte je Schritt, Hochrechnen nach Tiefe. Nebel nur bis zu einer festen Entfernung.
+- **Mit Code:** [Alexandre Pestana: Volumetric Lights](https://www.alexandre-pestana.com/volumetric-lights/): wenige Schritte, 4 × 4 geordneter Versatz, Glätten und Hochrechnen mit Tiefe.
+- [GPU Gems 3, Kapitel 13](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process): Strahlen als reiner Bildeffekt. Sie flackern, sobald Hindernisse den Bildrand kreuzen.
+
+## Wahl
+| Thema | Wahl und Grund |
+|---|---|
+| Verfahren | Schritte durch unseren Dunst statt Bildeffekt: kein Flackern am Bildrand. Keine zweite Nebelschicht, kein fremder Code. |
+| Wolkenschatten | Karte mit 512 × 512 Punkten für 48 km, jedes Bild neu aus den echten Wolken. Ein Zugriff je Schritt. Wolken gelten als dünne Schicht mit Löchern, deshalb zeigen Strahlen immer zur Sonne. |
+| Auflösung | ein Viertel, 24 / 18 / 12 Schritte nach Wolkenqualität, fester Versatz im 4 × 4-Block, der danach genau gemittelt wird |
+| Dichte Decke | zählt bei Bedeckt und Sturm als dünner, sonst käme kein Strahl durch |
+
+# Spielzeug-Look, Schritt 4: Spiegelung im Wasser (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [Boat Attack, `PlanarReflections.cs`](https://github.com/Verasl/BoatAttack/blob/master/Packages/com.verasl.water-system/Scripts/Rendering/PlanarReflections.cs): zweite Kamera in `beginCameraRendering`, kleineres Bild, keine Schatten, gröbere LODs. Nutzt noch das veraltete `RenderSingleCamera`.
+- **Mit Code:** [Unity-Handbuch: Render Requests in URP](https://docs.unity3d.com/6000.5/Documentation/Manual/urp/User-Render-Requests.html): heutiger Weg über `SingleCameraRequest` und `SubmitRenderRequest`.
+- **Mit Code:** URP-Quelltext dieser Unity-Version: `UniversalRenderPipeline.cs` (Kameras vom Typ `Reflection` ohne `render scale`) und `ScreenSpaceReflectionRendererFeature` (Screen Space Reflection ist fertig dabei).
+- [Steven Cannavan: URP_ScreenSpacePlanarReflections](https://github.com/Steven-Cannavan/URP_ScreenSpacePlanarReflections), nur die Beschreibung: Spiegelung aus dem fertigen Bild, mit Lücken, die weichgezeichnet werden müssen.
+
+Die Threads im Unity-Forum ließen sich nicht automatisch öffnen und sind nur aus Suchergebnissen bekannt.
+
+## Wahl
+| Thema | Wahl und Grund |
+|---|---|
+| Verfahren | Spiegelkamera. Screen Space Reflection ist billiger, zeigt aber nur, was im Bild ist: Türme über dem Bildrand fehlen. Getestet nur für feste Dinge (`OpaquesOnly`), nicht mit Explosionen. |
+| Kamera | echte Kamera unter dem Wasser statt Spiegelmatrix, Dreiecke behalten ihre Vorderseite |
+| Himmel | bleibt im Spiegelbild leer, der Wasser-Shader rechnet ihn wie bisher |
+| Wellen | verschieben das Spiegelbild, vier Abtastungen ziehen es nach oben auseinander |
+
+# Spielzeug-Look, Schritt 5: Stadt und Oberflächen (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [Ben Golus: Pristine Grid](https://gist.github.com/bgolus/d49651f52b1dcf82f70421ba922ed064): Linien, die feiner als ein Pixel werden, gehen in ihren Durchschnitt über.
+- [Muñoz u. a. 2015: Far-LoD](https://diglib7.eg.org/bitstream/handle/10.2312/udmv20151341/001-006.pdf): Anteil des freien Himmels in großen Städten, aus den Dächern ringsum je Rasterzelle.
+- **Mit Code:** Quelltext von URP/Core dieser Unity-Version, `CommonMaterial.hlsl`: `GeometricNormalFiltering` nimmt Glanz zurück, wo sich die Fläche im Pixel stark krümmt.
+- [Google Filament](https://github.com/google/filament), `surface_shading_lit.fs`: nur der Aufruf derselben Technik, nicht ihre Umsetzung.
+
+## Wahl
+| Thema | Wahl und Grund |
+|---|---|
+| Zickzack | gröbere Mip-Stufe ab 4,5 Pixel je Stockwerk, keine zusätzlichen Texturzugriffe |
+| Straßenschluchten | Dachhöhe und Abstand je Eckpunkt, Formel je Pixel. Wände müssen dafür nicht unterteilt werden. |
+| Oberflächen | selbst gemalt statt Fotos von ambientCG: passt zu den vorhandenen Fassaden, keine fremden Dateien |

@@ -15,6 +15,7 @@ float4 _JwHaze;         // density per metre, height falloff in metres, strength
 float4 _JwCloud;        // bottom, top, coverage 0..1, density
 float4 _JwWind;         // offset in metres (x, z), unused, unused
 float _JwAir;           // strength of the blue scattering of clean air, 1 = Earth
+float4 _JwShafts;       // strength of the sunbeams, how much shaded air darkens, how dense clouds count, unused
 float4 _JwCloudQuality; // steps, step size factor, farthest distance (m), detail distance (m)
 
 #define JW_PI 3.14159265
@@ -53,7 +54,8 @@ float JwAirMass(float cameraHeight, float rise, float distance, float falloff)
 /// low grey haze from dust and moisture, and clean air up to great heights that scatters blue.
 float3 JwTransmittance(float cameraHeight, float3 dir, float distance)
 {
-    float far = max(distance - 250.0, 0.0);
+    // Clear close by, dense far off: 3 km count as 1.5 km, 20 km as 17 km.
+    float far = distance * distance / (distance + 3000.0);
     float haze = _JwHaze.x * JwAirMass(cameraHeight, dir.y, far, _JwHaze.y);
     float air = JwAirMass(cameraHeight, dir.y, far, 8000.0);
     float3 depth = haze * float3(0.92, 1.0, 1.10) + air * _JwAir * float3(5.8, 13.5, 33.1) / 1000000.0;
@@ -192,6 +194,48 @@ float4 JwClouds(float3 origin, float3 dir, float sceneDistance, float jitter)
     clear *= 1.0 - JwRemap(distance, farthest * 0.62, farthest);
     light = light * clear + JwInscatter(dir) * (1.0 - clear) * (1.0 - through);
     return float4(light, through);
+}
+
+// ------------------------------------------------------------------ sunbeams
+
+#define JW_SHEET_SIZE 48000.0   // metres covered by the map of cloud shadows
+#define JW_SHEET_PIXELS 512.0
+#define JW_SHAFT_REACH 16000.0  // farther away single beams can no longer be told apart
+
+/// Height at which the clouds are treated as one thin sheet with holes. Beams then always point at the sun.
+float JwSheetHeight()
+{
+    return lerp(_JwCloud.x, _JwCloud.y, 0.15);
+}
+
+/// Where the sunlight that reaches p came through the cloud sheet.
+float2 JwSheetPoint(float3 p)
+{
+    return p.xz + _JwSunDir.xz / max(_JwSunDir.y, 0.05) * max(JwSheetHeight() - p.y, 0.0);
+}
+
+/// Middle of the map. Moves in whole pixels, otherwise the beams would crawl in flight.
+float2 JwSheetCentre(float3 camera)
+{
+    float pixel = JW_SHEET_SIZE / JW_SHEET_PIXELS;
+    return floor(JwSheetPoint(camera) / pixel) * pixel;
+}
+
+/// Sunlight that gets through the clouds above one point of the sheet (0..1).
+float JwSheetLight(float2 at)
+{
+    float height = _JwCloud.y - _JwCloud.x, depth = 0.0;
+    for (int i = 0; i < 6; i++)
+        depth += JwCloudDensity(float3(at.x, _JwCloud.x + height * (i + 0.5) / 6.0, at.y), false);
+    return exp(-depth * height / 6.0 * _JwCloud.w * _JwShafts.z);
+}
+
+/// Metres of a view ray in which beams are searched: up to the ground or the underside of the clouds.
+float JwShaftLength(float3 origin, float3 dir, float distance)
+{
+    float far = min(distance, JW_SHAFT_REACH);
+    if (origin.y < _JwCloud.x && dir.y > 0.0001) far = min(far, (_JwCloud.x - origin.y) / dir.y);
+    return far;
 }
 
 /// Thin ice clouds far above everything (0..1).

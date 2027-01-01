@@ -15,6 +15,7 @@ namespace JetWars.EditorTools
         private const string OutputFolder = "Logs/DesignShots";
         private const int Width = 1920;
         private const int Height = 1080;
+        private const int Samples = 4;
 
         [MenuItem("JetWars/Capture Design Screenshots")]
         public static void Capture()
@@ -28,6 +29,7 @@ namespace JetWars.EditorTools
             }
 
             Directory.CreateDirectory(OutputFolder);
+            ShotFiles.Archive(OutputFolder);
             Vector3 p = jet.transform.position;
 
             // Building the scene replaces the cloud textures; hand the new ones to the shaders.
@@ -39,9 +41,20 @@ namespace JetWars.EditorTools
             // A temporary copy keeps the scene camera (and the scene's dirty state) untouched.
             GameObject copy = Object.Instantiate(source.gameObject);
             copy.hideFlags = HideFlags.HideAndDontSave;
+            Camera cam = copy.GetComponent<Camera>();
+            // The first picture creates the pipeline; before that the upscaler cannot be switched.
+            Render(cam, "1_chase", source.transform.position, source.transform.position + source.transform.forward, 66f);
+            // STP needs many frames in a row, which a single picture does not have. Without them its low
+            // resolution and sharper textures turn rows of windows into zigzag patterns. Full resolution
+            // with MSAA comes closest to the finished picture in the game.
+            PipelineSwitches switches = new PipelineSwitches();
+            bool temporal = PipelineSwitches.TemporalUpscaling;
             try
             {
-                Camera cam = copy.GetComponent<Camera>();
+                PipelineSwitches.TemporalUpscaling = false;
+                switches.RenderScale = 1f;
+                switches.Msaa = Samples;
+                ShotFiles.Begin(OutputFolder); // without the trial picture above
                 Render(cam, "1_chase", source.transform.position, source.transform.position + source.transform.forward, 66f);
                 Render(cam, "2_jet_rear", p + new Vector3(9f, 5f, -13f), p, 45f);
                 Render(cam, "3_jet_front", p + new Vector3(-10f, 3f, 13f), p, 45f);
@@ -56,6 +69,9 @@ namespace JetWars.EditorTools
                 Render(cam, "13_country", new Vector3(3000f, 420f, -2000f), new Vector3(1700f, 60f, -1350f), 65f);
                 Render(cam, "14_hills", new Vector3(-3900f, 520f, -1700f), new Vector3(-2400f, 60f, -2500f), 65f);
                 Render(cam, "9_gate", new Vector3(60f, 260f, -2000f), new Vector3(0f, 230f, -1400f), 60f);
+
+                // 30 m above the harbour: what the water shows of the skyline.
+                Render(cam, "28_water_low", new Vector3(-1100f, 29f, -1400f), new Vector3(-1900f, 60f, -200f), 60f);
 
                 Render(cam, "15_clouds", new Vector3(-500f, 2300f, -3300f), new Vector3(600f, 2150f, 1500f), 65f);
                 Render(cam, "16_sun", p + new Vector3(-13f, 1f, -9f), p + new Vector3(4f, 2f, 0f), 60f);
@@ -91,16 +107,25 @@ namespace JetWars.EditorTools
                     }
                 }
 
-                // The same view in every other weather.
+                // The same view in every other weather, and for each one a low view towards the sun.
                 if (weather != null)
                 {
                     int before = weather.Current;
+                    Beams();
                     for (int i = 1; i < weather.Count; i++)
                     {
                         weather.Show(before + i);
                         Render(cam, "weather_" + weather.WeatherName, source.transform.position, source.transform.position + source.transform.forward, 66f);
+                        Beams();
                     }
                     weather.Show(before);
+
+                    void Beams()
+                    {
+                        Vector3 eye = new Vector3(-300f, 420f, -2600f), toSun = -RenderSettings.sun.transform.forward;
+                        toSun.y = 0.06f;
+                        Render(cam, "29_beams_" + weather.WeatherName, eye, eye + toSun, 66f);
+                    }
                 }
 
                 ExplosionShots.Capture((name, position, lookAt, fov) => Render(cam, name, position, lookAt, fov));
@@ -115,6 +140,9 @@ namespace JetWars.EditorTools
             }
             finally
             {
+                // The pipeline is a shared asset; leave it as it was.
+                switches.Restore();
+                PipelineSwitches.TemporalUpscaling = temporal;
                 Object.DestroyImmediate(copy);
             }
 
@@ -126,7 +154,7 @@ namespace JetWars.EditorTools
             cam.transform.SetPositionAndRotation(position, Quaternion.LookRotation(lookAt - position));
             cam.fieldOfView = fov;
 
-            RenderTexture rt = new RenderTexture(Width, Height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; // as in the game
+            RenderTexture rt = new RenderTexture(Width, Height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = Samples };
             Texture2D image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture previous = RenderTexture.active;
             try
@@ -136,6 +164,7 @@ namespace JetWars.EditorTools
                 RenderTexture.active = rt;
                 image.ReadPixels(new Rect(0f, 0f, Width, Height), 0, 0);
                 image.Apply();
+                ShotFiles.Measure(OutputFolder, name, image);
                 File.WriteAllBytes(Path.Combine(OutputFolder, name + ".png"), image.EncodeToPNG());
             }
             finally

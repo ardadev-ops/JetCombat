@@ -13,6 +13,7 @@ namespace JetWars.Combat
         WreckCrash,
         PlayerJet,
         Water,
+        Atomic,
     }
 
     /// <summary>One explosion, told to everyone who reacts to it: sound, camera, gamepad.</summary>

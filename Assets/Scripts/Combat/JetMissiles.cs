@@ -6,12 +6,6 @@ using UnityEngine.Rendering;
 
 namespace JetWars.Combat
 {
-    /// <summary>
-    /// Heat-seeking missiles: keep a drone near the reticle until the seeker has locked, then fire.
-    /// A missile drops off the wing, lights its motor, burns for a few seconds and then coasts on,
-    /// slowing down. Its turns are limited by load, so they get wider with speed.
-    /// Two rails reload independently. All objects are pooled.
-    /// </summary>
     [RequireComponent(typeof(JetInputReader))]
     public sealed class JetMissiles : MonoBehaviour
     {
@@ -20,6 +14,8 @@ namespace JetWars.Combat
         [Tooltip("Set in the scene by the builder; the prefab cannot point into the scene.")]
         [SerializeField] private ExplosionDirector explosions;
         [SerializeField] private MissileAudio motorSound;
+        [Tooltip("The missiles on the jet, in the order of the rails.")]
+        [SerializeField] private GameObject[] racks;
         [SerializeField] private Material bodyMaterial;
         [SerializeField] private Material smokeMaterial;
         [SerializeField] private Material flameMaterial;
@@ -32,7 +28,7 @@ namespace JetWars.Combat
 
         [Header("Missile")]
         [SerializeField, Min(0.1f)] private float reloadTime = 5f;
-        [SerializeField, Min(0f)] private float damage = 150f;
+        [SerializeField, Min(0f)] private float damage = 550f;
         [Tooltip("Top speed on top of the jet's speed at launch (m/s).")]
         [SerializeField] private float extraSpeed = 480f;
         [SerializeField] private float acceleration = 300f;
@@ -48,10 +44,16 @@ namespace JetWars.Combat
         [SerializeField] private float proximityRadius = 14f;
         [SerializeField] private float lifeTime = 9f;
 
-        private const int Rails = 2;
-        private const int PoolSize = 6;
+        private const int Rails = 6;
+        // Three salvos can be in the air or still smoking at once.
+        private const int PoolSize = Rails * 3;
         private const float TrailSeconds = 1.4f;
-        private static readonly Vector3[] RailPositions = { new Vector3(-3.4f, -0.9f, 0f), new Vector3(3.4f, -0.9f, 0f) };
+        /// <summary>Where the missiles hang: wing tips, outer and inner pylons, left and right in turn.</summary>
+        public static readonly Vector3[] RailPositions =
+        {
+            new Vector3(-5.84f, -0.24f, -1.85f), new Vector3(5.84f, -0.24f, -1.85f), new Vector3(-3.75f, -0.655f, -1.45f),
+            new Vector3(3.75f, -0.655f, -1.45f), new Vector3(-2.55f, -0.60f, -0.70f), new Vector3(2.55f, -0.60f, -0.70f),
+        };
 
         public PracticeTarget Target { get; private set; }
         /// <summary>Seeker progress 0..1; 1 = locked.</summary>
@@ -180,6 +182,11 @@ namespace JetWars.Combat
         /// <summary>LateUpdate, so the missiles chase positions the drones have already moved to.</summary>
         private void LateUpdate()
         {
+            for (int i = 0; racks != null && i < racks.Length && i < Rails; i++)
+            {
+                bool ready = Time.time >= _readyAt[i];
+                if (racks[i] != null && racks[i].activeSelf != ready) racks[i].SetActive(ready);
+            }
             for (int i = 0; i < _pool.Length; i++)
             {
                 Missile missile = _pool[i];

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using JetWars.Ports.Jolt;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -70,7 +71,38 @@ namespace JetWars.Combat
         {
             _time = Mathf.Min(_time + dt, MostSteps * StepTime);
             for (; _time >= StepTime; _time -= StepTime) Advance();
-            Draw();
+        }
+
+        /// <summary>
+        /// Shows the lumps in the next picture. Call it once per frame: every call stays in Unity's
+        /// queue until the frame ends, so calling it per step would draw each lump along its whole path.
+        /// </summary>
+        public void Draw()
+        {
+            if (_material == null) return;
+            RenderParams how = new RenderParams(_material)
+            {
+                shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(Vector3.zero, Vector3.one * 20000f),
+            };
+            for (int kind = 0; kind < Kinds; kind++)
+            {
+                int count = 0;
+                for (int i = kind; i < Most; i += Kinds) if (_pieces[i].Alive) _places[count++] = Place(i);
+                if (count > 0) Graphics.RenderMeshInstanced(how, _meshes[kind], 0, _places, count);
+            }
+        }
+
+        /// <summary>
+        /// All lumps where they are now as one mesh, for tools outside Play mode. There no frame ends
+        /// between two pictures, so <see cref="Draw"/> would show the lumps of earlier pictures too.
+        /// </summary>
+        public Material Freeze(Mesh into)
+        {
+            into.Clear();
+            List<CombineInstance> parts = new List<CombineInstance>();
+            for (int i = 0; i < Most; i++) if (_pieces[i].Alive) parts.Add(new CombineInstance { mesh = _meshes[i % Kinds], transform = Place(i) });
+            into.CombineMeshes(parts.ToArray(), true, true);
+            return _material;
         }
 
         public void Dispose()
@@ -133,22 +165,9 @@ namespace JetWars.Combat
             }
         }
 
-        private void Draw()
+        private Matrix4x4 Place(int i)
         {
-            if (_material == null) return;
-            RenderParams how = new RenderParams(_material)
-            {
-                shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(Vector3.zero, Vector3.one * 20000f),
-            };
-            for (int kind = 0; kind < Kinds; kind++)
-            {
-                int count = 0;
-                for (int i = kind; i < Most; i += Kinds)
-                {
-                    if (_pieces[i].Alive) _places[count++] = Matrix4x4.TRS(_bodies[i].Position, _bodies[i].Rotation, _bodies[i].HalfSize);
-                }
-                if (count > 0) Graphics.RenderMeshInstanced(how, _meshes[kind], 0, _places, count);
-            }
+            return Matrix4x4.TRS(_bodies[i].Position, _bodies[i].Rotation, _bodies[i].HalfSize);
         }
 
         /// <summary>A box from -1 to 1 with broken corners. Every face has its own points, so edges stay sharp.</summary>

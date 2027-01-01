@@ -65,7 +65,7 @@ namespace JetWars.Combat
             {
                 // Dense at the rim of the crater, thinner further out; most pieces are small.
                 float far = radius * Mathf.Lerp(0.12f, 0.95f, Mathf.Pow(Random.value, 1.6f));
-                float size = Mathf.Lerp(0.9f, radius * 0.055f, Mathf.Pow(Random.value, 3f));
+                float size = Mathf.Lerp(0.9f, Mathf.Min(radius * 0.055f, 11f), Mathf.Pow(Random.value, 3f));
                 bool found = Ground(centre, far, radius, out Vector3 foot, out Vector3 _);
                 PlaceLump(points, i * LumpPoints, foot, found ? size : 0f);
             }

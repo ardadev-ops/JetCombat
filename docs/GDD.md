@@ -20,15 +20,16 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 - An Hügeln und Bergen zerschellt der Jet, durch Gebäude fliegt er noch hindurch.
 
 ## Waffen
-| | Kanone | Lenkrakete |
-|---|---|---|
-| Taste | linke Maustaste | Leertaste, `F`, mittlere Maustaste |
-| Schaden | 4,7 pro Treffer, 60 Schuss/s | 150 |
-| Grenze | überhitzt | 2 geladen, je 5 s Nachladen |
-| Ziel | Zielhilfe bis 7° | Ziel 0,9 s im Blick halten |
+| | Kanone | Lenkrakete | Atombombe |
+|---|---|---|---|
+| Taste | linke Maustaste | Leertaste, `F`, mittlere Maustaste | `B`, Gamepad `Y` |
+| Schaden | 4,7 pro Treffer, 60 Schuss/s | 550 | zerstört jede Drohne bis 1600 m |
+| Grenze | überhitzt | 6 geladen, je 5 s Nachladen | 1 geladen, 25 s Nachladen |
+| Ziel | Zielhilfe bis 7° | Ziel 0,9 s im Blick halten | fällt ungelenkt auf den Ring im Bild |
 
 - **Kanone:** Die Läufe drehen in 0,25 s hoch, jede zweite Kugel leuchtet. Kugeln fallen durch die Schwerkraft, das Visier gleicht das aus.
 - **Rakete:** fällt 0,3 s vom Flügel, zündet, brennt 3,2 s und gleitet dann ohne Flamme und Rauch weiter. Je schneller sie ist, desto weiter werden ihre Kurven. Unter etwa 500 m geht sie öfter daneben.
+- **Atombombe:** wird nach vorn ausgestoßen, damit man den Einschlag vor sich sieht. Die Druckwelle zerstört Drohnen erst, wenn sie ankommt. Dem eigenen Jet schadet sie nicht.
 - **Bewusst nicht realistisch:** Zielhilfe, Trefferradius und die Verzögerung von Explosionsgeräuschen (höchstens 0,6 s).
 
 ## Sound
@@ -45,9 +46,10 @@ Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel grö
 - **Größe:** Der Feuerball eines Abschusses ist etwa 150 m breit, der Rauch etwa 300 m. Aus 800 m füllt das Feuer rund 15 % der Bildhöhe.
 - **Spüren:** Der Blitz blendet sofort, höchstens dreimal pro Sekunde. Stoß, Vibration und Knall kommen gemeinsam mit der Druckwelle: unter 300 m brutal, bei 800 m spürbar, ab 1500 m nichts mehr. Im Rauch zittert das Bild leicht nach.
 - **Abwechslung:** fünf Anordnungen je Art, nie dieselbe zweimal hintereinander.
-- **Spuren:** Die Welt merkt sich bis zu 128 Einschläge bis zum Ende von Play, auch nach `R`. Ein Absturz verwüstet rund 95 m im Umkreis, eine Rakete am Boden 62 m, am Gebäude 78 m.
+- **Spuren:** Die Welt merkt sich bis zu 128 Einschläge bis zum Ende von Play, auch nach `R`. Ein Absturz verwüstet rund 95 m im Umkreis, eine Rakete am Boden 62 m, am Gebäude 78 m, die Atombombe 520 m.
 - **Wald:** In der Mitte bleibt nichts stehen, weiter außen liegen verkohlte Stämme, am Rand brennen Bäume. Die Druckwelle biegt alles dahinter.
-- **Stadt:** Fassaden werden schwarz, Fenster zerbrechen, hinter einigen brennt es. Häuser stürzen noch nicht ein (Zerstörung, Stufe 2).
+- **Stadt:** Fassaden werden schwarz, Fenster zerbrechen, hinter einigen brennt es. Nur die Atombombe drückt Häuser zu Schutt zusammen: in der Mitte ganz, nach außen immer weniger. Bei anderen Treffern stürzen sie noch nicht ein (Zerstörung, Stufe 2).
+- **Atompilz:** steigt in 15 s auf rund 950 m und verweht nach etwa einer Minute.
 - **Feuerschein:** färbt Boden, Häuser und Bäume bis etwa 300 m orange und flackert.
 - **Brände:** höchstens 8 große und 48 kleine gleichzeitig, der älteste geht weich aus.
 - **Raketenschweif:** fest und weiß, bleibt mindestens 10 s stehen. Schaden, Lenkung und Trefferradius sind davon unberührt.
@@ -59,7 +61,7 @@ Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel grö
 100 Lebenspunkte, repariert sich nach 6 s ohne Treffer. Neustart 2 s nach der Zerstörung.
 
 ## Wetter und Bild
-Vier Wetterlagen mit räumlichen Wolken (`F3`). Wolkenqualität (`F4`) und Bewegungsunschärfe (`F5`) sind einstellbar; die Unschärfe pausiert beim Zielen.
+Vier Wetterlagen mit räumlichen Wolken (`F3`). Wolkenqualität (`F4`) und Bewegungsunschärfe (`F5`) und Spiegelung im Wasser (`F6`) sind einstellbar; die Unschärfe pausiert beim Zielen.
 
 ## Vorlieben (vom Projektinhaber entschieden)
 - Der Zoom beim Zielen bleibt.

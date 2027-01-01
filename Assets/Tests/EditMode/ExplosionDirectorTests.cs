@@ -54,6 +54,20 @@ namespace JetWars.Tests
         }
 
         [Test]
+        public void FrozenRubble_ShowsEachLumpOnce_HoweverManyStepsWereTaken()
+        {
+            _director.Explode(ExplosionKind.Ground, Vector3.up * 50f, Vector3.up, Vector3.zero);
+            Mesh mesh = new Mesh();
+            _director.FreezeRubble(mesh);
+            int points = mesh.vertexCount;
+            Assert.Greater(points, 0);
+            for (int i = 0; i < 20; i++) _director.Step(1f / 60f);
+            _director.FreezeRubble(mesh);
+            Assert.LessOrEqual(mesh.vertexCount, points);
+            Object.DestroyImmediate(mesh);
+        }
+
+        [Test]
         public void Marks_StopAtTheirLimit()
         {
             for (int i = 0; i < 200; i++)
@@ -100,6 +114,46 @@ namespace JetWars.Tests
             Object.DestroyImmediate(air);
             Object.DestroyImmediate(ground);
             Object.DestroyImmediate(building);
+        }
+
+        [Test]
+        public void AtomicBomb_DestroysMoreThanAnyOther_AndLevelsHousesUntilReleased()
+        {
+            ExplosionProfile atomic = ExplosionProfile.CreateDefault(ExplosionKind.Atomic), crash = ExplosionProfile.CreateDefault(ExplosionKind.WreckCrash);
+            Assert.Greater(atomic.damageRadius, crash.damageRadius * 4f);
+            BoxCollider near = House(150f), far = House(2000f);
+            Physics.SyncTransforms();
+            int objects = _director.ObjectCount;
+            _director.Explode(ExplosionKind.Atomic, Vector3.zero, Vector3.up, Vector3.zero);
+            for (int i = 0; i < 400; i++) _director.Step(0.05f);
+            Assert.IsFalse(near.enabled);
+            Assert.IsTrue(far.enabled);
+            Assert.AreEqual(objects, _director.ObjectCount);
+            _director.Release();
+            Assert.IsTrue(near.enabled);
+            foreach (Object o in new Object[] { atomic, crash, near.gameObject, far.gameObject }) Object.DestroyImmediate(o);
+            SetUpAgain();
+        }
+
+        [Test]
+        public void AtomicBomb_OnARoof_GoesOffAtTheStreet_ButOnWaterAtItsSurface()
+        {
+            Assert.Greater(_director.Detonate(new RaycastHit { point = new Vector3(0f, 0.1f, 0f), normal = Vector3.up }).y, -1f);
+            Assert.AreEqual(-1.2f, _director.Detonate(new RaycastHit { point = new Vector3(0f, -7f, 0f), normal = Vector3.up }).y, 0.001f);
+        }
+
+        private void SetUpAgain()
+        {
+            Object.DestroyImmediate(_director.gameObject);
+            SetUp();
+        }
+
+        private static BoxCollider House(float x)
+        {
+            BoxCollider house = new GameObject("house").AddComponent<BoxCollider>();
+            house.size = new Vector3(20f, 60f, 20f);
+            house.transform.position = new Vector3(x, 30f, 0f);
+            return house;
         }
     }
 }

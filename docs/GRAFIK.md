@@ -114,6 +114,29 @@ Projekts starten, ändert PlayerSettings), dann `JetWarsBench.x86_64 -force-vulk
 | STP, 50 % Auflösung | 4,5 | 224 |
 | echter Flug mit Regler (drei Läufe) | 4,9 | 203–205 |
 
+**Nach Schritt 2 (Schatten bis 7000 m, Farbstimmung je Wetter), je zwei Läufe:** STP 60 % vorher 202 und 198 FPS, jetzt 189; Grafikkarte
+4,9 → 5,2 ms. Echter Flug mit Regler 204 → 202–205 FPS.
+
+**Nach Schritt 3 (Sonnenstrahlen), 2560 × 1440:** Die Strahlen kosten 0,1 bis 0,4 ms auf der Grafikkarte, bei „Klar“ und „Sturm“ (STP 60 %, mit und
+ohne Strahlen im selben Lauf). Stadt „Klar“ 179–180 FPS, ohne Strahlen 180–187. Echter Flug mit Regler 193–196 FPS (Auflösung 55–60 %), der Stand
+davor in derselben Sitzung 200–224. Die Läufe schwanken stark, das Ziel von 200 FPS ist damit knapp verfehlt.
+
+**Nach Schritt 4 (Spiegelung im Wasser), Ansicht `wasser`, STP 60 %, mit und ohne im selben Lauf:**
+
+| Auflösung | ohne | Spiegelkamera | Unitys Screen Space Reflection (nur Test) |
+|---|---|---|---|
+| 1920 × 1080 | 3,8–3,9 ms, 252 FPS | 4,4–4,5 ms, 208–221 FPS | 3,9–4,0 ms, 241–245 FPS |
+| 2560 × 1440 | 5,1–5,2 ms, 190 FPS | 5,8–5,9 ms, 166–171 FPS | 5,4 ms, 184 FPS |
+
+Zeiten der Grafikkarte. Die Spiegelkamera kostet 0,6 bis 0,8 ms, aber nur mit Wasser im Bild und unter 400 m Höhe. Darüber
+sah man in der Ansicht `stadt` kaum einen Unterschied, sie kostete dort aber 0,7 ms. Echter Flug mit Regler bei
+1440p: 182–204 FPS mit `render scale` 0,45–0,60 (Messungen schwankten an dem Tag stark).
+
+**Nach Schritt 5 (Stadt und Oberflächen), 1920 × 1080, Ansicht `stadt`, Bildzeit:** volle Auflösung 6,3 → 6,9 ms (158 → 144 FPS), STP 60 % 4,1 → 4,4 ms
+(243 → 225 FPS). Davon kostet die größere Sichtweite der Bäume und Autos höchstens 0,2 ms. Echter Flug mit Regler 289 → 283 FPS (`render scale` 0,75 → 0,65).
+2560 × 1440, je zwei Läufe: volle Auflösung 9,1–9,3 → 9,9–10,3 ms, STP 60 % 5,6–5,7 → 5,9–6,0 ms (177 → 166–171 FPS). Echter Flug mit Regler 190–197 → 193–196 FPS
+(`render scale` 0,55–0,60 in beiden Ständen).
+
 Ein Umbau des Wolkenfilters auf reduzierte Auflösung brachte nichts Messbares und wurde verworfen.
 
 ### Auflösung und Regler
@@ -129,4 +152,8 @@ Ein Umbau des Wolkenfilters auf reduzierte Auflösung brachte nichts Messbares u
 - `SkyWeather`: `Air Scattering` (blaue Ferne), je Wetter `Visibility`, `Haze Height`, `Coverage`
 - `GraphicsOptions`: `Cloud Quality`, `Motion Blur`, `Blur Intensity`
 - Material `M_JetBody`: `Soot`, `Streaks`, `Wear`
-- Volume-Profil `SampleSceneProfile`: Tonemapping `Contrast`, Color Adjustments. Der nächste Szenenbau setzt diese Werte zurück.
+- `SkyWeather`: `Sunlight`, `Shadow Light` (Licht im Schatten), je Wetter `Mood` (Farbstimmung)
+- `WaterMirror`: `Resolution` (0,4 der Bildgröße), `Detail` (wie früh kleine Dinge wegfallen); an/aus mit `F6`
+- `SkyWeather`, je Wetter `Beams`: Stärke der Sonnenstrahlen, 0 = aus
+- `PC_RPAsset`: Schatten bis 7000 m, Stufen bei 32, 240 und 960 m
+- Volume-Profil `SampleSceneProfile`: Tonemapping `Contrast`. Der nächste Szenenbau setzt diese Werte zurück. Color Adjustments überschreibt das Wetter.

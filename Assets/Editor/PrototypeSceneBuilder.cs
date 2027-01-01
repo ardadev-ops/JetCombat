@@ -157,13 +157,8 @@ namespace JetWars.EditorTools
             Texture2D groundMacro = CreateOrUpdateTexture("T_GroundMacro.png", 2048, PaintGroundMacro, true);
             Texture2D groundDetail = CreateOrUpdateTexture("T_GroundGrid.png", 512, SurfacePainter.GroundDetail);
             Texture2D mountain = CreateOrUpdateTexture("T_Mountain.png", 1024, PaintMountain);
-            Texture2D concrete = CreateOrUpdateTexture("T_BlockConcrete.png", 256, PaintConcrete);
             Texture2D swatchTexture = CreateOrUpdateTexture("T_Swatches.png", 256, PaintSwatch, true);
             Material swatches = CreateLitMaterial("M_CitySwatches", Color.white, 0.05f, 0.28f, null, swatchTexture);
-            Texture2D road = CreateOrUpdateTexture("T_Road.png", 256, PaintRoad);
-            Texture2D crosswalk = CreateOrUpdateTexture("T_Crosswalk.png", 256, PaintCrosswalk);
-            Texture2D pavement = CreateOrUpdateTexture("T_Pavement.png", 256, PaintPavement);
-            Texture2D sheetMetal = CreateOrUpdateTexture("T_SheetMetal.png", 128, PaintSheetMetal);
             Texture2D vapour = CreateOrUpdateTexture("T_Vapour.png", 64, PaintVapour, true);
             Texture2D glow = CreateOrUpdateTexture("T_Glow.png", 128, PaintGlow);
 
@@ -178,8 +173,8 @@ namespace JetWars.EditorTools
                 // Larger pattern: these slopes are seen from kilometres away.
                 Mountain = CreateTerrainMaterial("M_TerrainFar", mountain, 3.5f),
                 Skybox = CreateSkyboxMaterial(),
-                Runway = CreateLitMaterial("M_Runway", new Color(0.055f, 0.06f, 0.065f), 0f, 0.22f, null, concrete, new Vector2(2f, 16f)),
-                RunwayMark = CreateLitMaterial("M_RunwayMark", new Color(0.78f, 0.76f, 0.68f), 0f, 0.25f),
+                Runway = CreateDetailedMaterial("Runway", 1024, SurfacePainter.Runway, 0.5f, null, new Vector2(1f, 69f)),
+                RunwayMark = CreateDetailedMaterial("RunwayMark", 512, SurfacePainter.RunwayMark, 0.5f, null, new Vector2(1f, 8f)),
                 Jet = jet,
                 HeatHaze = CreateShaderMaterial("M_HeatHaze", "JetWars/HeatHaze"),
                 Condensation = CreateSmokeMaterial("M_Condensation", glow),
@@ -191,20 +186,20 @@ namespace JetWars.EditorTools
                 // Order must match StructureMeshFactory.Surface. Tiling is 1 because the UVs are in metres.
                 Surfaces = new[]
                 {
-                    CreateLitMaterial("M_Concrete", new Color(0.92f, 0.90f, 0.86f), 0f, 0.14f, null, concrete),
+                    CreateDetailedMaterial("Concrete", 512, SurfacePainter.Concrete, 0.5f),
                     CreateDetailedMaterial("Windows", 1024, SurfacePainter.Limestone, 0.5f),
-                    CreateLitMaterial("M_SheetMetal", new Color(0.52f, 0.57f, 0.60f), 0.35f, 0.45f, null, sheetMetal),
-                    CreateLitMaterial("M_PaintRed", new Color(0.70f, 0.13f, 0.06f), 0f, 0.35f),
-                    CreateLitMaterial("M_PaintWhite", new Color(0.86f, 0.87f, 0.86f), 0f, 0.35f),
+                    CreateDetailedMaterial("SheetMetal", 512, SurfacePainter.SheetMetal, 0.25f),
+                    CreatePaint("M_PaintRed", new Color(0.62f, 0.14f, 0.08f)),
+                    CreatePaint("M_PaintWhite", new Color(0.86f, 0.87f, 0.86f)),
                     CreateLitMaterial("M_DarkGlass", new Color(0.05f, 0.07f, 0.09f), 0.2f, 0.85f),
                     CreateDetailedMaterial("GlassFacade", 1024, SurfacePainter.Glass, 0.1f),
                     CreateDetailedMaterial("Brick", 1024, SurfacePainter.Brick, 0.5f),
                     CreateDetailedMaterial("Office", 1024, SurfacePainter.Office, 0.5f),
                     CreateDetailedMaterial("RoofTiles", 512, SurfacePainter.RoofTiles, 0.5f),
-                    CreateLitMaterial("M_Asphalt", new Color(0.20f, 0.205f, 0.215f), 0f, 0.2f, null, concrete),
-                    CreateLitMaterial("M_Road", Color.white, 0f, 0.2f, null, road),
-                    CreateLitMaterial("M_Crosswalk", Color.white, 0f, 0.2f, null, crosswalk),
-                    CreateLitMaterial("M_Pavement", Color.white, 0f, 0.15f, null, pavement),
+                    CreateDetailedMaterial("Asphalt", 512, SurfacePainter.Asphalt, 0.5f),
+                    CreateDetailedMaterial("Road", 1024, SurfacePainter.Road, 0.5f),
+                    CreateDetailedMaterial("Crosswalk", 512, SurfacePainter.Crosswalk, 0.5f),
+                    CreateDetailedMaterial("Pavement", 512, SurfacePainter.Pavement, 0.5f),
                     CreateLitMaterial("M_ParkGrass", new Color(0.31f, 0.40f, 0.20f), 0f, 0.08f, null, groundDetail),
                     CreateLitMaterial("M_Tree", new Color(0.09f, 0.20f, 0.07f), 0f, 0.05f),
                     swatches, // Slate
@@ -218,6 +213,8 @@ namespace JetWars.EditorTools
                     swatches,
                     CreateDetailedMaterial("Shops", 1024, SurfacePainter.Shops, 0.5f),
                     CreateFoliageMaterial(),
+                    swatches, // Wood
+                    CreateLitMaterial("M_TyreRubber", new Color(0.13f, 0.13f, 0.135f), 0f, 0.38f),
                 },
                 EnemyTracer = CreateUnlitMaterial("M_TracerEnemy", new Color(7f, 0.7f, 0.35f, 1f)),
                 Vapour = CreateParticleMaterial("M_Vapour", vapour, new Color(0.5f, 0.5f, 0.5f, 0.5f)),
@@ -277,6 +274,20 @@ namespace JetWars.EditorTools
             }
             material.SetFloat("_Scale", scale);
             return material;
+        }
+
+        /// <summary>Tells the city shader where rows of windows have to blur in the distance, and what is tinted glass.</summary>
+        private static void ConfigureFacades(Palette palette)
+        {
+            for (int i = 0; i < palette.Surfaces.Length; i++)
+            {
+                StructureMeshFactory.Surface surface = (StructureMeshFactory.Surface)i;
+                float storeys = StructureMeshFactory.StoreysPerTile(surface);
+                if (storeys <= 0f) continue;
+                palette.Surfaces[i].SetFloat("_ClearCoatMask", storeys);
+                palette.Surfaces[i].SetFloat("_ClearCoatSmoothness", surface == StructureMeshFactory.Surface.Glass ? 1f : 0f);
+                EditorUtility.SetDirty(palette.Surfaces[i]);
+            }
         }
 
         private static Texture2D LoadPhoto(string name, bool normalMap)
@@ -559,7 +570,8 @@ namespace JetWars.EditorTools
         }
 
         /// <summary>Material with colour, relief and gloss, all from one painter.</summary>
-        private static Material CreateDetailedMaterial(string name, int size, SurfacePainter.Painter painter, float relief)
+        private static Material CreateDetailedMaterial(string name, int size, SurfacePainter.Painter painter, float relief,
+            Color? tint = null, Vector2? tiling = null)
         {
             SurfacePainter.Texel[] texels = new SurfacePainter.Texel[size * size];
             Color[] colors = new Color[size * size], normals = new Color[size * size], masks = new Color[size * size];
@@ -581,7 +593,7 @@ namespace JetWars.EditorTools
                 }
             });
 
-            Material material = CreateLitMaterial("M_" + name, Color.white, 0f, 1f, null, SaveMap("T_" + name + ".png", size, colors, MapKind.Color));
+            Material material = CreateLitMaterial("M_" + name, tint ?? Color.white, 0f, 1f, null, SaveMap("T_" + name + ".png", size, colors, MapKind.Color), tiling);
             material.SetTexture("_BumpMap", SaveMap("T_" + name + "_Normal.png", size, normals, MapKind.Normal));
             material.SetFloat("_BumpScale", 1f);
             material.EnableKeyword("_NORMALMAP");
@@ -589,6 +601,18 @@ namespace JetWars.EditorTools
             material.EnableKeyword("_METALLICSPECGLOSSMAP");
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        /// <summary>One set of maps for every colour of paint.</summary>
+        private static Material CreatePaint(string name, Color color)
+        {
+            Material pattern = CreateDetailedMaterial("Paint", 512, SurfacePainter.Paint, 0.5f);
+            Material paint = CreateLitMaterial(name, color, 0f, 1f, null, (Texture2D)pattern.GetTexture("_BaseMap"));
+            foreach (string map in new[] { "_BumpMap", "_MetallicGlossMap" }) paint.SetTexture(map, pattern.GetTexture(map));
+            paint.EnableKeyword("_NORMALMAP");
+            paint.EnableKeyword("_METALLICSPECGLOSSMAP");
+            EditorUtility.SetDirty(paint);
+            return paint;
         }
 
         private const float FoliageCutoff = 0.45f;
@@ -711,72 +735,22 @@ namespace JetWars.EditorTools
             return c;
         }
 
-        private static Color PaintConcrete(int x, int y, int size)
-        {
-            float stain = SmoothNoise(x, y, 32, 31);
-            float grain = Hash01(x, y, 32);
-            float tone = 0.78f + stain * 0.28f + (grain - 0.5f) * 0.09f;
-            Color c = new Color(0.56f * tone, 0.57f * tone, 0.56f * tone, 1f);
-            if (y % 64 == 0 || (x + 64) % 128 == 0) c = new Color(0.34f * tone, 0.35f * tone, 0.35f * tone, 1f);
-            if (y % 64 == 2) c = new Color(0.66f * tone, 0.67f * tone, 0.66f * tone, 1f);
-            return c;
-        }
-
         // Same order as StructureMeshFactory.Surface.
         private static readonly Color[] SwatchColors =
         {
-            new Color(0.58f, 0.57f, 0.55f), Color.gray, new Color(0.47f, 0.51f, 0.54f), new Color(0.66f, 0.11f, 0.07f),
+            new Color(0.58f, 0.57f, 0.55f), Color.gray, new Color(0.47f, 0.51f, 0.54f), new Color(0.55f, 0.12f, 0.08f),
             new Color(0.86f, 0.87f, 0.86f), new Color(0.08f, 0.09f, 0.11f), Color.gray, Color.gray,
             Color.gray, new Color(0.52f, 0.24f, 0.16f), new Color(0.19f, 0.19f, 0.20f), Color.gray,
             Color.gray, Color.gray, new Color(0.25f, 0.38f, 0.14f), new Color(0.13f, 0.25f, 0.09f),
-            new Color(0.25f, 0.27f, 0.31f), Color.gray, Color.gray, new Color(0.68f, 0.60f, 0.47f),
-            new Color(0.92f, 0.66f, 0.08f), new Color(0.32f, 0.58f, 0.50f), new Color(0.24f, 0.40f, 0.52f), Color.gray,
+            new Color(0.25f, 0.27f, 0.31f), Color.gray, Color.gray, new Color(0.60f, 0.565f, 0.50f),
+            new Color(0.85f, 0.62f, 0.12f), new Color(0.31f, 0.48f, 0.42f), new Color(0.21f, 0.31f, 0.41f), Color.gray,
+            Color.gray, Color.gray, Color.gray, new Color(0.29f, 0.225f, 0.17f),
         };
 
         private static Color PaintSwatch(int x, int y, int size)
         {
             int index = x * StructureMeshFactory.SwatchColumns / size + y * StructureMeshFactory.SwatchRows / size * StructureMeshFactory.SwatchColumns;
             return index < SwatchColors.Length ? SwatchColors[index] : Color.gray;
-        }
-
-        /// <summary>Across: kerb lines, two lanes each way, solid double line. Along: 24 m with dashes.</summary>
-        private static Color PaintRoad(int x, int y, int size)
-        {
-            float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-            bool kerb = Mathf.Abs(u - 0.035f) < 0.008f || Mathf.Abs(u - 0.965f) < 0.008f;
-            bool middle = Mathf.Abs(u - 0.488f) < 0.006f || Mathf.Abs(u - 0.512f) < 0.006f;
-            bool lanes = v < 0.4f && (Mathf.Abs(u - 0.26f) < 0.007f || Mathf.Abs(u - 0.74f) < 0.007f);
-            if (kerb || middle || lanes) return new Color(0.80f, 0.80f, 0.77f, 1f);
-            return PaintTarmac(x, y, size);
-        }
-
-        private static Color PaintTarmac(int x, int y, int size)
-        {
-            float tone = 0.19f + Hash01(x, y, 111) * 0.03f + (TileNoise(x, y, 64, size, 112) - 0.5f) * 0.05f;
-            return new Color(tone, tone, tone * 1.05f, 1f);
-        }
-
-        private static Color PaintCrosswalk(int x, int y, int size)
-        {
-            float u = (x + 0.5f) / size;
-            bool stripe = u > 0.05f && u < 0.95f && Mathf.Repeat(u * 12f, 1f) < 0.5f;
-            return stripe ? new Color(0.78f, 0.78f, 0.75f, 1f) : PaintTarmac(x, y, size);
-        }
-
-        private static Color PaintPavement(int x, int y, int size)
-        {
-            float tone = 0.50f + Hash01(x, y, 121) * 0.04f + (TileNoise(x, y, 64, size, 122) - 0.5f) * 0.08f;
-            if (x % 64 < 2 || y % 64 < 2) tone *= 0.8f;
-            return new Color(tone, tone * 0.99f, tone * 0.96f, 1f);
-        }
-
-        private static Color PaintSheetMetal(int x, int y, int size)
-        {
-            float rib = 0.86f + 0.14f * Mathf.Sin(x / (float)size * Mathf.PI * 2f * 8f);
-            float stain = 0.9f + TileNoise(x, y, 32, size, 73) * 0.15f;
-            float tone = rib * stain;
-            if (y % 64 == 0) tone *= 0.7f;
-            return new Color(tone, tone, tone, 1f);
         }
 
         /// <summary>Trail cross section: soft on both sides, constant along the trail.</summary>
@@ -881,6 +855,7 @@ namespace JetWars.EditorTools
 
             DamageSetup.MakeDamageable(palette.Surfaces);
             DamageSetup.MakeDamageable(palette.Runway, palette.RunwayMark);
+            ConfigureFacades(palette);
             CreateMeshLibrary();
             BuildGround(palette);
             BuildMountains(palette);
@@ -902,9 +877,9 @@ namespace JetWars.EditorTools
                 AssetDatabase.AddObjectToAsset(grading, profile);
             }
             // AgX is neutral by itself, so a little contrast and colour comes back here.
-            grading.postExposure.Override(0.3f);
-            grading.contrast.Override(10f);
-            grading.saturation.Override(8f);
+            grading.postExposure.Override(WeatherGrade.Exposure);
+            grading.contrast.Override(WeatherGrade.Contrast);
+            grading.saturation.Override(WeatherGrade.Saturation);
             EditorUtility.SetDirty(grading);
 
             if (profile.TryGet(out Tonemapping tonemapping))
@@ -936,7 +911,7 @@ namespace JetWars.EditorTools
             blur.active = true;
             blur.mode.Override(MotionBlurMode.CameraAndObjects);
             blur.quality.Override(MotionBlurQuality.Medium);
-            blur.intensity.Override(0.22f);
+            blur.intensity.Override(0f); // off until the player asks for it (GraphicsOptions, F5)
             blur.clamp.Override(0.03f);
             EditorUtility.SetDirty(blur);
 
@@ -986,6 +961,18 @@ namespace JetWars.EditorTools
                 dash.GetComponent<Renderer>().sharedMaterial = palette.RunwayMark;
                 dash.isStatic = true;
             }
+
+            // Tyre marks where aircraft touch down, at both ends.
+            StructureMeshFactory.Builder marks = new StructureMeshFactory.Builder();
+            System.Random rng = new System.Random(77);
+            for (int i = 0; i < 260; i++)
+            {
+                float Next(float from, float to) => from + (float)rng.NextDouble() * (to - from);
+                float end = i % 2 == 0 ? 1f : -1f, along = length * 0.5f - 210f - (Next(0f, 1f) + Next(0f, 1f)) * 260f;
+                float gear = (rng.Next(2) == 0 ? -1f : 1f) * Next(2.2f, 5.5f) + Next(-3f, 3f);
+                marks.Flat(new Vector3(gear, y + 0.02f + i * 0.0002f, end * along), Next(0.35f, 0.7f), Next(25f, 95f), StructureMeshFactory.Surface.Rubber);
+            }
+            PlaceStructure(runway.transform, SaveStructure(marks.Build("SM_TyreMarks")), palette, Vector3.zero, 0f);
 
             for (int side = -1; side <= 1; side += 2)
             {
@@ -1694,6 +1681,9 @@ namespace JetWars.EditorTools
         // Water around New York (x min, z min, x max, z max).
         private static readonly Vector4 Harbour = new Vector4(-3680f, -1540f, -530f, 1880f);
 
+        /// <summary>A district's details are drawn while it fills this share of the picture's height (halved by the LOD bias of 2).</summary>
+        private const float DetailShare = 0.18f;
+
         private const string CityLibraryPath = "Assets/Art/Meshes/CityMeshes.asset";
 
         private static void BuildTowns(Palette palette)
@@ -1727,12 +1717,12 @@ namespace JetWars.EditorTools
                         continue;
                     }
 
-                    // Cars, trees and chimneys vanish in the distance, where nobody can see them.
+                    // Cars, trees and chimneys vanish where they are smaller than a pixel.
                     GameObject detail = PlaceStructure(townRoot.transform, AddToLibrary(chunk.Detail, library), palette, Vector3.zero, 0f);
                     Renderer detailRenderer = detail.GetComponent<Renderer>();
                     detailRenderer.shadowCastingMode = ShadowCastingMode.Off;
                     LODGroup lod = detail.AddComponent<LODGroup>();
-                    lod.SetLODs(new[] { new LOD(0.45f, new[] { detailRenderer }) });
+                    lod.SetLODs(new[] { new LOD(DetailShare, new[] { detailRenderer }) });
                     lod.RecalculateBounds();
                 }
             }
@@ -1750,14 +1740,16 @@ namespace JetWars.EditorTools
             }
             country.Flat(new Vector3((Harbour.x + Harbour.z) * 0.5f, CityMeshFactory.WaterHeight, (Harbour.y + Harbour.w) * 0.5f),
                 Harbour.z - Harbour.x + 160f, Harbour.w - Harbour.y + 160f, StructureMeshFactory.Surface.Water);
-            // Quay walls below the streets of New York.
+            // Quay walls below the streets of New York. They reach below the water and would stand in front of the mirror image.
+            StructureMeshFactory.Builder quays = new StructureMeshFactory.Builder();
             foreach (Vector4 block in CityMeshFactory.Footprint(Towns[0].Spec))
             {
                 Vector2 quay = new Vector2(block.z - block.x + 3f, block.w - block.y + 3f);
-                country.Tower(new Vector3(Towns[0].Center.x + (block.x + block.z) * 0.5f, -9f, Towns[0].Center.y + (block.y + block.w) * 0.5f), quay, quay, 9.3f,
+                quays.Tower(new Vector3(Towns[0].Center.x + (block.x + block.z) * 0.5f, -9f, Towns[0].Center.y + (block.y + block.w) * 0.5f), quay, quay, 9.3f,
                     StructureMeshFactory.Surface.Concrete, StructureMeshFactory.Surface.Concrete, false);
             }
             PlaceStructure(root.transform, AddToLibrary(country.Build("SM_Country"), library), palette, Vector3.zero, 0f);
+            PlaceStructure(root.transform, AddToLibrary(quays.Build("SM_Quays"), library), palette, Vector3.zero, 0f).layer = WaterMirror.UnmirroredLayer;
             PlaceStructure(root.transform, AddToLibrary(CityMeshFactory.StatueOfLiberty(), library), palette, new Vector3(-780f, -2f, -1360f), 200f);
 
             AssetDatabase.SaveAssets();
@@ -1778,7 +1770,7 @@ namespace JetWars.EditorTools
             Transform parent = root.transform;
             // Paved area with taxiways to the runway and yellow guide lines.
             StructureMeshFactory.Builder ground = new StructureMeshFactory.Builder();
-            ground.Flat(new Vector3(190f, 0.4f, -1850f), 290f, 720f, StructureMeshFactory.Surface.Pavement);
+            ground.Flat(new Vector3(190f, 0.4f, -1850f), 290f, 720f, StructureMeshFactory.Surface.Concrete);
             ground.Flat(new Vector3(38f, 0.45f, -2120f), 30f, 40f, StructureMeshFactory.Surface.Asphalt);
             ground.Flat(new Vector3(38f, 0.45f, -1620f), 30f, 40f, StructureMeshFactory.Surface.Asphalt);
             ground.Flat(new Vector3(85f, 0.52f, -1870f), 44f, 540f, StructureMeshFactory.Surface.Asphalt);
@@ -1885,6 +1877,7 @@ namespace JetWars.EditorTools
             {
                 Transform haze = CreateFlamePivot(visual, side < 0 ? "HeatHazeLeft" : "HeatHazeRight", new Vector3(side * 0.6f, 0.02f, -6.6f), flameMesh, palette.HeatHaze);
                 haze.localScale = new Vector3(2.6f, 2.6f, 9f);
+                haze.GetChild(0).gameObject.layer = WaterMirror.UnmirroredLayer; // needs the finished picture, which the mirror has not
             }
             Transform glowLeft = CreateGlowQuad(visual, "ExhaustGlowLeft", new Vector3(-0.55f, 0.02f, -6.8f), palette.Glow);
             Transform glowRight = CreateGlowQuad(visual, "ExhaustGlowRight", new Vector3(0.55f, 0.02f, -6.8f), palette.Glow);
@@ -1912,6 +1905,7 @@ namespace JetWars.EditorTools
             JetVisual jetVisual = root.AddComponent<JetVisual>();
             JetGun gun = root.AddComponent<JetGun>();
             JetMissiles missiles = root.AddComponent<JetMissiles>();
+            JetBomb bomb = root.AddComponent<JetBomb>();
             JetAudio audio = root.AddComponent<JetAudio>();
             JetHealth health = root.AddComponent<JetHealth>();
             JetSpeedFx speedFx = root.AddComponent<JetSpeedFx>();
@@ -1959,6 +1953,19 @@ namespace JetWars.EditorTools
             SetObjectReference(gun, "tracerMaterial", palette.Tracer);
             SetObjectReference(missiles, "input", input);
             SetObjectReference(missiles, "gun", gun);
+            Object[] racks = new Object[JetMissiles.RailPositions.Length];
+            Mesh missile = null;
+            for (int i = 0; i < racks.Length; i++)
+            {
+                // Left and right share one mesh. Replacing the asset twice would leave the first one empty.
+                if (i % 2 == 0) missile = ReplaceMeshAsset("Assets/Art/Meshes/SM_JetMissile" + i / 2 + ".asset", JetMeshFactory.CreateMissileMesh(i));
+                racks[i] = CreateStore(visual, "Missile_" + i, JetMissiles.RailPositions[i], missile, palette);
+            }
+            SetObjectReferenceArray(missiles, "racks", racks);
+            SetObjectReference(bomb, "input", input);
+            SetObjectReference(bomb, "gun", gun);
+            SetObjectReference(bomb, "rack", CreateStore(visual, "Bomb", JetBomb.RackPosition,
+                ReplaceMeshAsset("Assets/Art/Meshes/SM_JetBomb.asset", JetMeshFactory.CreateBombMesh()), palette));
             SetObjectReference(missiles, "bodyMaterial", palette.Surfaces[(int)StructureMeshFactory.Surface.White]);
             SetObjectReference(missiles, "smokeMaterial", palette.Vapour);
             SetObjectReference(missiles, "flameMaterial", palette.Glow);
@@ -2034,6 +2041,17 @@ namespace JetWars.EditorTools
         }
 
         /// <summary>Left and right surface, each under a pivot on its hinge line.</summary>
+        /// <summary>Something that hangs on the jet and disappears when it is fired.</summary>
+        private static GameObject CreateStore(Transform parent, string name, Vector3 position, Mesh mesh, Palette palette)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = palette.Jet;
+            return go;
+        }
+
         private static Object[] CreateControlPair(Transform parent, JetMeshFactory.ControlSurface surface, Material skin)
         {
             Object[] pivots = new Object[2];
@@ -2162,11 +2180,92 @@ namespace JetWars.EditorTools
             SetObjectReference(hud, "input", jet.GetComponent<JetInputReader>());
             SetObjectReference(hud, "gun", jet.GetComponent<JetGun>());
             SetObjectReference(hud, "missiles", jet.GetComponent<JetMissiles>());
+            SetObjectReference(hud, "bomb", jet.GetComponent<JetBomb>());
             SetObjectReference(hud, "health", jet.GetComponent<JetHealth>());
 
+            BuildWaterMirror();
             GraphicsOptions options = new GameObject("GraphicsOptions").AddComponent<GraphicsOptions>();
             SetObjectReference(options, "volume", Object.FindAnyObjectByType<Volume>());
             SetObjectReference(options, "input", jet.GetComponent<JetInputReader>());
+        }
+
+        private const string MirrorRendererPath = "Assets/Settings/PC_MirrorRenderer.asset";
+
+        /// <summary>Reflections in harbour and rivers: a second, cheaper renderer and the boxes where there is water.</summary>
+        private static void BuildWaterMirror()
+        {
+            WaterMirror mirror = new GameObject("WaterMirror").AddComponent<WaterMirror>();
+            SerializedObject so = new SerializedObject(mirror);
+            so.FindProperty("waterHeight").floatValue = CityMeshFactory.WaterHeight;
+            so.FindProperty("rendererIndex").intValue = RegisterMirrorRenderer();
+            List<Bounds> boxes = WaterBoxes();
+            SerializedProperty list = so.FindProperty("water");
+            list.arraySize = boxes.Count;
+            for (int i = 0; i < boxes.Count; i++) list.GetArrayElementAtIndex(i).boundsValue = boxes[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static List<Bounds> WaterBoxes()
+        {
+            List<Bounds> boxes = new List<Bounds>();
+            Add(new Vector2(Harbour.x, Harbour.y), new Vector2(Harbour.z, Harbour.w), 80f);
+            Vector2[][] rivers = Rivers();
+            foreach (Vector2[] river in rivers)
+                for (int i = 1; i < river.Length; i++) Add(river[i - 1], river[i], 150f);
+            // The parts inside London and Berlin, between two country rivers.
+            Add(rivers[0][0], rivers[1][0], 150f);
+            Add(rivers[2][0], rivers[3][0], 150f);
+            return boxes;
+
+            void Add(Vector2 a, Vector2 b, float margin)
+            {
+                Bounds box = new Bounds(new Vector3(a.x, CityMeshFactory.WaterHeight, a.y), Vector3.zero);
+                box.Encapsulate(new Vector3(b.x, CityMeshFactory.WaterHeight, b.y));
+                box.Expand(new Vector3(margin * 2f, 0.5f, margin * 2f));
+                boxes.Add(box);
+            }
+        }
+
+        /// <summary>A copy of the game renderer without ambient occlusion. Returns its place in the pipeline asset.</summary>
+        private static int RegisterMirrorRenderer()
+        {
+            UniversalRendererData data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(MirrorRendererPath);
+            if (data == null)
+            {
+                AssetDatabase.CopyAsset("Assets/Settings/PC_Renderer.asset", MirrorRendererPath);
+                data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(MirrorRendererPath);
+                SerializedObject copy = new SerializedObject(data);
+                SerializedProperty features = copy.FindProperty("m_RendererFeatures"), map = copy.FindProperty("m_RendererFeatureMap");
+                for (int i = features.arraySize - 1; i >= 0; i--)
+                {
+                    Object feature = features.GetArrayElementAtIndex(i).objectReferenceValue;
+                    if (feature is AtmosphereFeature) continue;
+                    features.GetArrayElementAtIndex(i).objectReferenceValue = null;
+                    features.DeleteArrayElementAtIndex(i);
+                    map.DeleteArrayElementAtIndex(i);
+                    if (feature != null) Object.DestroyImmediate(feature, true);
+                }
+                copy.ApplyModifiedPropertiesWithoutUndo();
+                data.SetDirty();
+                EditorUtility.SetDirty(data);
+            }
+
+            UniversalRenderPipelineAsset pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            SerializedObject so = new SerializedObject(pipeline);
+            SerializedProperty renderers = so.FindProperty("m_RendererDataList");
+            int index = 0;
+            while (index < renderers.arraySize && renderers.GetArrayElementAtIndex(index).objectReferenceValue != data) index++;
+            if (index == renderers.arraySize)
+            {
+                // A deleted copy leaves an empty place behind: take that one again.
+                for (index = 1; index < renderers.arraySize && renderers.GetArrayElementAtIndex(index).objectReferenceValue != null;) index++;
+                if (index >= renderers.arraySize) renderers.arraySize = index + 1;
+                renderers.GetArrayElementAtIndex(index).objectReferenceValue = data;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(pipeline);
+            }
+            AssetDatabase.SaveAssets();
+            return index;
         }
 
         // ------------------------------------------------------------------ combat range

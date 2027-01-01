@@ -1,4 +1,5 @@
 using System;
+using JetWars.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -71,8 +72,9 @@ namespace JetWars.World
                 worldBounds = new Bounds(Vector3.zero, Vector3.one * 20000f),
                 shadowCastingMode = ShadowCastingMode.Off,
                 receiveShadows = true,
+                layer = WaterMirror.UnmirroredLayer,
             };
-            if (wakeMaterial != null) _wakeRender = new RenderParams(wakeMaterial) { worldBounds = _render.worldBounds, shadowCastingMode = ShadowCastingMode.Off };
+            if (wakeMaterial != null) _wakeRender = new RenderParams(wakeMaterial) { worldBounds = _render.worldBounds, shadowCastingMode = ShadowCastingMode.Off, layer = WaterMirror.UnmirroredLayer };
         }
 
         private void LateUpdate()

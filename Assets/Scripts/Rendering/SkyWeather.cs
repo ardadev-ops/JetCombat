@@ -28,6 +28,9 @@ namespace JetWars.Rendering
             public float CloudBottom, CloudTop;
             public float CloudDensity;
             public float Flare;
+            [Tooltip("Strength of the sunbeams below the clouds. 0 = none.")]
+            [Range(0f, 2f)] public float Beams;
+            public Mood Mood;
         }
 
         [SerializeField] private Light sun;
@@ -37,7 +40,11 @@ namespace JetWars.Rendering
         [SerializeField] private Texture3D cloudNoise;
         [SerializeField] private Texture2D weatherMap;
         [Tooltip("Strength of the blue haze of clean air. 1 = Earth; more makes the map look larger.")]
-        [SerializeField, Range(0f, 6f)] private float airScattering = 0.8f;
+        [SerializeField, Range(0f, 6f)] private float airScattering = 0.33f;
+        [Tooltip("Sunlight on solid things. Sky and clouds keep their brightness.")]
+        [SerializeField, Range(0.5f, 2f)] private float sunlight = 1.45f;
+        [Tooltip("Light in the shadows. Lower = more contrast between the sunny and the shaded side.")]
+        [SerializeField, Range(0.3f, 1.5f)] private float shadowLight = 0.66f;
         [SerializeField] private Vector2 wind = new Vector2(14f, 6f);
         [SerializeField, Min(0.1f)] private float transitionSeconds = 5f;
         [SerializeField] private Preset[] presets =
@@ -46,44 +53,51 @@ namespace JetWars.Rendering
             {
                 Name = "Klar", SunHeight = 27f, Sun = new Color(3.0f, 2.62f, 2.1f), Zenith = new Color(0.085f, 0.21f, 0.50f),
                 Horizon = new Color(0.50f, 0.63f, 0.78f), Glow = new Color(1.0f, 0.72f, 0.42f), CloudShade = new Color(0.30f, 0.37f, 0.48f),
-                Visibility = 34000f, HazeHeight = 1500f, GlowStrength = 1f, Cirrus = 0.75f, Coverage = 0.50f,
-                CloudBottom = 1150f, CloudTop = 3300f, CloudDensity = 0.02f, Flare = 0.55f,
+                Visibility = 70000f, HazeHeight = 1500f, GlowStrength = 1f, Cirrus = 0.75f, Coverage = 0.50f,
+                CloudBottom = 1150f, CloudTop = 3300f, CloudDensity = 0.02f, Flare = 0.55f, Beams = 0.025f,
+                Mood = new Mood { Shadows = new Color(0.93f, 0.99f, 1.10f), Highlights = new Color(1.04f, 1.0f, 0.93f) },
             },
             new Preset
             {
                 Name = "Abendrot", SunHeight = 7f, Sun = new Color(3.4f, 1.65f, 0.70f), Zenith = new Color(0.085f, 0.14f, 0.33f),
                 Horizon = new Color(0.74f, 0.47f, 0.34f), Glow = new Color(1.8f, 0.72f, 0.22f), CloudShade = new Color(0.20f, 0.19f, 0.28f),
                 Visibility = 21000f, HazeHeight = 1200f, GlowStrength = 1.2f, Cirrus = 1f, Coverage = 0.52f,
-                CloudBottom = 1250f, CloudTop = 3200f, CloudDensity = 0.02f, Flare = 0.7f,
+                CloudBottom = 1250f, CloudTop = 3200f, CloudDensity = 0.02f, Flare = 0.7f, Beams = 0.20f,
+                Mood = new Mood { Contrast = 4f, Saturation = 4f, Shadows = new Color(0.88f, 0.97f, 1.20f), Highlights = new Color(1.10f, 0.98f, 0.84f) },
             },
             new Preset
             {
                 Name = "Bedeckt", SunHeight = 35f, Sun = new Color(1.7f, 1.65f, 1.6f), Zenith = new Color(0.24f, 0.31f, 0.41f),
                 Horizon = new Color(0.55f, 0.60f, 0.66f), Glow = new Color(0.5f, 0.45f, 0.4f), CloudShade = new Color(0.22f, 0.26f, 0.32f),
-                Visibility = 16000f, HazeHeight = 1300f, GlowStrength = 0.5f, Cirrus = 0.2f, Coverage = 0.74f,
-                CloudBottom = 1000f, CloudTop = 2500f, CloudDensity = 0.022f, Flare = 0.1f,
+                Visibility = 20000f, HazeHeight = 1300f, GlowStrength = 0.5f, Cirrus = 0.2f, Coverage = 0.74f,
+                CloudBottom = 1000f, CloudTop = 2500f, CloudDensity = 0.022f, Flare = 0.1f, Beams = 0.22f,
+                Mood = new Mood { Contrast = 0f, Saturation = -16f, Shadows = new Color(0.97f, 1.0f, 1.04f), Highlights = new Color(1f, 1f, 1f) },
             },
             new Preset
             {
                 Name = "Sturm", SunHeight = 22f, Sun = new Color(0.95f, 0.95f, 1.0f), Zenith = new Color(0.10f, 0.135f, 0.19f),
                 Horizon = new Color(0.26f, 0.30f, 0.35f), Glow = new Color(0.3f, 0.28f, 0.25f), CloudShade = new Color(0.07f, 0.09f, 0.12f),
                 Visibility = 10000f, HazeHeight = 1500f, GlowStrength = 0.4f, Cirrus = 0f, Coverage = 0.86f,
-                CloudBottom = 850f, CloudTop = 2900f, CloudDensity = 0.03f, Flare = 0f,
+                CloudBottom = 850f, CloudTop = 2900f, CloudDensity = 0.03f, Flare = 0f, Beams = 1.3f,
+                Mood = new Mood { Exposure = -0.1f, Contrast = 6f, Saturation = -24f, Shadows = new Color(0.93f, 1.0f, 1.08f), Highlights = new Color(0.95f, 1.0f, 1.06f) },
             },
         };
         [SerializeField, Min(0)] private int current;
 
         public static bool IsActive { get; private set; }
+        /// <summary>Cameras above this height see no sunbeams (the underside of the clouds); their passes are skipped then.</summary>
+        public static float BeamCeiling { get; private set; } = float.NegativeInfinity;
 
         private static readonly int SunDirId = Shader.PropertyToID("_JwSunDir"), SunColorId = Shader.PropertyToID("_JwSunColor"),
             ZenithId = Shader.PropertyToID("_JwZenith"), HorizonId = Shader.PropertyToID("_JwHorizon"), GlowId = Shader.PropertyToID("_JwGlow"),
             CloudShadeId = Shader.PropertyToID("_JwCloudShade"), HazeId = Shader.PropertyToID("_JwHaze"), CloudId = Shader.PropertyToID("_JwCloud"),
             WindId = Shader.PropertyToID("_JwWind"), NoiseId = Shader.PropertyToID("_JwNoise"), WeatherId = Shader.PropertyToID("_JwWeather"),
-            AirId = Shader.PropertyToID("_JwAir");
+            AirId = Shader.PropertyToID("_JwAir"), ShaftsId = Shader.PropertyToID("_JwShafts");
 
         private Preset _from, _shown;
         private float _blend = 1f;
         private OceanSurface _ocean;
+        private WeatherGrade _grade;
 
         public string WeatherName => presets != null && presets.Length > 0 ? presets[current % presets.Length].Name : "";
 
@@ -91,6 +105,7 @@ namespace JetWars.Rendering
         private static void ResetStaticState()
         {
             IsActive = false;
+            BeamCeiling = float.NegativeInfinity;
         }
 
         private void OnEnable()
@@ -98,6 +113,7 @@ namespace JetWars.Rendering
             if (presets == null || presets.Length == 0 || cloudNoise == null || weatherMap == null) return;
             IsActive = true;
             _ocean = new OceanSurface(wind);
+            _grade = new WeatherGrade();
             _shown = presets[current % presets.Length];
             _blend = 1f;
             Apply(_shown);
@@ -109,6 +125,8 @@ namespace JetWars.Rendering
             IsActive = false;
             _ocean?.Dispose();
             _ocean = null;
+            _grade?.Dispose();
+            _grade = null;
         }
 
         public int Count => presets != null ? presets.Length : 0;
@@ -164,6 +182,11 @@ namespace JetWars.Rendering
             Shader.SetGlobalVector(GlowId, p.Glow);
             Shader.SetGlobalVector(CloudShadeId, p.CloudShade);
             Shader.SetGlobalFloat(AirId, airScattering);
+            BeamCeiling = p.Beams > 0.001f ? p.CloudBottom : float.NegativeInfinity;
+            // Dark air between the beams shows them without making the picture milky. A closed cover counts as thinner than it is,
+            // otherwise no beam would ever come through.
+            Shader.SetGlobalVector(ShaftsId, new Vector4(p.Beams, Mathf.Min(0.42f, p.Beams * 11f),
+                Mathf.Lerp(1f, 0.16f, Mathf.InverseLerp(0.52f, 0.86f, p.Coverage)), 0f));
             Shader.SetGlobalVector(HazeId, new Vector4(1f / Mathf.Max(500f, p.Visibility), p.HazeHeight, p.GlowStrength, p.Cirrus));
             Shader.SetGlobalVector(CloudId, new Vector4(p.CloudBottom, p.CloudTop, p.Coverage, p.CloudDensity));
 
@@ -173,16 +196,17 @@ namespace JetWars.Rendering
                 sun.transform.rotation = rotation;
                 // Shader values are linear; Light.color expects gamma.
                 sun.color = (p.Sun / strongest).gamma;
-                sun.intensity = strongest;
+                sun.intensity = strongest * sunlight;
             }
             if (flare != null) flare.intensity = p.Flare;
+            _grade?.Apply(p.Mood);
             // Murky weather is windy weather.
             _ocean?.Publish(Mathf.InverseLerp(34000f, 10000f, p.Visibility));
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = (p.Zenith * 0.75f + p.Horizon * 0.35f).gamma;
-            RenderSettings.ambientEquatorColor = (p.Horizon * 0.42f + p.Zenith * 0.15f).gamma;
-            RenderSettings.ambientGroundColor = (p.Horizon * 0.14f + p.Sun * 0.02f).gamma;
+            RenderSettings.ambientSkyColor = ((p.Zenith * 0.75f + p.Horizon * 0.35f) * shadowLight).gamma;
+            RenderSettings.ambientEquatorColor = ((p.Horizon * 0.42f + p.Zenith * 0.15f) * shadowLight).gamma;
+            RenderSettings.ambientGroundColor = ((p.Horizon * 0.14f + p.Sun * 0.02f) * shadowLight).gamma;
         }
 
         private static Preset Lerp(in Preset a, in Preset b, float t)
@@ -206,6 +230,8 @@ namespace JetWars.Rendering
                 CloudTop = Mathf.Lerp(a.CloudTop, b.CloudTop, t),
                 CloudDensity = Mathf.Lerp(a.CloudDensity, b.CloudDensity, t),
                 Flare = Mathf.Lerp(a.Flare, b.Flare, t),
+                Beams = Mathf.Lerp(a.Beams, b.Beams, t),
+                Mood = Mood.Lerp(a.Mood, b.Mood, t),
             };
         }
     }

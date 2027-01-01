@@ -26,6 +26,7 @@ CityDepthVaryings CityDepthVertex(CityDepthAttributes input)
     UNITY_SETUP_INSTANCE_ID(input);
     CityDepthVaryings output;
     output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    if (_Cutoff > 0.1) output.positionWS = JwCollapse(output.positionWS);
     output.positionCS = TransformWorldToHClip(output.positionWS);
     output.normalWS = TransformObjectToWorldNormal(input.normalOS);
     return output;
