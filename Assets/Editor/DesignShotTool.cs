@@ -60,6 +60,16 @@ namespace JetWars.EditorTools
                 Render(cam, "15_clouds", new Vector3(-500f, 2300f, -3300f), new Vector3(600f, 2150f, 1500f), 65f);
                 Render(cam, "16_sun", p + new Vector3(-13f, 1f, -9f), p + new Vector3(4f, 2f, 0f), 60f);
 
+                JetVapour vapour = jet.GetComponent<JetVapour>();
+                if (vapour != null)
+                {
+                    vapour.Preview(1f, 0f);
+                    Render(cam, "17_vapour", p + new Vector3(7f, 8f, -15f), p, 42f);
+                    vapour.Preview(0f, 1f);
+                    Render(cam, "18_cone", p + new Vector3(18f, 4f, -7f), p, 45f);
+                    vapour.Preview(0f, 0f);
+                }
+
                 // The same view in every other weather.
                 if (weather != null)
                 {

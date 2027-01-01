@@ -404,6 +404,74 @@ namespace JetWars.EditorTools
             Box(b, V(0f, 0.80f, 2.55f), V(0.52f, 0.20f, 0.30f), Part.Cockpit);
         }
 
+        private static Foil WingFoil(int side)
+        {
+            return new Foil
+            {
+                RootLead = V(side * 1.05f, 0.00f, 2.00f), RootTrail = V(side * 1.05f, 0.00f, -2.95f),
+                TipLead = V(side * 5.62f, -0.24f, -1.62f), TipTrail = V(side * 5.62f, -0.24f, -2.85f),
+                Up = Vector3.up, RootThickness = 0.27f, TipThickness = 0.08f,
+            };
+        }
+
+        private static Foil StabilatorFoil(int side)
+        {
+            return new Foil
+            {
+                RootLead = V(side * 1.18f, 0.02f, -4.05f), RootTrail = V(side * 1.18f, 0.02f, -6.05f),
+                TipLead = V(side * 3.55f, -0.05f, -5.62f), TipTrail = V(side * 3.55f, -0.05f, -6.62f),
+                Up = Vector3.up, RootThickness = 0.17f, TipThickness = 0.05f,
+            };
+        }
+
+        private static Foil FinFoil(int side)
+        {
+            Vector3 lean = V(side * 0.42f, 1f, 0f).normalized;
+            return new Foil
+            {
+                RootLead = V(side * 0.95f, 0.38f, -2.55f), RootTrail = V(side * 0.95f, 0.38f, -5.55f),
+                TipLead = V(side * 0.95f, 0.38f, -4.78f) + lean * 2.45f, TipTrail = V(side * 0.95f, 0.38f, -6.10f) + lean * 2.45f,
+                Up = V(side * lean.y, -side * lean.x, 0f), RootThickness = 0.20f, TipThickness = 0.06f,
+            };
+        }
+
+        public enum ControlSurface { Aileron, Tailplane, Rudder }
+
+        /// <summary>One moving surface, in the same coordinates as the hull so paint and soot still fit.</summary>
+        public static Mesh CreateControlSurface(ControlSurface surface, int side)
+        {
+            Builder b = new Builder();
+            if (surface == ControlSurface.Aileron) AddFoil(b, WingFoil(side), 0.54f, 0.95f, 0.78f, 1f, Part.Skin);
+            else if (surface == ControlSurface.Tailplane) AddFoil(b, StabilatorFoil(side), 0f, 1f, 0f, 1f, Part.Skin);
+            else AddFoil(b, FinFoil(side), 0.08f, 0.93f, 0.735f, 1f, Part.Skin, true);
+            return b.ToMesh("SM_Jet" + surface + (side < 0 ? "Left" : "Right"), 1);
+        }
+
+        /// <summary>Hinge line; turning by a positive angle around it moves the trailing edge up (rudder: to the right).</summary>
+        public static void GetHinge(ControlSurface surface, int side, out Vector3 position, out Vector3 axis)
+        {
+            Vector3 inner, outer;
+            if (surface == ControlSurface.Aileron)
+            {
+                inner = WingFoil(side).Point(0.54f, 0.78f, 0f);
+                outer = WingFoil(side).Point(0.95f, 0.78f, 0f);
+            }
+            else if (surface == ControlSurface.Tailplane)
+            {
+                // The whole tailplane turns around a straight shaft.
+                inner = StabilatorFoil(side).Point(0f, 0.55f, 0f);
+                outer = inner + Vector3.right * side;
+            }
+            else
+            {
+                outer = FinFoil(side).Point(0.08f, 0.735f, 0f);
+                inner = FinFoil(side).Point(0.93f, 0.735f, 0f);
+            }
+            position = (inner + outer) * 0.5f;
+            axis = (outer - inner).normalized;
+            if (surface != ControlSurface.Rudder && side < 0) axis = -axis;
+        }
+
         private static void AddWing(Builder b, int side)
         {
             Foil extension = new Foil
@@ -414,18 +482,13 @@ namespace JetWars.EditorTools
             };
             AddFoil(b, extension, 0f, 1f, 0f, 1f, Part.Skin);
 
-            Foil wing = new Foil
-            {
-                RootLead = V(side * 1.05f, 0.00f, 2.00f), RootTrail = V(side * 1.05f, 0.00f, -2.95f),
-                TipLead = V(side * 5.62f, -0.24f, -1.62f), TipTrail = V(side * 5.62f, -0.24f, -2.85f),
-                Up = Vector3.up, RootThickness = 0.27f, TipThickness = 0.08f,
-            };
+            Foil wing = WingFoil(side);
             // Slat, wing box, flap and aileron with gaps in between.
             AddFoil(b, wing, 0.14f, 0.97f, 0f, 0.085f, Part.Skin);
             AddFoil(b, wing, 0f, 0.14f, 0f, 0.095f, Part.Skin);
             AddFoil(b, wing, 0f, 1f, 0.095f, 0.765f, Part.Skin);
             AddFoil(b, wing, 0.05f, 0.525f, 0.78f, 1f, Part.Skin);
-            AddFoil(b, wing, 0.54f, 0.95f, 0.78f, 1f, Part.Skin);
+            // The aileron moves and is a mesh of its own, see CreateControlSurface.
             AddFoil(b, wing, 0.955f, 1f, 0.765f, 1f, Part.Skin);
             AddMarking(b, wing, 1f, 0.50f, 0.735f, 0.22f, 0.66f, Emblem, false);
             AddMarking(b, wing, -1f, 0.50f, 0.735f, 0.22f, 0.66f, Emblem, false);
@@ -444,23 +507,9 @@ namespace JetWars.EditorTools
 
         private static void AddTail(Builder b, int side)
         {
-            Foil stabilator = new Foil
-            {
-                RootLead = V(side * 1.18f, 0.02f, -4.05f), RootTrail = V(side * 1.18f, 0.02f, -6.05f),
-                TipLead = V(side * 3.55f, -0.05f, -5.62f), TipTrail = V(side * 3.55f, -0.05f, -6.62f),
-                Up = Vector3.up, RootThickness = 0.17f, TipThickness = 0.05f,
-            };
-            AddFoil(b, stabilator, 0f, 1f, 0f, 1f, Part.Skin);
 
-            Vector3 lean = V(side * 0.42f, 1f, 0f).normalized;
-            Foil fin = new Foil
-            {
-                RootLead = V(side * 0.95f, 0.38f, -2.55f), RootTrail = V(side * 0.95f, 0.38f, -5.55f),
-                TipLead = V(side * 0.95f, 0.38f, -4.78f) + lean * 2.45f, TipTrail = V(side * 0.95f, 0.38f, -6.10f) + lean * 2.45f,
-                Up = V(side * lean.y, -side * lean.x, 0f), RootThickness = 0.20f, TipThickness = 0.06f,
-            };
+            Foil fin = FinFoil(side);
             AddFoil(b, fin, 0f, 0.95f, 0f, 0.72f, Part.Skin, true);
-            AddFoil(b, fin, 0.08f, 0.93f, 0.735f, 1f, Part.Skin, true); // rudder
             AddFoil(b, fin, 0f, 0.075f, 0.72f, 1f, Part.Skin, true);
             AddFoil(b, fin, 0.95f, 1f, 0f, 1f, Part.Dark, true);
             for (int face = -1; face <= 1; face += 2)

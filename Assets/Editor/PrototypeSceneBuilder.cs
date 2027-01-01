@@ -69,6 +69,8 @@ namespace JetWars.EditorTools
             public Material[] Jet;
             public Material HeatHaze;
             public Material Condensation;
+            public Material WingVapour;
+            public Material VapourCone;
             public Material JetFlame;
             public Material Tracer;
             /// <summary>Building materials, indexed by StructureMeshFactory.Surface.</summary>
@@ -178,6 +180,8 @@ namespace JetWars.EditorTools
                 Jet = jet,
                 HeatHaze = CreateShaderMaterial("M_HeatHaze", "JetWars/HeatHaze"),
                 Condensation = CreateSmokeMaterial("M_Condensation", glow),
+                WingVapour = CreateVapourMaterial("M_WingVapour", false),
+                VapourCone = CreateVapourMaterial("M_VapourCone", true),
                 JetFlame = CreateShaderMaterial("M_Exhaust", "JetWars/Exhaust"),
                 // HDR colour so the tracer glows through the bloom pass.
                 Tracer = CreateUnlitMaterial("M_Tracer", new Color(6f, 2.6f, 0.55f, 1f)),
@@ -302,6 +306,16 @@ namespace JetWars.EditorTools
             material.mainTexture = texture;
             // The condensation hugs the wing; a long soft edge would erase it.
             material.SetFloat("_SoftDistance", 0.35f);
+            return material;
+        }
+
+        private static Material CreateVapourMaterial(string name, bool cone)
+        {
+            Material material = CreateShaderMaterial(name, "JetWars/Vapour");
+            if (material == null) return null;
+            material.SetFloat("_Cone", cone ? 1f : 0f);
+            material.SetFloat("_Opacity", cone ? 0.26f : 0.30f);
+            material.SetFloat("_Tail", VapourMeshFactory.Tail);
             return material;
         }
 
@@ -1862,8 +1876,8 @@ namespace JetWars.EditorTools
             JetAudio audio = root.AddComponent<JetAudio>();
             JetHealth health = root.AddComponent<JetHealth>();
             JetSpeedFx speedFx = root.AddComponent<JetSpeedFx>();
-            TrailRenderer vapourLeft = CreateTrail(visual, "VapourLeft", new Vector3(-5.84f, -0.24f, -3.3f), palette.Vapour, 1.1f, 0.35f);
-            TrailRenderer vapourRight = CreateTrail(visual, "VapourRight", new Vector3(5.84f, -0.24f, -3.3f), palette.Vapour, 1.1f, 0.35f);
+            TrailRenderer vapourLeft = CreateTrail(visual, "VapourLeft", new Vector3(-5.84f, -0.24f, -3.3f), palette.Vapour, 3.2f, 0.26f);
+            TrailRenderer vapourRight = CreateTrail(visual, "VapourRight", new Vector3(5.84f, -0.24f, -3.3f), palette.Vapour, 3.2f, 0.26f);
 
             TrailRenderer contrailLeft = CreateTrail(visual, "ContrailLeft", new Vector3(-0.55f, 0.02f, -14f), palette.Vapour, 7f, 1.1f);
             TrailRenderer contrailRight = CreateTrail(visual, "ContrailRight", new Vector3(0.55f, 0.02f, -14f), palette.Vapour, 7f, 1.1f);
@@ -1919,8 +1933,19 @@ namespace JetWars.EditorTools
             SetObjectReference(speedFx, "respawn", respawn);
             SetObjectReferenceArray(speedFx, "wingTrails", new Object[] { vapourLeft, vapourRight });
             SetObjectReference(speedFx, "streakMaterial", palette.AirStreak);
-            SetObjectReference(speedFx, "condensationMaterial", palette.Condensation);
             SetObjectReferenceArray(speedFx, "contrails", new Object[] { contrailLeft, contrailRight });
+            JetVapour vapour = root.AddComponent<JetVapour>();
+            SetObjectReference(vapour, "flight", flight);
+            SetObjectReference(vapour, "wing", CreateVapour(visual, "WingVapour", VapourMeshFactory.CreateWingVapour(), palette.WingVapour));
+            SetObjectReference(vapour, "cone", CreateVapour(visual, "VapourCone", VapourMeshFactory.CreateCone(), palette.VapourCone));
+
+            JetControlSurfaces surfaces = root.AddComponent<JetControlSurfaces>();
+            SetObjectReference(surfaces, "flight", flight);
+            Material skin = palette.Jet[(int)JetMeshFactory.Part.Skin];
+            SetObjectReferenceArray(surfaces, "ailerons", CreateControlPair(visual, JetMeshFactory.ControlSurface.Aileron, skin));
+            SetObjectReferenceArray(surfaces, "tailplanes", CreateControlPair(visual, JetMeshFactory.ControlSurface.Tailplane, skin));
+            SetObjectReferenceArray(surfaces, "rudders", CreateControlPair(visual, JetMeshFactory.ControlSurface.Rudder, skin));
+
             SetFloat(respawn, "spawnSpeed", 230f);
             SetFloat(respawn, "minAltitude", 2f);
             SetFloat(respawn, "maxAltitude", 3500f);
@@ -1953,6 +1978,48 @@ namespace JetWars.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return pivot;
+        }
+
+        /// <summary>Starts switched off; JetVapour shows it when the air condenses.</summary>
+        private static Renderer CreateVapour(Transform parent, string name, Mesh mesh, Material material)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/" + mesh.name + ".asset", mesh);
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.enabled = false;
+            return renderer;
+        }
+
+        /// <summary>Left and right surface, each under a pivot on its hinge line.</summary>
+        private static Object[] CreateControlPair(Transform parent, JetMeshFactory.ControlSurface surface, Material skin)
+        {
+            Object[] pivots = new Object[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                JetMeshFactory.GetHinge(surface, side, out Vector3 position, out Vector3 axis);
+                Transform pivot = new GameObject(surface + (side < 0 ? "Left" : "Right")).transform;
+                pivot.SetParent(parent, false);
+                pivot.localPosition = position;
+                pivot.localRotation = Quaternion.FromToRotation(Vector3.right, axis);
+                pivots[i] = pivot;
+
+                Mesh mesh = JetMeshFactory.CreateControlSurface(surface, side);
+                GameObject go = new GameObject("Mesh");
+                go.transform.SetParent(pivot, false);
+                // Undo the pivot, so the vertices keep their place on the hull.
+                go.transform.localRotation = Quaternion.Inverse(pivot.localRotation);
+                go.transform.localPosition = go.transform.localRotation * -position;
+                go.AddComponent<MeshFilter>().sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/" + mesh.name + ".asset", mesh);
+                MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = skin;
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+            }
+            return pivots;
         }
 
         private static TrailRenderer CreateTrail(Transform parent, string name, Vector3 localPosition, Material material, float seconds, float width)
