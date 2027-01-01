@@ -54,6 +54,30 @@ namespace JetWars.Tests
         }
 
         [Test]
+        public void Marks_StopAtTheirLimit()
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                _director.Explode(ExplosionKind.Ground, Vector3.right * i, Vector3.up, Vector3.zero);
+                _director.Step(0.5f);
+            }
+            Assert.LessOrEqual(_director.MarkCount, 48);
+            Assert.Greater(_director.MarkCount, 20);
+        }
+
+        [Test]
+        public void Scaled_ChangesLengths_ButNotCounts()
+        {
+            ExplosionProfile profile = ExplosionProfile.CreateDefault(ExplosionKind.DroneKill), doubled = profile.Scaled(2f);
+            Assert.AreEqual(profile.fireballSize * 2f, doubled.fireballSize, 0.01f);
+            Assert.AreEqual(profile.smokeSize * 2f, doubled.smokeSize, 0.01f);
+            Assert.AreEqual(profile.sparks, doubled.sparks);
+            Assert.AreEqual(profile.fireballLife, doubled.fireballLife, 0f);
+            Object.DestroyImmediate(profile);
+            Object.DestroyImmediate(doubled);
+        }
+
+        [Test]
         public void Profiles_TellAirGroundAndBuildingApart()
         {
             ExplosionProfile air = ExplosionProfile.CreateDefault(ExplosionKind.MissileAir), ground = ExplosionProfile.CreateDefault(ExplosionKind.Ground),

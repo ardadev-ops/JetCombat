@@ -7,14 +7,76 @@ namespace JetWars.Tests
 {
     public sealed class ExplosionRulesTests
     {
+        /// <summary>Was 400 m until v0.24; explosions should now be felt much further away.</summary>
         [Test]
-        public void Shake_IsStrongCloseBy_AndZeroFrom400Metres()
+        public void Shake_IsBrutalClose_NoticeableAt800_AndZeroFrom1500Metres()
         {
-            Assert.Greater(BlastRules.Shake(1f, 20f), 0.85f);
-            Assert.Less(BlastRules.Shake(1f, 250f), BlastRules.Shake(1f, 100f));
-            Assert.AreEqual(0f, BlastRules.Shake(1f, 400f), 0f);
+            Assert.Greater(BlastRules.Shake(1f, 20f), 0.95f);
+            Assert.Greater(BlastRules.Shake(1f, 300f), 0.75f);
+            Assert.Greater(BlastRules.Shake(1f, 800f), 0.25f);
+            Assert.Less(BlastRules.Shake(1f, 800f), 0.55f);
+            Assert.AreEqual(0f, BlastRules.Shake(1f, 1500f), 0f);
             Assert.AreEqual(0f, BlastRules.Shake(1f, 3000f), 0f);
             Assert.Less(BlastRules.Shake(0.5f, 50f), BlastRules.Shake(1f, 50f));
+        }
+
+        [Test]
+        public void Dazzle_IsFullForACloseKill_AndWeakFarAwayOrBehind()
+        {
+            Assert.Greater(BlastRules.Dazzle(150f, 250f, 1f), 0.95f);
+            Assert.Less(BlastRules.Dazzle(150f, 3000f, 1f), 0.15f);
+            Assert.Less(BlastRules.Dazzle(150f, 250f, -1f), 0.3f);
+        }
+
+        [Test]
+        public void Flashes_AreNeverMoreThanThreePerSecond()
+        {
+            FlashLimiter limiter = new FlashLimiter();
+            System.Collections.Generic.List<float> shown = new System.Collections.Generic.List<float>();
+            for (int i = 0; i < 1000; i++) if (limiter.Allow(i * 0.01f)) shown.Add(i * 0.01f);
+            Assert.Greater(shown.Count, 20);
+            for (int i = 3; i < shown.Count; i++) Assert.Greater(shown[i] - shown[i - 3], 1f);
+        }
+
+        [Test]
+        public void HotAir_TremblesInside_AndCalmsDown()
+        {
+            Assert.AreEqual(1f, BlastRules.Tremble(0f, 150f, 0f), 0.001f);
+            Assert.AreEqual(0f, BlastRules.Tremble(151f, 150f, 0f), 0.001f);
+            Assert.AreEqual(0f, BlastRules.Tremble(0f, 150f, 8f), 0.001f);
+        }
+
+        [Test]
+        public void Fireball_IsAtSeventyPercentAtOnce_ThenOnlyGrowsAndCools()
+        {
+            Assert.AreEqual(0.7f, FireRules.Growth(FireRules.BurstSeconds, 2.5f), 0.01f);
+            float size = 0f, heat = 10f;
+            for (float age = 0f; age <= 2.5f; age += 0.02f)
+            {
+                Assert.GreaterOrEqual(FireRules.Growth(age, 2.5f), size - 0.0001f);
+                Assert.LessOrEqual(FireRules.Heat(age / 2.5f), heat);
+                size = FireRules.Growth(age, 2.5f);
+                heat = FireRules.Heat(age / 2.5f);
+            }
+            Assert.AreEqual(1f, size, 0.01f);
+            Assert.Less(heat, 0.1f);
+        }
+
+        [Test]
+        public void Variants_NeverRepeat_AndAllAppear()
+        {
+            Assert.IsTrue(ExplosionVariant.All.Length >= 4);
+            VariantPicker picker = new VariantPicker(2, new System.Random(3));
+            bool[] seen = new bool[ExplosionVariant.All.Length];
+            int last = -1;
+            for (int i = 0; i < 300; i++)
+            {
+                int pick = picker.Next(1);
+                Assert.IsTrue(pick != last);
+                seen[pick] = true;
+                last = pick;
+            }
+            foreach (bool variant in seen) Assert.IsTrue(variant);
         }
 
         [Test]
@@ -106,7 +168,7 @@ namespace JetWars.Tests
             for (int run = 0; run < 200; run++)
             {
                 sequence.Start(random);
-                Assert.IsTrue(sequence.Count >= 2 && sequence.Count <= KillSequence.MaxBlasts);
+                Assert.IsTrue(sequence.Count >= 3 && sequence.Count <= KillSequence.MaxBlasts);
                 Assert.Greater(sequence.BlastTime(0), 0.3f); // the pause after the hit
                 for (int i = 1; i < sequence.Count; i++) Assert.Greater(sequence.BlastTime(i), sequence.BlastTime(i - 1));
                 Assert.Greater(sequence.BreakUp, sequence.BlastTime(sequence.Count - 1));

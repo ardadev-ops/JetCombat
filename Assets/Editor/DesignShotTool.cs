@@ -83,6 +83,7 @@ namespace JetWars.EditorTools
                 }
 
                 ExplosionShots.Capture((name, position, lookAt, fov) => Render(cam, name, position, lookAt, fov));
+                ExplosionSeries.Capture(cam, OutputFolder);
 
                 GameObject target = GameObject.Find("PracticeTarget_00");
                 if (target != null)

@@ -11,6 +11,9 @@ namespace JetWars.EditorTools
     {
         public delegate void Shoot(string name, Vector3 position, Vector3 lookAt, float fov);
 
+        /// <summary>Open meadow next to the runway: no trees in front of the picture.</summary>
+        internal static readonly Vector3 OpenGround = new Vector3(-220f, 900f, -1700f);
+
         private const float Step = 1f / 60f;
 
         public static void Capture(Shoot shoot)
@@ -26,7 +29,7 @@ namespace JetWars.EditorTools
             With(source, d => d.ExplodeInAir(ExplosionKind.MissileAir, air, Vector3.zero), new[] { 0.3f },
                 i => shoot("21_missile_air", airEye, air, 50f));
 
-            if (Hit(new Vector3(900f, 900f, -1900f), Vector3.down, out RaycastHit ground))
+            if (Hit(OpenGround, Vector3.down, out RaycastHit ground))
             {
                 Vector3 p = ground.point;
                 With(source, d => d.ExplodeOnSurface(ground, false), new[] { 0.5f, 2f }, i => shoot("22_ground_" + i, p + new Vector3(-70f, 40f, -190f), p + Vector3.up * 30f, 50f));
@@ -47,7 +50,7 @@ namespace JetWars.EditorTools
             Random.state = before;
         }
 
-        private static bool Hit(Vector3 from, Vector3 direction, out RaycastHit hit)
+        internal static bool Hit(Vector3 from, Vector3 direction, out RaycastHit hit)
         {
             return Physics.Raycast(from, direction, out hit, 4000f, ~0, QueryTriggerInteraction.Ignore);
         }
@@ -68,7 +71,7 @@ namespace JetWars.EditorTools
             };
         }
 
-        private static void With(ExplosionDirector source, Action<ExplosionDirector> start, float[] moments, Action<int> picture, Action<ExplosionDirector, float> every = null)
+        internal static void With(ExplosionDirector source, Action<ExplosionDirector> start, float[] moments, Action<int> picture, Action<ExplosionDirector, float> every = null)
         {
             GameObject copy = Object.Instantiate(source.gameObject);
             copy.hideFlags = HideFlags.HideAndDontSave;
