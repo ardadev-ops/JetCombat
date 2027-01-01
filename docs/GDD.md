@@ -34,6 +34,9 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 ## Eigener Jet
 100 Lebenspunkte, repariert sich nach 6 s ohne Treffer. Neustart 2 s nach der Zerstörung.
 
+## Wetter und Bild
+Vier Wetterlagen mit räumlichen Wolken (`F3`). Wolkenqualität (`F4`) und Bewegungsunschärfe (`F5`) sind einstellbar; die Unschärfe pausiert beim Zielen.
+
 ## Vorlieben (vom Projektinhaber entschieden)
 - Der Zoom beim Zielen bleibt.
 - Abschüsse und Explosionen verändern die Sicht nicht.

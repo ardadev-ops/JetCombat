@@ -23,7 +23,8 @@ Mehr dazu: [Spieldesign](docs/GDD.md) · [Technik](docs/TECHNIK.md) ·
 Die Szene wird per Menü **JetWars → Build Flight Prototype Scene** komplett aus Code neu
 erzeugt (Materialien, Platzhalter-Jet-Prefab, Welt). Alles Generierte kann jederzeit
 gefahrlos gelöscht und neu gebaut werden. Für Vorher/Nachher-Vergleiche rendert
-**JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD).
+**JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD). Nach jedem Szenenbau geschieht das
+automatisch. **JetWars → Measure Graphics** misst, was die einzelnen Grafikeffekte kosten.
 
 ## Steuerung
 
@@ -48,6 +49,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
 | Wetter wechseln (klar, Abendrot, bedeckt, Sturm) | `F3` | – |
+| Wolkenqualität (niedrig, mittel, hoch) | `F4` | – |
+| Bewegungsunschärfe an/aus | `F5` | – |
 | Bildschirmfoto nach `Logs/DesignShots` | `F12` | – |
 
 - **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den

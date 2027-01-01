@@ -36,7 +36,7 @@ Ziel: moderner Militärflug-Look, lesbar im Kampf, mindestens 60 FPS. Pipeline: 
 
 ## Bewusst nicht eingeschaltet
 
-- **Bewegungsunschärfe, Tiefenunschärfe:** verwischen Ziele.
+- **Tiefenunschärfe:** verwischt Ziele. Bewegungsunschärfe gibt es seit Etappe 4, schwach und abschaltbar.
 - **Screen Space Reflections:** teuer; im Flug spiegelt fast nur Himmel, das übernimmt eine Reflection Probe.
 
 ## Stand
@@ -63,3 +63,33 @@ Kanone 1 dB lauter, 0,004 % übersteuerte Abtastwerte im lautesten Moment, keine
 
 **Offen:** Funkstimmen (Sprecher fehlen), dumpfer Ton in Wolken, Anlassen und Abstellen des Triebwerks, Dächer und
 Straßen aus der Nähe, Belichtungsanpassung, Qualitätsstufen.
+
+## Etappe 4: Licht, Luft, Lack (1. Januar 2027)
+
+Grundlage: Abschnitt „Realistischere Grafik“ in `RESEARCH.md`. **Stand: in Unity auf Standbildern geprüft, einmal
+nachgebessert (Dunst zu dicht, Wasser zu dunkel). Die Nachbesserung ist noch nicht gesehen, FPS sind nicht gemessen.**
+
+| Was | Dateien | Warum | Kosten |
+|---|---|---|---|
+| AgX statt ACES, Kontrast 1,5 | `PrototypeSceneBuilder.cs` | weniger harter Kontrast, helle Farben laufen nach Weiß aus | keine erwartet |
+| Dunst in zwei Schichten: Luft (8 km, blau) und Bodendunst | `Atmosphere.hlsl`, `SkyWeather.cs` | Ferne war aus großer Höhe zu klar | einige Rechenschritte je Pixel |
+| Drei Wolkenstufen, `F4` | `CloudQuality.cs`, `AtmosphereFeature.cs` | größter GPU-Posten wird einstellbar | siehe Messung |
+| Lack mit Ruß, Schlieren, blanken Kanten, hellem Bauch | `JetPaint.shader` | Textur wiederholt sich und kennt keine Düse | nur Pixel des Jets |
+| Helleres Wasser mit kräftigeren Wellen | `Water.shader` | Flüsse wirkten wie schwarze Flächen | keine |
+| Feuchte Ufer | `Terrain.shader` | harte Kante zwischen Wiese und Wasser | sehr gering |
+| Bewegungsunschärfe, `F5`, pausiert beim Zielen | `GraphicsOptions.cs`, `MotionBlurRule.cs` | Tempo spürbar, Ziele bleiben scharf | siehe Messung |
+
+### Messen
+**JetWars → Measure Graphics** startet Play, misst vier Ansichten in neun Varianten bei `render scale` 1,00 und fliegt
+einmal durch die Wolken. Ergebnis: `Logs/DesignShots/benchmark/messung.csv` und ein Bild je Variante. Verglichen werden auch
+die drei Wolkenwege (räumlich, Billboards, Mischung).
+
+| Ansicht | Variante | Bild ms | GPU ms |
+|---|---|---|---|
+| – | noch nicht gemessen | | |
+
+### Feintuning im Inspector
+- `SkyWeather`: `Air Scattering` (blaue Ferne), je Wetter `Visibility`, `Haze Height`, `Coverage`
+- `GraphicsOptions`: `Cloud Quality`, `Motion Blur`, `Blur Intensity`
+- Material `M_JetBody`: `Soot`, `Streaks`, `Wear`
+- Volume-Profil `SampleSceneProfile`: Tonemapping `Contrast`, Color Adjustments. Der nächste Szenenbau setzt diese Werte zurück.

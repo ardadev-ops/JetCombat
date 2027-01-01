@@ -13,6 +13,12 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [ ] Realistischere Kanone und Raketen im Spiel prüfen (v0.19)
 - [x] Ruckler eingegrenzt: nur in der ersten halben Sekunde nach dem Start
 
+## Grafik (läuft, `docs/GRAFIK.md`)
+- [x] Himmel, Wolken, Wasser, Jet, Effekte, Gelände, Ton
+- [x] AgX, Dunst in zwei Schichten, Wolkenstufen, Jet-Lack, Ufer, Bewegungsunschärfe
+- [ ] In Unity ansehen und mit **JetWars → Measure Graphics** messen
+- [ ] Entscheidung über ein fertiges Jet-Modell (`docs/RESEARCH.md`, Abschnitt 7)
+
 ## M1: Eine spielbare Mission
 Gemeinsame Schnittstelle für Ziele, `MissionDirector`, Bodenziele, Aufprall an Gebäuden.
 **Fertig, wenn** jemand Fremdes die Mission ohne Hilfe zu Ende spielt.
@@ -44,6 +50,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 |---|---|---|---|
 | v0.18, Editor | 128–139 | 76–88 | verschiedene |
 | M0, Editor | 122 | 76 | 20 s Flug, schlechtestes Bild 18 ms |
+| Grafik-Umbau vor Etappe 4, Editor | 119–142 | 75–85 | 6 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 34 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 
