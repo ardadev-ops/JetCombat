@@ -5,10 +5,11 @@ Unity 6000.7.1f1, URP, Input System, C#.
 ## Assemblies
 | Assembly | Ordner | Darf benutzen |
 |---|---|---|
-| `JetWars` | `Assets/Scripts` | Unity, URP, Input System |
-| `JetWars.Editor` | `Assets/Editor` | `JetWars`, `FastNoiseLite` |
-| `JetWars.Tests` | `Assets/Tests/EditMode` | `JetWars`, Test Framework |
+| `JetWars` | `Assets/Scripts` | Unity, URP, Input System, `FastNoiseLite`, `JetWars.Ports` |
+| `JetWars.Editor` | `Assets/Editor` | `JetWars`, `FastNoiseLite`, `JetWars.Ports` |
+| `JetWars.Tests` | `Assets/Tests/EditMode` | `JetWars`, `JetWars.Ports`, Test Framework |
 | `FastNoiseLite` | `Assets/ThirdParty/FastNoiseLite` | nichts |
+| `JetWars.Ports` | `Assets/ThirdParty/Ports` | Unity (Herkunft: `BIBLIOTHEKEN.md`) |
 
 Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblies pro Bereich kommen erst, wenn M3 die gegenseitigen Zugriffe auflöst.
 
@@ -18,6 +19,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx` (Mündungsfeuer, Einschläge).
 - **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die Partikelsysteme. `FireVolumes` zeichnet die Feuerbälle als Raymarching in Würfeln (höchstens 48), `SmokeTowers`, `BlastLights`, `GroundFires` und `BurnMarks` haben feste Plätze. `BlastWaves` schiebt Rauch im Shader zur Seite. Regeln ohne Darstellung: `BlastRules`, `FireRules`, `ExplosionVariant`, `FlashLimiter`, `KillSequence`, `BurnSlots`.
 - **Schadenskarte:** `DamageMap` merkt sich Ort, Radius und Stärke (ohne Unity-Darstellung, getestet). `Devastation` gibt sie als Liste plus Raster an die Shader, `Damage.hlsl` liest sie. Heile Gegenden kosten einen Zugriff. Boden (`Terrain.shader`), Häuser und Straßen (`City.shader`) und Bäume (`Foliage.shader`) nutzen dieselbe Karte. `FireShine` verteilt den Feuerschein, `CraterDebris` die Brocken.
+- **Krater und Trümmer:** `Craters` rechnet das Netz einer Mulde nebenher auf einem zweiten Thread, die Shader schneiden dort Boden und Straße aus. `RubbleFlight` rechnet die fliegenden Brocken, `SmokeSwirl` die Wirbel im Rauch.
+- **Wege der Drohnen:** `FlightRoutes` tastet die Stadt auf 230 m Höhe ab, verteilt auf viele Bilder. `RouteFollower` führt eine Drohne den Weg entlang.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
 - **Cameras, UI:** Darstellung.
 - **Audio:** `AudioBank` enthält alle Dateien, `SoundMix` die Lautstärken der Gruppen, `VoicePool` die Tonquellen für Einzelgeräusche. `MasterOutput` sitzt am Hörer und begrenzt die Summe. Regeln ohne Darstellung: `EchoRules`, `BlastDuck`, `PeakLimiter`, `MixRules`, dazu `BlastRules` für Explosionen (`Reach`: große Feuer klingen weiter weg noch nah).

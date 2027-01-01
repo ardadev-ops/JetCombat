@@ -27,6 +27,10 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [ ] Stufe 5, Wasser
 - [ ] Stufe 6, Boden und Stadt
 
+## Bibliotheken (`docs/BIBLIOTHEKEN.md`)
+- [x] Alle zehn Projekte übertragen, gegen die Originale geprüft und eingebaut
+- [ ] In Unity: **Run Tests**, Krater, Trümmer, Wasser, Boden und Flucht der Drohnen ansehen, FPS messen
+
 ## Flugphysik (läuft)
 - [x] Kurvenrate nach Tempo, Regler `turnRealism`, G-Last aus der Flugbahn, Energie, Masse, Strömungsabriss
 - [x] Bewegte Ruder, Dampf auf den Flügeln, Dampfkegel

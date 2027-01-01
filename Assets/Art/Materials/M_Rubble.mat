@@ -11,7 +11,9 @@ Material:
   m_Shader: {fileID: 4800000, guid: fb5a61d07871ed7d3a47894a740a6116, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _METALLICSPECGLOSSMAP
+  - _NORMALMAP
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
@@ -24,15 +26,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 2d054ca4c1e74ea0b79f5b289a9b460e, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 5e1ac610d8474dee928dc31407246bce, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 6f5173af23c24873ab5caeae241fee96, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -41,9 +43,9 @@ Material:
     - _Cull: 2
     - _Cutoff: 0.5
     - _Metallic: 0
-    - _Smoothness: 0.08
+    - _Smoothness: 1
     - _Surface: 0
     m_Colors:
-    - _BaseColor: {r: 0.36, g: 0.29, b: 0.22, a: 1}
+    - _BaseColor: {r: 0.6, g: 0.54, b: 0.46, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

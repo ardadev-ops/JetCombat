@@ -60,6 +60,16 @@ namespace JetWars.Combat
             fire.Light.range = size * 11f;
         }
 
+        /// <summary>Fires inside a new crater burn on its floor.</summary>
+        public void Settle(Craters craters)
+        {
+            for (int i = 0; i < _fires.Length; i++)
+            {
+                Vector3 up = Vector3.up;
+                if (Slots.Strength(i) > 0f && craters.Settle(ref _fires[i].Position, ref up) && !_small) _fires[i].Light.transform.position = _fires[i].Position + up * (_fires[i].Size * 0.8f);
+            }
+        }
+
         public void Step(float dt)
         {
             _clock += dt;

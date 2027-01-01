@@ -168,6 +168,16 @@ namespace JetWars.Combat
             }
         }
 
+        /// <summary>A lump of earth hits the ground.</summary>
+        public void DustPuff(Vector3 position, float size)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 dir = Direction(Vector3.up, true, 0.4f);
+                _layers.Emit(FxLayer.Dust, position, dir * Random.Range(4f, 11f), size * Random.Range(1.8f, 3.4f), Random.Range(1.1f, 2.2f), Shade(new Color(0.4f, 0.32f, 0.22f, 0.7f), 0.2f));
+            }
+        }
+
         /// <summary>One puff of a climbing smoke tower. "glow" keeps the young ones burning inside.</summary>
         public void TowerPuff(Vector3 position, float size, float life, Color color, float glow)
         {

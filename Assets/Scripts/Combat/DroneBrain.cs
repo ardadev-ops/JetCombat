@@ -5,7 +5,8 @@ namespace JetWars.Combat
 {
     /// <summary>
     /// Flies a drone with three states: Patrol circles the home position, Attack turns towards
-    /// the player and fires short bursts, Evade weaves for a moment after being shot at.
+    /// the player and fires short bursts, Evade dives between the towers after being shot at, or weaves
+    /// for a moment where there is nothing to hide behind.
     /// Only a few drones attack at once, and they hold fire right after the player respawned.
     /// </summary>
     [RequireComponent(typeof(PracticeTarget))]
@@ -46,6 +47,15 @@ namespace JetWars.Combat
         [Tooltip("After weaving, the drone flies steadily for this long, which is the chance to hit it.")]
         [SerializeField] private float evadeCooldown = 5f;
 
+        [Header("Hiding")]
+        [Tooltip("Off = drones only weave when they are hit, as before.")]
+        [SerializeField] private bool hidesInCity = true;
+        [SerializeField] private float hideSpeed = 125f;
+        [Tooltip("Turn rate between the towers (deg/s).")]
+        [SerializeField] private float hideTurnRate = 95f;
+        [Tooltip("Longest time it stays down there (seconds).")]
+        [SerializeField] private float hideDuration = 11f;
+
         public Mode CurrentMode { get; private set; } = Mode.Patrol;
 
         private PracticeTarget _target;
@@ -62,6 +72,11 @@ namespace JetWars.Combat
         private Vector2 _weave;
         private int _burstLeft;
         private float _nextShot;
+        private FlightRoutes _routes;
+        private readonly RouteFollower _route = new RouteFollower();
+        private bool _hiding;
+        private float _nextLook;
+        private bool _blocked;
 
         private void Awake()
         {
@@ -87,6 +102,12 @@ namespace JetWars.Combat
         private void Start()
         {
             _player = FindFirstObjectByType<JetHealth>();
+            if (hidesInCity)
+            {
+                // All drones share one map.
+                _routes = FindAnyObjectByType<FlightRoutes>();
+                if (_routes == null) _routes = new GameObject("FlightRoutes").AddComponent<FlightRoutes>();
+            }
             ResetState();
         }
 
@@ -98,6 +119,8 @@ namespace JetWars.Combat
             _burstLeft = 0;
             _nextShot = Time.time + Random.Range(1f, burstPause);
             _nextEvade = 0f;
+            _hiding = false;
+            _blocked = false;
         }
 
         private void OnDamaged()
@@ -105,7 +128,9 @@ namespace JetWars.Combat
             if (Time.time < _nextEvade) return;
             CurrentMode = Mode.Evade;
             _burstLeft = 0;
-            _evadeUntil = Time.time + evadeDuration;
+            _hiding = _routes != null && _player != null && _routes.FindEscape(transform.position, _player.transform.position, _route.Path);
+            if (_hiding) _route.Restart();
+            _evadeUntil = Time.time + (_hiding ? hideDuration : evadeDuration);
             _nextEvade = _evadeUntil + evadeCooldown;
             _nextWeave = 0f;
         }
@@ -130,8 +155,8 @@ namespace JetWars.Combat
                     TryShoot();
                     break;
                 case Mode.Evade:
-                    desired = WeaveDirection();
-                    targetSpeed = evadeSpeed;
+                    desired = _hiding ? HideDirection() : WeaveDirection();
+                    targetSpeed = _hiding ? hideSpeed : evadeSpeed;
                     break;
                 default:
                     desired = PatrolDirection(dt);
@@ -146,7 +171,8 @@ namespace JetWars.Combat
 
         private Mode Decide()
         {
-            if (CurrentMode == Mode.Evade && Time.time < _evadeUntil) return Mode.Evade;
+            if (CurrentMode == Mode.Evade && Time.time < _evadeUntil && !(_hiding && _route.IsDone)) return Mode.Evade;
+            _hiding = false;
             if (!fightsBack || _player == null || !_player.IsAlive || _player.IsProtected) return Mode.Patrol;
 
             Vector3 playerPosition = _player.transform.position;
@@ -176,6 +202,22 @@ namespace JetWars.Combat
             float radians = _patrolAngle * Mathf.Deg2Rad;
             Vector3 waypoint = _home + new Vector3(Mathf.Cos(radians) * patrolRadius, Mathf.Sin(radians * 2f) * 35f, Mathf.Sin(radians) * patrolRadius);
             return waypoint - transform.position;
+        }
+
+        private Vector3 HideDirection()
+        {
+            Vector3 position = transform.position;
+            Vector2 aim = _route.Aim(new Vector2(position.x, position.z), 130f);
+            return new Vector3(aim.x - position.x, FlightRoutes.Level - position.y, aim.y - position.z);
+        }
+
+        /// <summary>Something solid close ahead. Checked ten times a second, only below the usual height.</summary>
+        private bool IsBlocked(Vector3 position)
+        {
+            if (Time.time < _nextLook) return _blocked;
+            _nextLook = Time.time + 0.1f;
+            _blocked = Physics.SphereCast(position + transform.forward * 15f, 12f, transform.forward, out RaycastHit hit, 150f, ~0, QueryTriggerInteraction.Ignore) && !FlightRoutes.Flies(hit.collider);
+            return _blocked;
         }
 
         private Vector3 WeaveDirection()
@@ -209,13 +251,15 @@ namespace JetWars.Combat
                 if (distance > 0.1f && distance < 70f) desired += offset / distance * (1f - distance / 70f) * 1.5f;
             }
 
-            if (position.y < minAltitude + 40f) desired.y = Mathf.Max(desired.y, 0.35f);
+            bool low = position.y < minAltitude - 5f;
+            if (low && IsBlocked(position)) desired.y = 1.5f;
+            else if (!_hiding && position.y < minAltitude + 40f) desired.y = Mathf.Max(desired.y, low ? 0.8f : 0.35f);
             if (position.y > maxAltitude) desired.y = Mathf.Min(desired.y, -0.2f);
             desired.y = Mathf.Clamp(desired.y, -0.8f, 0.8f); // never straight up or down
             if (new Vector2(desired.x, desired.z).sqrMagnitude < 0.02f) desired += transform.forward * 0.5f;
 
             Quaternion before = transform.rotation;
-            Quaternion rotation = Quaternion.RotateTowards(before, Quaternion.LookRotation(desired, Vector3.up), turnRate * dt);
+            Quaternion rotation = Quaternion.RotateTowards(before, Quaternion.LookRotation(desired, Vector3.up), (_hiding || low ? hideTurnRate : turnRate) * dt);
             _speed = Mathf.MoveTowards(_speed, targetSpeed, acceleration * dt);
             Vector3 velocity = rotation * Vector3.forward * _speed;
             transform.SetPositionAndRotation(position + velocity * dt, rotation);

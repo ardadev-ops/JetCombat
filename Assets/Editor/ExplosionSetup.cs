@@ -142,9 +142,14 @@ namespace JetWars.EditorTools
         {
             Material material = Create("M_Rubble", "JetWars/City", null);
             if (material == null) return null;
-            material.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.22f));
+            material.SetColor("_BaseColor", new Color(0.60f, 0.54f, 0.46f));
             material.SetFloat("_Metallic", 0f);
-            material.SetFloat("_Smoothness", 0.08f);
+            material.SetFloat("_Smoothness", 1f);
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.ColourPath));
+            material.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.NormalPath));
+            material.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(RubbleTextures.MaskPath));
+            material.EnableKeyword("_NORMALMAP");
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
             return material;
         }
 

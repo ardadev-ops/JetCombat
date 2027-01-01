@@ -120,6 +120,9 @@ namespace JetWars.Combat
 
         private readonly ParticleSystem[] _systems;
         private readonly Mesh _shard;
+        private readonly ParticleSystem.Particle[] _moved = new ParticleSystem.Particle[2600];
+        private float _pending;
+        private bool _odd;
 
         public FxLayers(Transform parent, in FxMaterials materials)
         {
@@ -148,6 +151,26 @@ namespace JetWars.Combat
         public void Simulate(float dt)
         {
             for (int i = 0; i < _systems.Length; i++) _systems[i].Simulate(dt, false, false, false);
+        }
+
+        /// <summary>Lets the air carry smoke and flames along. Smoke and column take turns, one per frame.</summary>
+        public void Stir(SmokeSwirl air, float dt)
+        {
+            // Each layer waits one frame, so it moves by the time of two.
+            float both = dt + _pending;
+            _pending = dt;
+            _odd = !_odd;
+            Stir(_odd ? FxLayer.Smoke : FxLayer.Column, air, both);
+            Stir(FxLayer.Flames, air, dt);
+        }
+
+        private void Stir(FxLayer layer, SmokeSwirl air, float dt)
+        {
+            ParticleSystem system = _systems[(int)layer];
+            if (system.particleCount == 0 || dt <= 0f) return;
+            int count = system.GetParticles(_moved);
+            for (int i = 0; i < count; i++) _moved[i].position += air.At(_moved[i].position) * dt;
+            system.SetParticles(_moved, count);
         }
 
         public void Emit(FxLayer layer, Vector3 position, Vector3 velocity, float size, float lifetime, Color color)
