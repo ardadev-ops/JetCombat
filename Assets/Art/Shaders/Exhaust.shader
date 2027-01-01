@@ -50,15 +50,19 @@ Shader "JetWars/Exhaust"
             {
                 float3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 // Seen face-on the plume is deep and bright, at its outline it is thin.
-                float depth = saturate(abs(dot(normalize(input.normalWS), view)));
-                float v = input.along;
+                float depth = saturate(abs(dot(SafeNormalize(input.normalWS), view)));
+                // With MSAA the values of edge pixels are extrapolated past the corners of the triangle, so at
+                // the tip "along" goes beyond 1. pow() of a negative number is NaN, and bloom turns a
+                // single NaN pixel into a huge white ball.
+                float v = saturate(input.along);
+                float left = 1.0 - v;
                 float t = _Time.y;
                 float flicker = 0.88 + 0.12 * sin(t * 61.0 + v * 9.0) * sin(t * 37.0 - v * 23.0);
 
-                float sheath = pow(depth, 1.6) * pow(1.0 - v, 1.7);
+                float sheath = pow(depth, 1.6) * pow(left, 1.7);
                 // Shock diamonds: evenly spaced bright knots that fade along the plume.
-                float knot = pow(0.5 + 0.5 * cos(input.metres * 7.4 - 0.9), 5.0);
-                float diamonds = pow(depth, 5.0) * knot * pow(1.0 - v, 1.3) * _Burn;
+                float knot = pow(saturate(0.5 + 0.5 * cos(input.metres * 7.4 - 0.9)), 5.0);
+                float diamonds = pow(depth, 5.0) * knot * pow(left, 1.3) * _Burn;
                 float core = pow(depth, 4.0) * exp(-v * 7.0);
 
                 float3 outer = _TintColor.rgb * sheath * lerp(0.9, 2.6, _Burn);

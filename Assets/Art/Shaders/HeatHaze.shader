@@ -46,8 +46,8 @@ Shader "JetWars/HeatHaze"
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = GetNormalizedScreenSpaceUV(input.positionCS);
-                float depth = saturate(dot(normalize(input.normalWS), GetWorldSpaceNormalizeViewDir(input.positionWS)));
-                float v = -input.positionOS.z;
+                float depth = saturate(dot(SafeNormalize(input.normalWS), GetWorldSpaceNormalizeViewDir(input.positionWS)));
+                float v = saturate(-input.positionOS.z); // extrapolated past the tip with MSAA
                 float amount = smoothstep(0.0, 0.7, depth) * (1.0 - v) * saturate(v * 12.0);
 
                 float3 p = float3(input.positionOS.xy * 0.6, input.metres * 0.11 + _Time.y * 1.7);

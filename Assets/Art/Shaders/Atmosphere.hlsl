@@ -24,7 +24,8 @@ float4 _JwCloudQuality; // steps, step size factor, farthest distance (m), detai
 float3 JwSky(float3 dir)
 {
     float up = max(dir.y, 0.0);
-    float toSun = dot(dir, _JwSunDir) * 0.5 + 0.5;
+    // Rounding can push this just below 0 opposite the sun, and pow() would return NaN.
+    float toSun = saturate(dot(dir, _JwSunDir) * 0.5 + 0.5);
     // Bright band at the horizon, quickly deepening towards the zenith.
     float band = exp(-up * 5.5);
     float3 color = lerp(_JwZenith, _JwHorizon, band * 0.85 + 0.15 * exp(-up * 1.6));
