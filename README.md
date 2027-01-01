@@ -154,9 +154,14 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   5 s Schutz.
 - **Tempogefühl** (`Assets/Scripts/Flight/JetSpeedFx.cs`, `JetAudio`): Kondensstreifen an den
   Flügelspitzen ab etwa 3 g, Luftschlieren ab 800 km/h, Windrauschen, Nachbrenner-Grollen.
-- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer,
-  Partikel-Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
+- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer
+  und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
+- **Explosionen** (`Assets/Scripts/Combat/Explosions/`): acht Arten (Luft, Abschuss, Nachexplosion,
+  Boden, Gebäude, Wrack, eigener Jet, Wasser), jede mit eigenem Profil. Aufbau: Blitz mit Licht,
+  Feuerbälle, Druckwelle, Funken, glühende Tropfen, Trümmer und stehender Rauch. Am Boden bleiben
+  Feuer, Rauchsäule und Brandfleck. `ExplosionAudio` mischt den Ton, `BlastFeedback` schüttelt
+  Bild und Gamepad bei nahen Explosionen (unter 400 m).
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
   bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
@@ -164,7 +169,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **Sound** (`Assets/Scripts/Audio/`): CC0-Aufnahmen aus `Assets/Audio` (Herkunft in `CREDITS.md`),
   ergänzt um berechnete Klänge. `JetEngineAudio` mischt drei Triebwerksaufnahmen nach träger Drehzahl,
   `AirflowAudio` Luftstrom und Rütteln, `FlybyAudio` nahe Drohnen mit Doppler, `WarningAudio` die
-  Bodenwarnung, `JetAudio` Kanone, Treffer, Explosionen und Raketen
+  Bodenwarnung, `JetAudio` Kanone, Treffer und Raketen, `ExplosionAudio` Explosionen
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): Tempo- und Höhenskala neben dem Fadenkreuz,
   Kompassband oben, künstlicher Horizont mit Nicklinien, Rohrhitze unter dem Fadenkreuz,
   Rumpf/Schub/G unten links, Radar (3 km) unten rechts. Angreifer sind rot und größer
@@ -207,8 +212,8 @@ Assets/
     Core/     HealthPool (Lebenspunkte)
     Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche
     Flight/   JetInputReader, JetFlightModel, FlightEnvelope, PathLoad, JetRespawn, JetVisual, JetSpeedFx, JetVapour, JetControlSurfaces
-    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
-    Cameras/  ChaseCamera
+    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx, Explosions/
+    Cameras/  ChaseCamera, BlastShake, BlastFeedback
     UI/       FlightHud
     World/    Verkehr, Wetter, Luftverkehr, PerformanceGuard
   Tests/EditMode/               automatische Tests (JetWars → Run Tests)
@@ -251,7 +256,12 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, Standard 0 = aus),
   `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0 = aus),
   `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
-- **JetAudio**: `Master Volume` sowie Lautstärken für Kanone, Treffer, Explosionen und Raketen
+- **JetAudio**: `Master Volume` sowie Lautstärken für Kanone, Treffer und Raketen
+- **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
+  `Smoke Life`, `Drops`, `Burn Seconds`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
+  **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
+- **ExplosionDirector**: `Max Fires`. **ExplosionAudio**: `Volume`, `Duck Seconds`.
+- **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Gamepad Rumble`
 - **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
 - **AirflowAudio**: `Rush Volume`, `Buffet Volume`, `Brake Volume`
 - **JetVisual**: `Cruise/Afterburner Flame Length`, `Cruise/Afterburner Emission`,
@@ -278,6 +288,8 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
 17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
 18. Realistischere Kanone und Raketen, Tests, Dokumentation. – umgesetzt (v0.19)
-19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – im Spiel noch zu prüfen
+19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – umgesetzt
+20. Flugphysik: Kurvenrate nach Tempo, ehrliche G-Last, Strömungsabriss, Dampf. – umgesetzt (v0.22)
+21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

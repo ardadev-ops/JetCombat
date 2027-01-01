@@ -31,6 +31,13 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 - **Rakete:** fällt 0,3 s vom Flügel, zündet, brennt 3,2 s und gleitet dann ohne Flamme und Rauch weiter. Je schneller sie ist, desto weiter werden ihre Kurven. Unter etwa 500 m geht sie öfter daneben.
 - **Bewusst nicht realistisch:** Zielhilfe, Trefferradius und die Verzögerung von Explosionsgeräuschen (höchstens 0,6 s).
 
+## Explosionen
+Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel größer als in echt.
+- **Ein Abschuss dauert 3 bis 5 Sekunden:** Treffer, kurze Pause, 2 bis 4 Nachexplosionen, Auseinanderbrechen, brennender Absturz, Einschlag.
+- **Auf einen Blick unterscheidbar:** Luft = runder Feuerball, Boden = dunkle Erdfontäne, Gebäude = heller Staub von der Wand weg, Wasser = weiße Gischt ohne Brand.
+- **Brände:** höchstens 8 gleichzeitig, der älteste geht weich aus.
+- **Raketenschweif:** fest und weiß, bleibt mindestens 10 s stehen. Schaden, Lenkung und Trefferradius sind davon unberührt.
+
 ## Drohnen
 100 Lebenspunkte, Rückkehr nach 8 s. Drei Zustände: Patrouille, Angriff, Ausweichen. Höchstens zwei greifen gleichzeitig an. Nach einem Neustart ist der Spieler 5 s geschützt.
 
@@ -42,5 +49,5 @@ Vier Wetterlagen mit räumlichen Wolken (`F3`). Wolkenqualität (`F4`) und Beweg
 
 ## Vorlieben (vom Projektinhaber entschieden)
 - Der Zoom beim Zielen bleibt.
-- Abschüsse und Explosionen verändern die Sicht nicht.
+- Nahe Explosionen (unter 400 m) schütteln das Bild kurz durch. Zielen und Blickrichtung bleiben stabil, es gibt keinen Zoom. `Explosion Shake` 0 schaltet es ab.
 - Rollen nur mit `Q` und `E`, kein Doppeltippen.

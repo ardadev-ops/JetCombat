@@ -25,6 +25,12 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [x] Szene in Unity gebaut, Dampf und Kegel auf Standbildern geprüft, 52 Tests bestanden
 - [ ] Im Spiel fliegen, Gefühl und FPS prüfen
 
+## Explosionen (läuft)
+- [x] Acht Arten, Schichten, Nachexplosionen, Brände, Rauchsäule, Raketenschweif, Ton, Kamerastoß, Gamepad
+- [ ] Szene in Unity bauen, Bilder `20_` bis `26_` ansehen, **Run Tests**
+- [ ] **JetWars → Measure Explosions**: 1 % low über 60 FPS bei 4 Abschüssen in 3 s, Objektzahl bleibt gleich
+- [ ] Im Kampf prüfen: Sind Fadenkreuz und Gegner durch den Rauch noch erkennbar?
+
 ## M1: Eine spielbare Mission
 Gemeinsame Schnittstelle für Ziele, `MissionDirector`, Bodenziele, Aufprall an Gebäuden.
 **Fertig, wenn** jemand Fremdes die Mission ohne Hilfe zu Ende spielt.
@@ -58,6 +64,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | M0, Editor | 122 | 76 | 20 s Flug, schlechtestes Bild 18 ms |
 | Grafik-Umbau vor Etappe 4, Editor | 119–142 | 75–85 | 6 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 34 ms |
 | Vor der Flugphysik, Editor | 110–121 | 67–74 | 2 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 23 ms |
+| Vor den Explosionen, Editor | 115–134 | 71–76 | 3 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 30 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 
@@ -65,6 +72,6 @@ Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 - [ ] **JetWars → Run Tests** ohne Fehler
 - [ ] Szene baut ohne Fehler
 - [ ] Start, Kurven, Rolle, Bremse, Nachbrenner
-- [ ] Kanone und Rakete treffen, Abschuss zählt, Sicht bleibt ruhig
+- [ ] Kanone und Rakete treffen, Abschuss zählt, Zielen bleibt bei Explosionen stabil
 - [ ] Eigener Abschuss, Neustart, `R`
 - [ ] FPS im Log über 60

@@ -15,7 +15,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 ## Bereiche
 - **Core:** `HealthPool` (Lebenspunkte, ohne Unity).
 - **Flight:** `JetInputReader` liest Geräte. `JetFlightModel` bekommt nur einen `FlightCommand` und rechnet einen Schritt. Dadurch können auch Tests und später eine KI den Jet fliegen. `FlightEnvelope` enthält die Regeln (Lastgrenze, Wenderate, Widerstand, Strömungsabriss), `PathLoad` misst die G-Last aus der Flugbahn, `VapourRules` entscheidet über Dampf. `JetVapour` und `JetControlSurfaces` zeigen nur an.
-- **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx`.
+- **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx` (Mündungsfeuer, Einschläge).
+- **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die zwölf Partikelsysteme, `BlastLights` und `GroundFires` haben feste Plätze. Regeln ohne Darstellung: `BlastRules`, `KillSequence`, `BurnSlots`.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
 - **Cameras, UI, Audio:** Darstellung.
 - **Editor:** erzeugt Welt, Materialien, Prefabs und Szene aus Code.
@@ -26,6 +27,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - Beim Start von Play lädt Unity den Code nicht neu. Statische Felder müssen deshalb mit `RuntimeInitializeOnLoadMethod` zurückgesetzt werden.
 - Meshes mit mehr als 65.535 Punkten brauchen `IndexFormat.UInt32`.
 - Tonquellen, die bewegt werden, dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
+- Explosionen legen während des Spiels keine Objekte an. Mehr Partikel heißt: Obergrenze in `FxLayerSpec` prüfen.
+- Das Bildschirmfoto-Modul von Unity ist nicht installiert. Bilder im Spiel gehen über `ReadPixels`.
 - Doppler und Entfernung rechnet unser Code (`Doppler`, `SoundMix`), nicht Unity.
 
 ## Regeln

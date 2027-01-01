@@ -31,7 +31,7 @@ Ziel: moderner Militärflug-Look, lesbar im Kampf, mindestens 60 FPS. Pipeline: 
 | Neue Drohne | `JetMeshFactory.cs` | bestand aus Kugeln und Quadern | 6.400 Dreiecke je Drohne |
 | Nachbrenner mit Stoßdiamanten, Hitzeflimmern | `Exhaust.shader`, `HeatHaze.shader`, `JetVisual.cs` | Schub wird sichtbar | klein, nur hinter dem Jet |
 | Kondensation ab 4,5 g, Kondensstreifen ab 1.900 m, Positionslichter | `JetSpeedFx.cs`, `JetNavLights.cs` | Rückmeldung zu G und Höhe | gering |
-| Druckwelle, Trümmer, beleuchteter Rauch | `CombatFx.cs`, `Smoke.shader` | Treffer wirken stärker | Überzeichnung, im Kampf messen |
+| Druckwelle, Trümmer, beleuchteter Rauch | heute `Combat/Explosions/`, `FxPuff.shader` | Treffer wirken stärker | Überzeichnung, im Kampf messen |
 | Jet zieht beim Beschleunigen leicht voraus | `ChaseCamera.cs` | Schub spürbar; Zielen und Zoom unverändert | keine |
 
 ## Bewusst nicht eingeschaltet
