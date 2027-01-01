@@ -39,6 +39,7 @@ namespace JetWars.Combat
             public float Life;
             public float HideAt;
             public bool Active;
+            public bool Heard;
         }
 
         private Round[] _pool;
@@ -97,6 +98,7 @@ namespace JetWars.Combat
             round.Velocity = direction * roundSpeed;
             round.Source = position;
             round.Life = lifeTime;
+            round.Heard = false;
             round.Active = true;
 
             if (JetAudio.Instance != null) JetAudio.Instance.PlayEnemyShot(position);
@@ -120,8 +122,15 @@ namespace JetWars.Combat
                 Vector3 step = round.Velocity * dt;
 
                 // Both move several metres per frame, so test in the jet's frame of reference.
-                if (_player != null && _player.IsAlive
-                    && DistanceToOrigin(from - _lastPlayerPosition, from + step - playerPosition) <= hitRadius)
+                float miss = _player != null && _player.IsAlive
+                    ? DistanceToOrigin(from - _lastPlayerPosition, from + step - playerPosition)
+                    : float.MaxValue;
+                if (miss <= NearMissRadius && !round.Heard)
+                {
+                    round.Heard = true;
+                    if (miss > hitRadius && JetAudio.Instance != null) JetAudio.Instance.PlayBulletPass(from + step);
+                }
+                if (miss <= hitRadius)
                 {
                     _player.TakeHit(damagePerRound, round.Source);
                     if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(playerPosition, -round.Velocity.normalized, false);
@@ -147,6 +156,8 @@ namespace JetWars.Combat
 
             _lastPlayerPosition = playerPosition;
         }
+
+        private const float NearMissRadius = 30f;
 
         private static float DistanceToOrigin(Vector3 a, Vector3 b)
         {

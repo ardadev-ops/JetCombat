@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f183922edcd51f8a08ad3e782c172f7c, type: 3}
+  m_Name: AudioBank
+  m_EditorClassIdentifier: JetWars::JetWars.Audio.AudioBank
+  engineIdle: {fileID: 8300000, guid: 66b5b61679c3aafa8953fe4900993012, type: 3}
+  engineMid: {fileID: 8300000, guid: d26488a1f6f8834e58724990e6472643, type: 3}
+  engineHigh: {fileID: 8300000, guid: a521ee388b4aa2b9892a86e72a7f4e29, type: 3}
+  afterburner: {fileID: 8300000, guid: 3fee69ef6a1834355954a2a0d9e4b444, type: 3}
+  burnerIgnite: {fileID: 8300000, guid: ad3d53a4a0540264fa76ba1b91134ffa, type: 3}
+  airflow: {fileID: 8300000, guid: 191d3ed0a3f22e24e9cccba12765d940, type: 3}
+  cannonStart: {fileID: 8300000, guid: 4f630bc7c14263fc6b2c0825aee94155, type: 3}
+  cannonLoop: {fileID: 8300000, guid: e3c8bbb465897ff08941f85e9cd8dfbe, type: 3}
+  cannonTail: {fileID: 8300000, guid: a250ee8afe2c686dbbf3742879205537, type: 3}
+  explosions:
+  - {fileID: 8300000, guid: 1e5e38c69ec50ec4fb0f2e4e9492403c, type: 3}
+  - {fileID: 8300000, guid: 5207bd0b3c5729ef6a5060d0e2b2aafe, type: 3}
+  - {fileID: 8300000, guid: 6a43b948b957ac9e1b67cd4dfd4c19a6, type: 3}
+  explosionFar: {fileID: 8300000, guid: f23f2f737ee3e2d8d8cb47ab020272e5, type: 3}
+  bulletPass: {fileID: 8300000, guid: 92061e71016092447bee908b20119c65, type: 3}
+  droneEngine: {fileID: 8300000, guid: 79623e4d5e25b4247ba02f57d8254fe4, type: 3}
