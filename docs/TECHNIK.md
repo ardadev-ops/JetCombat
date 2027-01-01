@@ -25,7 +25,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - Werte aus `[SerializeField]` stehen in Prefab und Szene. Neue Standardwerte im Code wirken erst nach einem Build.
 - Beim Start von Play lädt Unity den Code nicht neu. Statische Felder müssen deshalb mit `RuntimeInitializeOnLoadMethod` zurückgesetzt werden.
 - Meshes mit mehr als 65.535 Punkten brauchen `IndexFormat.UInt32`.
-- Tonquellen dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
+- Tonquellen, die bewegt werden, dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
+- Doppler und Entfernung rechnet unser Code (`Doppler`, `SoundMix`), nicht Unity.
 
 ## Regeln
 - Ein Skript, eine Aufgabe. Unter 300 Zeilen ist ein Richtwert.

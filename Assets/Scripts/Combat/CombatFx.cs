@@ -18,7 +18,15 @@ namespace JetWars.Combat
             Instance = null;
         }
 
+        [Tooltip("Lit smoke; without it the smoke falls back to a flat colour.")]
+        [SerializeField] private Shader smokeShader;
+
         private ParticleSystem _fire;
+        private ParticleSystem _shock;
+        private ParticleSystem _debris;
+        private Material _shockMaterial;
+        private Texture2D _shockTexture;
+        private Material _trailMaterial;
         private ParticleSystem _sparks;
         private ParticleSystem _smoke;
         private ParticleSystem _exhaust;
@@ -56,6 +64,9 @@ namespace JetWars.Combat
             _sparkMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(2.4f, 1.5f, 0.75f, 1f), _sparkTexture);
             // 0.5 alpha because the legacy particle shader doubles the tint (2 * tint * vertex).
             _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), _puffTexture);
+            if (smokeShader != null && _smokeMaterial != null) _smokeMaterial.shader = smokeShader;
+            _shockTexture = CreateRingTexture(128);
+            _shockMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(0.55f, 0.5f, 0.45f, 0.5f), _shockTexture);
             _flashMaterial = CreateFlashMaterial();
             BuildMuzzleFlash();
 
@@ -76,6 +87,12 @@ namespace JetWars.Combat
                 new GradientKey(Color.white, 0f),
                 new GradientKey(new Color(0.8f, 0.78f, 0.75f), 1f),
             }, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.3f)));
+            _shock = CreateSystem("Shockwave", _shockMaterial, 0f, new GradientKey[]
+            {
+                new GradientKey(Color.white, 0f),
+                new GradientKey(new Color(1f, 0.85f, 0.7f), 1f),
+            }, new AnimationCurve(new Keyframe(0f, 0.08f, 0f, 3f), new Keyframe(1f, 1f, 0.3f, 0f)));
+            BuildDebris();
             // Rocket smoke starts as a thin jet and keeps billowing out.
             _exhaust = CreateSystem("RocketSmoke", _smokeMaterial, 0f, new GradientKey[]
             {
@@ -93,6 +110,9 @@ namespace JetWars.Combat
             DestroyRuntimeMaterial(_sparkMaterial);
             DestroyRuntimeMaterial(_smokeMaterial);
             DestroyRuntimeMaterial(_flashMaterial);
+            DestroyRuntimeMaterial(_shockMaterial);
+            DestroyRuntimeMaterial(_trailMaterial);
+            if (_shockTexture != null) Destroy(_shockTexture);
             if (_flashTexture != null) Destroy(_flashTexture);
             if (_puffTexture != null) Destroy(_puffTexture);
             if (_sparkTexture != null) Destroy(_sparkTexture);
@@ -161,6 +181,17 @@ namespace JetWars.Combat
         public void PlayExplosion(Vector3 position, float scale)
         {
             if (_fire == null) return;
+
+            // White-hot instant, then the pressure wave, then fire, wreckage and smoke.
+            Emit(_fire, position, Vector3.zero, 26f * scale, 0.09f, Color.white);
+            Emit(_shock, position, Vector3.zero, 62f * scale, 0.38f, new Color(1f, 1f, 1f, 0.55f));
+            for (int i = 0; i < 9; i++)
+            {
+                Vector3 dir = Random.onUnitSphere;
+                dir.y = Mathf.Abs(dir.y) * 0.7f + 0.1f;
+                Emit(_debris, position + dir * 2f * scale, dir * Random.Range(18f, 48f) * scale, Random.Range(0.35f, 0.9f) * scale,
+                    Random.Range(1.4f, 2.6f), new Color(0.12f, 0.11f, 0.1f, 1f));
+            }
 
             for (int i = 0; i < 18; i++)
             {
@@ -270,6 +301,51 @@ namespace JetWars.Combat
         }
 
         // ------------------------------------------------------------------ setup helpers
+
+        /// <summary>Tumbling fragments that fall and drag a line of smoke behind them.</summary>
+        private void BuildDebris()
+        {
+            _debris = CreateSystem("Debris", _sparkMaterial, 2f, new GradientKey[]
+            {
+                new GradientKey(new Color(1f, 0.7f, 0.35f), 0f),
+                new GradientKey(new Color(0.7f, 0.25f, 0.08f), 1f),
+            }, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.5f)));
+            ParticleSystem.TrailModule trails = _debris.trails;
+            trails.enabled = true;
+            trails.mode = ParticleSystemTrailMode.PerParticle;
+            trails.lifetime = 0.35f;
+            trails.minVertexDistance = 1.2f;
+            trails.dieWithParticles = false;
+            trails.inheritParticleColor = false;
+            trails.sizeAffectsWidth = true;
+            trails.widthOverTrail = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(1f, 2.6f)));
+            trails.colorOverLifetime = new Color(0.16f, 0.15f, 0.14f, 0.6f);
+            Gradient fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            trails.colorOverTrail = new ParticleSystem.MinMaxGradient(fade);
+            _trailMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), Texture2D.whiteTexture);
+            _debris.GetComponent<ParticleSystemRenderer>().trailMaterial = _trailMaterial;
+        }
+
+        /// <summary>Thin ring with a sharp outer and a soft inner edge.</summary>
+        private static Texture2D CreateRingTexture(int size)
+        {
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.SmoothStep(0f, 1f, (0.97f - d) / 0.05f) * Mathf.Exp(-(0.95f - d) * 11f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, d < 0.95f ? alpha : Mathf.Clamp01((0.97f - d) / 0.02f));
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
 
         private void BuildMuzzleFlash()
         {

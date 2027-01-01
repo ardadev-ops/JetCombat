@@ -18,20 +18,20 @@ namespace JetWars.Flight
         [SerializeField] private Light[] engineLights;
 
         [Header("Look")]
-        [SerializeField] private float cruiseFlameLength = 0.65f;
-        [SerializeField] private float afterburnerFlameLength = 2.6f;
+        [SerializeField] private float cruiseFlameLength = 1.1f;
+        [SerializeField] private float afterburnerFlameLength = 5.2f;
         [SerializeField] private float flickerAmount = 0.12f;
         [SerializeField] private float lengthSharpness = 10f;
         [SerializeField] private Color cruiseFlameColor = new Color(1f, 0.42f, 0.10f);
-        [SerializeField] private Color afterburnerFlameColor = new Color(0.45f, 0.70f, 1f);
-        [SerializeField] private float cruiseEmission = 4f;
+        [SerializeField] private Color afterburnerFlameColor = new Color(1f, 0.46f, 0.16f);
+        [SerializeField] private float cruiseEmission = 1.6f;
         [SerializeField] private float afterburnerEmission = 9f;
         [SerializeField] private float cruiseLightIntensity = 2f;
         [SerializeField] private float afterburnerLightIntensity = 9f;
 
         private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
+        private static readonly int BurnId = Shader.PropertyToID("_Burn");
 
-        // The additive shader doubles the tint and the plume overlaps itself up to four times.
         private const float FlameTintScale = 0.1f;
         private const float GlowTintScale = 0.22f;
 
@@ -40,6 +40,7 @@ namespace JetWars.Flight
         private Renderer[] _glowRenderers;
         private MaterialPropertyBlock[] _glowBlocks;
         private float _visibleLength;
+        private float _burn;
 
         private void Awake()
         {
@@ -92,6 +93,8 @@ namespace JetWars.Flight
             float blend = 1f - Mathf.Exp(-lengthSharpness * dt);
             _visibleLength = Mathf.Lerp(_visibleLength, targetLength, blend);
 
+            _burn = Mathf.MoveTowards(_burn, afterburner ? 1f : 0f, dt * 5f);
+
             float flicker = 1f + Mathf.Sin(Time.time * 43f) * flickerAmount * (afterburner ? 1.6f : 1f);
 
             Color color = afterburner
@@ -112,6 +115,7 @@ namespace JetWars.Flight
                     Renderer r = _flameRenderers[i];
                     if (r == null) continue;
                     _propertyBlocks[i].SetColor(TintColorId, Opaque(hdr * FlameTintScale));
+                    _propertyBlocks[i].SetFloat(BurnId, _burn);
                     r.SetPropertyBlock(_propertyBlocks[i]);
                 }
             }

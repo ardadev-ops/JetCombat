@@ -4,433 +4,769 @@ using UnityEngine;
 namespace JetWars.EditorTools
 {
     /// <summary>
-    /// Builds the placeholder jet's low-poly hull mesh procedurally so the prototype has a
-    /// recognizable swept-wing fighter silhouette without external model assets.
-    /// Local axes: +Z forward, +Y up, +X right. Submeshes: 0 body, 1 accent, 2 canopy, 3 engine.
+    /// Builds the player's twin-engine fighter and its exhaust plume from code.
+    /// Local axes: +Z forward, +Y up, +X right, in metres. The order of the submeshes is <see cref="Part"/>.
     /// </summary>
     public static class JetMeshFactory
     {
+        public enum Part { Skin, Dark, Canopy, Engine, Cockpit, Missile, Marking }
+        public const int PartCount = 7;
+
+        /// <summary>Metres per repeat of the skin texture.</summary>
+        private const float SkinTile = 5.7f;
+
         private sealed class Builder
         {
-            public readonly List<Vector3> Vertices = new List<Vector3>();
-            public readonly List<Vector2> Uvs = new List<Vector2>();
-            public readonly List<int>[] Triangles =
-            {
-                new List<int>(), new List<int>(), new List<int>(), new List<int>()
-            };
+            private readonly List<Vector3> _vertices = new List<Vector3>();
+            private readonly List<Vector2> _uvs = new List<Vector2>();
+            private readonly List<int> _groups = new List<int>();
+            private readonly List<int>[] _triangles = new List<int>[PartCount];
+            private int _group;
 
-            /// <summary>Gives every quad its own vertices, so its edges are shaded crisply.</summary>
-            public bool HardEdges;
-
-            public int AddVertex(Vector3 position, Vector2 uv)
+            public Builder()
             {
-                int index = Vertices.Count;
-                Vertices.Add(position);
-                Uvs.Add(uv);
-                return index;
+                for (int i = 0; i < PartCount; i++) _triangles[i] = new List<int>();
             }
 
-            public void AddQuad(int a, int b, int c, int d, int submesh, bool flip)
-            {
-                if (HardEdges)
-                {
-                    a = AddVertex(Vertices[a], Uvs[a]);
-                    b = AddVertex(Vertices[b], Uvs[b]);
-                    c = AddVertex(Vertices[c], Uvs[c]);
-                    d = AddVertex(Vertices[d], Uvs[d]);
-                }
+            public int Count => _vertices.Count;
 
-                List<int> target = Triangles[submesh];
-                if (flip)
-                {
-                    target.Add(a); target.Add(c); target.Add(b);
-                    target.Add(a); target.Add(d); target.Add(c);
-                }
-                else
-                {
-                    target.Add(a); target.Add(b); target.Add(c);
-                    target.Add(a); target.Add(c); target.Add(d);
-                }
+            /// <summary>Surfaces of one group are shaded smoothly into each other; between groups the edge stays crisp.</summary>
+            public void NewGroup()
+            {
+                _group++;
             }
 
-            public Mesh ToMesh(string name, int submeshes = 4)
+            public int Vertex(Vector3 position, Vector2 uv)
             {
-                // Drop vertices that hard-edged quads replaced with their own copies.
-                Dictionary<int, int> remap = new Dictionary<int, int>();
-                List<Vector3> vertices = new List<Vector3>();
-                List<Vector2> uvs = new List<Vector2>();
-                foreach (List<int> indices in Triangles)
+                _vertices.Add(position);
+                _uvs.Add(uv);
+                _groups.Add(_group);
+                return _vertices.Count - 1;
+            }
+
+            public void Triangle(int a, int b, int c, Part part)
+            {
+                if ((_vertices[a] - _vertices[b]).sqrMagnitude < 1e-10f || (_vertices[b] - _vertices[c]).sqrMagnitude < 1e-10f
+                    || (_vertices[c] - _vertices[a]).sqrMagnitude < 1e-10f) return;
+                List<int> target = _triangles[(int)part];
+                target.Add(a); target.Add(b); target.Add(c);
+            }
+
+            public void Quad(int a, int b, int c, int d, Part part)
+            {
+                Triangle(a, b, c, part);
+                Triangle(a, c, d, part);
+            }
+
+            /// <summary>Quad whose front faces away from a point inside the body.</summary>
+            public void QuadAwayFrom(Vector3 inside, int a, int b, int c, int d, Part part)
+            {
+                Vector3 normal = Vector3.Cross(_vertices[c] - _vertices[a], _vertices[d] - _vertices[b]);
+                Vector3 middle = (_vertices[a] + _vertices[b] + _vertices[c] + _vertices[d]) * 0.25f;
+                if (Vector3.Dot(normal, middle - inside) >= 0f) Quad(a, b, c, d, part);
+                else Quad(a, d, c, b, part);
+            }
+
+            public Mesh ToMesh(string name, int parts)
+            {
+                // Vertices at the same place and of the same group share one normal, so closed
+                // shapes show no seam where the texture starts over.
+                Dictionary<(int, int, int, int), Vector3> sums = new Dictionary<(int, int, int, int), Vector3>();
+                for (int part = 0; part < parts; part++)
                 {
-                    for (int i = 0; i < indices.Count; i++)
+                    List<int> t = _triangles[part];
+                    for (int i = 0; i < t.Count; i += 3)
                     {
-                        int source = indices[i];
-                        if (!remap.TryGetValue(source, out int index))
+                        Vector3 normal = Vector3.Cross(_vertices[t[i + 1]] - _vertices[t[i]], _vertices[t[i + 2]] - _vertices[t[i]]);
+                        for (int k = 0; k < 3; k++)
                         {
-                            index = vertices.Count;
-                            remap.Add(source, index);
-                            vertices.Add(Vertices[source]);
-                            uvs.Add(Uvs[source]);
+                            (int, int, int, int) key = Key(t[i + k]);
+                            sums.TryGetValue(key, out Vector3 sum);
+                            sums[key] = sum + normal;
                         }
-                        indices[i] = index;
                     }
+                }
+                List<Vector3> normals = new List<Vector3>(_vertices.Count);
+                for (int i = 0; i < _vertices.Count; i++)
+                {
+                    normals.Add(sums.TryGetValue(Key(i), out Vector3 sum) && sum.sqrMagnitude > 1e-20f ? sum * (1f / Mathf.Sqrt(sum.sqrMagnitude)) : Vector3.up);
                 }
 
                 Mesh mesh = new Mesh { name = name };
-                mesh.SetVertices(vertices);
-                mesh.SetUVs(0, uvs);
-                mesh.subMeshCount = submeshes;
-                for (int i = 0; i < submeshes; i++)
-                {
-                    mesh.SetTriangles(Triangles[i], i);
-                }
-                mesh.RecalculateNormals();
+                mesh.SetVertices(_vertices);
+                mesh.SetNormals(normals);
+                mesh.SetUVs(0, _uvs);
+                mesh.subMeshCount = parts;
+                for (int i = 0; i < parts; i++) mesh.SetTriangles(_triangles[i], i);
                 mesh.RecalculateTangents();
                 mesh.RecalculateBounds();
                 return mesh;
             }
-        }
 
-        private struct Ring
-        {
-            public float Z;
-            public float HalfWidth;
-            public float HalfHeight;
-            public float Y;
-            public Ring(float z, float halfWidth, float halfHeight, float y)
+            private (int, int, int, int) Key(int index)
             {
-                Z = z; HalfWidth = halfWidth; HalfHeight = halfHeight; Y = y;
+                Vector3 p = _vertices[index];
+                return (Mathf.RoundToInt(p.x * 2000f), Mathf.RoundToInt(p.y * 2000f), Mathf.RoundToInt(p.z * 2000f), _groups[index]);
             }
         }
 
-        /// <summary>Super-elliptic cross-section, higher above the centre line than below if needed.</summary>
+        // ------------------------------------------------------------------ round bodies
+
+        /// <summary>Cross-section of a body. Power 2 is an ellipse, more is boxier, less gives sharp sides.</summary>
         private struct Section
         {
             public float Z, HalfWidth, Top, Bottom, Y, Power, X;
+
             public Section(float z, float halfWidth, float top, float bottom, float y, float power, float x = 0f)
             {
                 Z = z; HalfWidth = halfWidth; Top = top; Bottom = bottom; Y = y; Power = power; X = x;
             }
         }
 
-        /// <summary>Skin over sections in order of rising z; falling z turns the surface inside out.</summary>
-        private static void AddLoft(Builder b, Section[] sections, int segments, int submesh, float rake)
+        private static Section Round(float z, float radius, float y, float x)
         {
-            int baseIndex = b.Vertices.Count, stride = segments + 1;
+            return new Section(z, radius, radius, radius, y, 2f, x);
+        }
+
+        /// <summary>Skin over sections in order of rising z; falling z turns the surface inside out.</summary>
+        private static void Loft(Builder b, Section[] sections, int segments, Part part, float rake = 0f, float from = 0f, float to = 1f)
+        {
+            b.NewGroup();
+            int first = b.Count, stride = segments + 1;
             foreach (Section section in sections)
             {
-                float v = section.Z / 5.7f;
                 for (int s = 0; s <= segments; s++)
                 {
-                    float angle = s / (float)segments * Mathf.PI * 2f, cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+                    float turn = Mathf.Lerp(from, to, s / (float)segments);
+                    float angle = turn * Mathf.PI * 2f, cos = Mathf.Cos(angle), sin = Mathf.Sin(angle);
+                    // Exact zeros keep the first and last point of the circle in one place.
+                    if (Mathf.Abs(cos) < 1e-5f) cos = 0f;
+                    if (Mathf.Abs(sin) < 1e-5f) sin = 0f;
                     float px = Mathf.Sign(cos) * Mathf.Pow(Mathf.Abs(cos), 2f / section.Power) * section.HalfWidth;
                     float py = Mathf.Sign(sin) * Mathf.Pow(Mathf.Abs(sin), 2f / section.Power) * (sin > 0f ? section.Top : section.Bottom);
-                    b.AddVertex(new Vector3(section.X + px, section.Y + py, section.Z + py * rake), new Vector2(s / (float)segments, v));
+                    b.Vertex(new Vector3(section.X + px, section.Y + py, section.Z + py * rake), new Vector2(turn, section.Z / SkinTile));
                 }
             }
             for (int r = 0; r < sections.Length - 1; r++)
             {
                 for (int s = 0; s < segments; s++)
                 {
-                    int a = baseIndex + r * stride + s, c = a + stride;
-                    b.AddQuad(a, a + 1, c + 1, c, submesh, false);
+                    int a = first + r * stride + s, c = a + stride;
+                    b.Quad(a, a + 1, c + 1, c, part);
                 }
             }
         }
+
+        // ------------------------------------------------------------------ wings and fins
+
+        /// <summary>Wing-like body between a root and a tip profile.</summary>
+        private struct Foil
+        {
+            public Vector3 RootLead, RootTrail, TipLead, TipTrail, Up;
+            public float RootThickness, TipThickness;
+
+            /// <param name="span">0 at the root, 1 at the tip.</param>
+            /// <param name="chord">0 at the leading edge, 1 at the trailing edge.</param>
+            public Vector3 Point(float span, float chord, float side)
+            {
+                Vector3 lead = Vector3.Lerp(RootLead, TipLead, span), trail = Vector3.Lerp(RootTrail, TipTrail, span);
+                // Rounded nose, thickest at a third, thin trailing edge.
+                float shape = 2.2f * (0.60f * Mathf.Sqrt(Mathf.Max(0f, chord)) - 0.27f * chord - 0.33f * chord * chord) + 0.03f;
+                return Vector3.Lerp(lead, trail, chord) + Up * (side * shape * Mathf.Lerp(RootThickness, TipThickness, span) * 0.5f);
+            }
+        }
+
+        /// <summary>Part of a foil. Cutting it along span and chord leaves real gaps for flaps and rudders.</summary>
+        private static void AddFoil(Builder b, Foil foil, float span0, float span1, float chord0, float chord1, Part part, bool upright = false)
+        {
+            const int spans = 6, chords = 9;
+            int[,,] index = new int[2, spans + 1, chords + 1];
+            for (int side = 0; side < 2; side++)
+            {
+                b.NewGroup();
+                for (int i = 0; i <= spans; i++)
+                {
+                    for (int k = 0; k <= chords; k++)
+                    {
+                        // Denser towards the leading edge, where the surface curves most.
+                        float t = k / (float)chords;
+                        float chord = Mathf.Lerp(chord0, chord1, t * t);
+                        Vector3 p = foil.Point(Mathf.Lerp(span0, span1, i / (float)spans), chord, side == 0 ? 1f : -1f);
+                        Vector2 uv = upright ? new Vector2(p.z / SkinTile, p.y / SkinTile) : new Vector2(p.x / SkinTile, p.z / SkinTile);
+                        index[side, i, k] = b.Vertex(p, side == 0 ? uv : uv + new Vector2(0.37f, 0.21f));
+                    }
+                }
+            }
+            Vector3 inside = Vector3.zero;
+            for (int i = 0; i < spans; i++)
+            {
+                for (int k = 0; k < chords; k++)
+                {
+                    inside = foil.Point(Mathf.Lerp(span0, span1, (i + 0.5f) / spans), Mathf.Lerp(chord0, chord1, (k + 0.5f) / chords * ((k + 0.5f) / chords)), 0f);
+                    for (int side = 0; side < 2; side++)
+                    {
+                        b.QuadAwayFrom(inside, index[side, i, k], index[side, i, k + 1], index[side, i + 1, k + 1], index[side, i + 1, k], part);
+                    }
+                }
+            }
+
+            // Close front, back and both ends with their own crisp faces.
+            inside = foil.Point((span0 + span1) * 0.5f, (chord0 + chord1) * 0.5f, 0f);
+            for (int i = 0; i < spans; i++)
+            {
+                float s0 = Mathf.Lerp(span0, span1, i / (float)spans), s1 = Mathf.Lerp(span0, span1, (i + 1) / (float)spans);
+                Strip(b, foil, inside, s0, s1, chord0, chord0, part);
+                Strip(b, foil, inside, s0, s1, chord1, chord1, part);
+            }
+            for (int k = 0; k < chords; k++)
+            {
+                float t0 = k / (float)chords, t1 = (k + 1) / (float)chords;
+                float c0 = Mathf.Lerp(chord0, chord1, t0 * t0), c1 = Mathf.Lerp(chord0, chord1, t1 * t1);
+                Strip(b, foil, inside, span0, span0, c0, c1, part);
+                Strip(b, foil, inside, span1, span1, c0, c1, part);
+            }
+        }
+
+        private static void Strip(Builder b, Foil foil, Vector3 inside, float s0, float s1, float c0, float c1, Part part)
+        {
+            b.NewGroup();
+            int[] i = new int[4];
+            for (int n = 0; n < 4; n++)
+            {
+                Vector3 p = foil.Point(n == 0 || n == 3 ? s0 : s1, n == 0 || n == 3 ? c0 : c1, n < 2 ? 1f : -1f);
+                i[n] = b.Vertex(p, new Vector2(p.x / SkinTile, p.z / SkinTile));
+            }
+            b.QuadAwayFrom(inside, i[0], i[1], i[2], i[3], part);
+        }
+
+        /// <summary>Painted sign lying on a foil; uv is the cell of the marking texture (x, y, width, height).</summary>
+        private static void AddMarking(Builder b, Foil foil, float side, float span0, float span1, float chord0, float chord1, Vector4 cell, bool turned)
+        {
+            const int steps = 6;
+            b.NewGroup();
+            int[,] index = new int[steps + 1, steps + 1];
+            for (int i = 0; i <= steps; i++)
+            {
+                for (int k = 0; k <= steps; k++)
+                {
+                    float u = i / (float)steps, v = k / (float)steps;
+                    Vector3 p = foil.Point(Mathf.Lerp(span0, span1, u), Mathf.Lerp(chord0, chord1, v), side) + foil.Up * (side * 0.008f);
+                    // Text on fins always runs from left to right for the onlooker.
+                    Vector2 uv = turned ? new Vector2(foil.Up.x * side > 0f ? 1f - v : v, u) : new Vector2(u, 1f - v);
+                    index[i, k] = b.Vertex(p, new Vector2(cell.x + uv.x * cell.z, cell.y + uv.y * cell.w));
+                }
+            }
+            for (int i = 0; i < steps; i++)
+            {
+                for (int k = 0; k < steps; k++)
+                {
+                    Vector3 inside = foil.Point(Mathf.Lerp(span0, span1, (i + 0.5f) / steps), Mathf.Lerp(chord0, chord1, (k + 0.5f) / steps), 0f);
+                    b.QuadAwayFrom(inside, index[i, k], index[i, k + 1], index[i + 1, k + 1], index[i + 1, k], Part.Marking);
+                }
+            }
+        }
+
+        private static Vector3 V(float x, float y, float z)
+        {
+            return new Vector3(x, y, z);
+        }
+
+        // ------------------------------------------------------------------ the jet
+
+        // Cells of the marking texture (see SurfacePainter.JetMarkings).
+        private static readonly Vector4 Emblem = new Vector4(0f, 0.5f, 0.5f, 0.5f);
+        private static readonly Vector4 Code = new Vector4(0.5f, 0.75f, 0.5f, 0.25f);
+        private static readonly Vector4 Stripes = new Vector4(0.5f, 0.5f, 0.5f, 0.25f);
 
         public static Mesh CreateJetMesh()
         {
             Builder b = new Builder();
-
-            // Fuselage: rounded box between the engines, running into a slim round nose.
-            // Section: z, half width, height above and below y, y, squareness.
-            Section[] fuselage =
-            {
-                new Section(-6.10f, 0.98f, 0.40f, 0.40f, 0.02f, 3.4f),
-                new Section(-5.20f, 1.10f, 0.52f, 0.52f, 0.02f, 3.2f),
-                new Section(-4.00f, 1.18f, 0.66f, 0.60f, 0.02f, 3.0f),
-                new Section(-2.60f, 1.22f, 0.78f, 0.64f, 0.02f, 2.9f),
-                new Section(-1.20f, 1.20f, 0.87f, 0.66f, 0.01f, 2.7f),
-                new Section( 0.20f, 1.12f, 0.90f, 0.66f, 0.00f, 2.5f),
-                new Section( 1.50f, 0.96f, 0.84f, 0.64f,-0.01f, 2.35f),
-                new Section( 2.70f, 0.76f, 0.72f, 0.58f,-0.02f, 2.2f),
-                new Section( 3.90f, 0.56f, 0.55f, 0.49f,-0.04f, 2.1f),
-                new Section( 5.00f, 0.35f, 0.34f, 0.34f,-0.07f, 2f),
-                new Section( 5.90f, 0.16f, 0.15f, 0.17f,-0.11f, 2f),
-                new Section( 6.40f, 0.03f, 0.03f, 0.03f,-0.14f, 2f),
-            };
-            AddLoft(b, fuselage, 32, 0, 0f);
-            AddLoft(b, new[]
-            {
-                new Section(-6.12f, 0.01f, 0.01f, 0.01f, 0.02f, 2f),
-                new Section(-6.10f, 0.98f, 0.40f, 0.40f, 0.02f, 3.4f),
-            }, 32, 3, 0f); // bulkhead between the nozzles
-            AddLoft(b, new[]
-            {
-                new Section(6.36f, 0.022f, 0.022f, 0.022f, -0.14f, 2f),
-                new Section(7.10f, 0.010f, 0.010f, 0.010f, -0.14f, 2f),
-            }, 6, 3, 0f); // pitot tube
-
-            // Canopy sunk into the spine, with a frame.
-            Section[] canopy =
-            {
-                new Section(0.10f, 0.10f, 0.12f, 0.10f, 0.76f, 2f),
-                new Section(0.70f, 0.34f, 0.46f, 0.20f, 0.68f, 2.1f),
-                new Section(1.40f, 0.45f, 0.64f, 0.20f, 0.60f, 2.1f),
-                new Section(2.10f, 0.46f, 0.68f, 0.20f, 0.52f, 2.1f),
-                new Section(2.80f, 0.39f, 0.56f, 0.20f, 0.44f, 2.1f),
-                new Section(3.40f, 0.27f, 0.36f, 0.20f, 0.38f, 2f),
-                new Section(3.95f, 0.08f, 0.13f, 0.10f, 0.34f, 2f),
-            };
-            AddLoft(b, canopy, 24, 2, 0f);
-            AddLoft(b, new[]
-            {
-                new Section(2.72f, 0.415f, 0.585f, 0.20f, 0.45f, 2.1f),
-                new Section(2.82f, 0.405f, 0.570f, 0.20f, 0.438f, 2.1f),
-            }, 24, 0, 0f);
-            AddLoft(b, new[]
-            {
-                new Section(0.66f, 0.345f, 0.465f, 0.20f, 0.685f, 2.1f),
-                new Section(0.78f, 0.375f, 0.505f, 0.20f, 0.668f, 2.1f),
-            }, 24, 0, 0f);
-
+            AddFuselage(b);
+            AddCockpit(b);
             for (int side = -1; side <= 1; side += 2)
             {
                 AddIntake(b, side);
                 AddNozzle(b, side * 0.55f);
-                // Missile on the wing tip rail.
-                AddLoft(b, new[]
-                {
-                    new Section(-2.95f, 0.085f, 0.085f, 0.085f, -0.26f, 2f, side * 5.80f),
-                    new Section(-0.55f, 0.085f, 0.085f, 0.085f, -0.26f, 2f, side * 5.80f),
-                }, 10, 0, 0f);
-                AddLoft(b, new[]
-                {
-                    new Section(-0.55f, 0.085f, 0.085f, 0.085f, -0.26f, 2f, side * 5.80f),
-                    new Section(-0.30f, 0.060f, 0.060f, 0.060f, -0.26f, 2f, side * 5.80f),
-                    new Section(-0.15f, 0.005f, 0.005f, 0.005f, -0.26f, 2f, side * 5.80f),
-                }, 10, 1, 0f);
+                AddWing(b, side);
+                AddTail(b, side);
+                AddStores(b, side);
             }
-
-            // Fuselage and canopy stay smooth; wings and fins get crisp edges.
-            b.HardEdges = true;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                // Leading edge extension from the cockpit to the wing.
-                AddWing(b, side, 0.55f, 1.55f, 3.70f, -1.0f, 1.55f, -1.0f, 0.14f, 0.00f, 0.10f, 0.14f, 0);
-                // Main wing, then the painted tip.
-                AddWing(b, side, 1.05f, 5.20f, 1.85f, -2.35f, -0.95f, -2.62f, 0.00f, -0.24f, 0.26f, 0.11f, 0);
-                AddWing(b, side, 5.20f, 5.75f, -0.95f, -2.62f, -1.24f, -2.72f, -0.24f, -0.26f, 0.11f, 0.08f, 1);
-                AddWing(b, side, 0.95f, 3.35f, -3.75f, -5.55f, -5.00f, -6.20f, 0.02f, -0.04f, 0.16f, 0.06f, 0);
-                AddFin(b, side, 0f, 0.80f, 0);
-                AddFin(b, side, 0.80f, 1f, 1);
-                // Small ventral strake.
-                AddWing(b, side, 0.80f, 1.10f, -3.6f, -5.2f, -4.3f, -5.4f, -0.45f, -1.00f, 0.08f, 0.04f, 0);
-            }
-
-            return b.ToMesh("SM_PlayerJet");
+            AddSmallParts(b);
+            return b.ToMesh("SM_PlayerJet", PartCount);
         }
 
+        private static void AddFuselage(Builder b)
+        {
+            // Boxy between the engines, sharp-sided (power below 2) towards the nose.
+            Section[] hull =
+            {
+                new Section(-6.10f, 0.98f, 0.38f, 0.38f, 0.02f, 3.4f),
+                new Section(-5.20f, 1.12f, 0.50f, 0.50f, 0.02f, 3.2f),
+                new Section(-4.00f, 1.22f, 0.64f, 0.58f, 0.02f, 3.0f),
+                new Section(-2.60f, 1.28f, 0.77f, 0.62f, 0.02f, 2.8f),
+                new Section(-1.20f, 1.27f, 0.88f, 0.64f, 0.01f, 2.6f),
+                new Section( 0.20f, 1.20f, 0.92f, 0.64f, 0.00f, 2.3f),
+                new Section( 1.00f, 1.12f, 0.88f, 0.63f, 0.00f, 2.1f),
+                new Section( 1.80f, 1.02f, 0.80f, 0.61f, 0.00f, 1.9f),
+                new Section( 2.70f, 0.88f, 0.69f, 0.56f,-0.01f, 1.75f),
+                new Section( 3.60f, 0.71f, 0.56f, 0.49f,-0.03f, 1.65f),
+                new Section( 4.50f, 0.52f, 0.42f, 0.40f,-0.06f, 1.62f),
+                new Section( 5.15f, 0.375f, 0.31f, 0.31f,-0.09f, 1.65f),
+            };
+            Loft(b, hull, 48, Part.Skin);
+            Loft(b, new[]
+            {
+                new Section(-6.12f, 0.01f, 0.01f, 0.01f, 0.02f, 2f),
+                new Section(-6.10f, 0.98f, 0.38f, 0.38f, 0.02f, 3.4f),
+            }, 48, Part.Engine); // bulkhead between the nozzles
+            Loft(b, new[]
+            {
+                new Section(5.15f, 0.373f, 0.308f, 0.308f, -0.09f, 1.65f),
+                new Section(5.70f, 0.255f, 0.210f, 0.220f, -0.115f, 1.75f),
+                new Section(6.20f, 0.135f, 0.115f, 0.125f, -0.135f, 1.9f),
+                new Section(6.50f, 0.050f, 0.045f, 0.050f, -0.15f, 2f),
+                new Section(6.60f, 0.004f, 0.004f, 0.004f, -0.155f, 2f),
+            }, 32, Part.Dark); // radome
+            Loft(b, new[] { Round(6.55f, 0.018f, -0.155f, 0f), Round(7.25f, 0.007f, -0.155f, 0f) }, 8, Part.Engine);
+
+            // Low spine from the canopy to the tail.
+            Loft(b, new[]
+            {
+                new Section(-4.60f, 0.05f, 0.02f, 0.10f, 0.58f, 2f),
+                new Section(-3.40f, 0.20f, 0.12f, 0.20f, 0.70f, 2.2f),
+                new Section(-1.80f, 0.30f, 0.17f, 0.25f, 0.80f, 2.2f),
+                new Section(-0.40f, 0.36f, 0.16f, 0.25f, 0.87f, 2.2f),
+                new Section( 0.55f, 0.36f, 0.12f, 0.25f, 0.86f, 2.2f),
+            }, 24, Part.Skin);
+            // Exhaust grilles of the cooling system.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i < 4; i++) Box(b, V(side * 0.62f, 0.70f - i * 0.025f, -1.9f - i * 0.17f), V(0.20f, 0.05f, 0.09f), Part.Engine);
+            }
+        }
+
+        private static void AddCockpit(Builder b)
+        {
+            Section[] glass =
+            {
+                new Section(0.28f, 0.02f, 0.02f, 0.02f, 0.93f, 2f),
+                new Section(0.40f, 0.18f, 0.16f, 0.12f, 0.82f, 2f),
+                new Section(0.75f, 0.34f, 0.42f, 0.20f, 0.74f, 2.1f),
+                new Section(1.30f, 0.46f, 0.66f, 0.20f, 0.66f, 2.15f),
+                new Section(1.90f, 0.49f, 0.76f, 0.20f, 0.58f, 2.15f),
+                new Section(2.50f, 0.46f, 0.72f, 0.20f, 0.49f, 2.1f),
+                new Section(3.10f, 0.38f, 0.56f, 0.20f, 0.41f, 2.1f),
+                new Section(3.70f, 0.24f, 0.33f, 0.20f, 0.34f, 2f),
+                new Section(4.15f, 0.06f, 0.12f, 0.10f, 0.30f, 2f),
+            };
+            Loft(b, glass, 40, Part.Canopy);
+            // Tub: the same outline, lower and dark, so there is a cockpit under the glass.
+            Section[] tub = (Section[])glass.Clone();
+            for (int i = 0; i < tub.Length; i++)
+            {
+                tub[i].HalfWidth *= 0.94f;
+                tub[i].Top = Mathf.Min(tub[i].Top * 0.6f, 0.30f);
+            }
+            Loft(b, tub, 32, Part.Cockpit);
+            // Frame: rim along the fuselage and one bow in front of the pilot.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                for (int i = 0; i + 1 < glass.Length; i++)
+                {
+                    Section p = glass[i], q = glass[i + 1];
+                    Beam(b, V(side * p.HalfWidth * 0.985f, p.Y + p.Top * 0.20f, p.Z), V(side * q.HalfWidth * 0.985f, q.Y + q.Top * 0.20f, q.Z), 0.035f, Part.Dark);
+                }
+            }
+            Loft(b, new[]
+            {
+                new Section(2.86f, 0.425f, 0.645f, 0.10f, 0.443f, 2.1f),
+                new Section(2.94f, 0.415f, 0.625f, 0.10f, 0.433f, 2.1f),
+            }, 24, Part.Dark, 0f, 0f, 0.5f);
+            Loft(b, new[]
+            {
+                // Falling z: the inside of the bow, seen through the glass.
+                new Section(2.94f, 0.412f, 0.620f, 0.10f, 0.433f, 2.1f),
+                new Section(2.86f, 0.422f, 0.640f, 0.10f, 0.443f, 2.1f),
+            }, 24, Part.Dark, 0f, 0f, 0.5f);
+
+            // Ejection seat, pilot, instrument panel.
+            Box(b, V(0f, 0.98f, 1.32f), V(0.34f, 0.46f, 0.12f), Part.Cockpit);
+            Box(b, V(0f, 1.20f, 1.33f), V(0.24f, 0.10f, 0.14f), Part.Dark);
+            Loft(b, new[]
+            {
+                new Section(1.36f, 0.05f, 0.05f, 0.05f, 0.86f, 2f),
+                new Section(1.48f, 0.23f, 0.14f, 0.18f, 0.86f, 2.4f),
+                new Section(1.66f, 0.21f, 0.10f, 0.18f, 0.84f, 2.4f),
+                new Section(1.76f, 0.06f, 0.05f, 0.05f, 0.84f, 2f),
+            }, 18, Part.Cockpit); // shoulders
+            Sphere(b, V(0f, 1.09f, 1.58f), 0.135f, Part.Missile); // helmet
+            Sphere(b, V(0f, 1.085f, 1.625f), 0.112f, Part.Engine); // visor
+            Box(b, V(0f, 0.80f, 2.55f), V(0.52f, 0.20f, 0.30f), Part.Cockpit);
+        }
+
+        private static void AddWing(Builder b, int side)
+        {
+            Foil extension = new Foil
+            {
+                RootLead = V(side * 0.72f, 0.02f, 4.05f), RootTrail = V(side * 0.72f, 0.03f, -1.2f),
+                TipLead = V(side * 1.62f, 0.00f, 1.42f), TipTrail = V(side * 1.62f, 0.00f, -1.2f),
+                Up = Vector3.up, RootThickness = 0.16f, TipThickness = 0.17f,
+            };
+            AddFoil(b, extension, 0f, 1f, 0f, 1f, Part.Skin);
+
+            Foil wing = new Foil
+            {
+                RootLead = V(side * 1.05f, 0.00f, 2.00f), RootTrail = V(side * 1.05f, 0.00f, -2.95f),
+                TipLead = V(side * 5.62f, -0.24f, -1.62f), TipTrail = V(side * 5.62f, -0.24f, -2.85f),
+                Up = Vector3.up, RootThickness = 0.27f, TipThickness = 0.08f,
+            };
+            // Slat, wing box, flap and aileron with gaps in between.
+            AddFoil(b, wing, 0.14f, 0.97f, 0f, 0.085f, Part.Skin);
+            AddFoil(b, wing, 0f, 0.14f, 0f, 0.095f, Part.Skin);
+            AddFoil(b, wing, 0f, 1f, 0.095f, 0.765f, Part.Skin);
+            AddFoil(b, wing, 0.05f, 0.525f, 0.78f, 1f, Part.Skin);
+            AddFoil(b, wing, 0.54f, 0.95f, 0.78f, 1f, Part.Skin);
+            AddFoil(b, wing, 0.955f, 1f, 0.765f, 1f, Part.Skin);
+            AddMarking(b, wing, 1f, 0.50f, 0.735f, 0.22f, 0.66f, Emblem, false);
+            AddMarking(b, wing, -1f, 0.50f, 0.735f, 0.22f, 0.66f, Emblem, false);
+            // Hinge fairings of the flaps.
+            for (int i = 0; i < 3; i++)
+            {
+                float span = 0.16f + i * 0.26f;
+                Vector3 p = wing.Point(span, 0.80f, -1f);
+                Loft(b, new[]
+                {
+                    Round(p.z - 0.45f, 0.012f, p.y - 0.02f, p.x), Round(p.z - 0.10f, 0.060f, p.y - 0.035f, p.x),
+                    Round(p.z + 0.35f, 0.055f, p.y - 0.03f, p.x), Round(p.z + 0.75f, 0.010f, p.y + 0.01f, p.x),
+                }, 10, Part.Skin);
+            }
+        }
+
+        private static void AddTail(Builder b, int side)
+        {
+            Foil stabilator = new Foil
+            {
+                RootLead = V(side * 1.18f, 0.02f, -4.05f), RootTrail = V(side * 1.18f, 0.02f, -6.05f),
+                TipLead = V(side * 3.55f, -0.05f, -5.62f), TipTrail = V(side * 3.55f, -0.05f, -6.62f),
+                Up = Vector3.up, RootThickness = 0.17f, TipThickness = 0.05f,
+            };
+            AddFoil(b, stabilator, 0f, 1f, 0f, 1f, Part.Skin);
+
+            Vector3 lean = V(side * 0.42f, 1f, 0f).normalized;
+            Foil fin = new Foil
+            {
+                RootLead = V(side * 0.95f, 0.38f, -2.55f), RootTrail = V(side * 0.95f, 0.38f, -5.55f),
+                TipLead = V(side * 0.95f, 0.38f, -4.78f) + lean * 2.45f, TipTrail = V(side * 0.95f, 0.38f, -6.10f) + lean * 2.45f,
+                Up = V(side * lean.y, -side * lean.x, 0f), RootThickness = 0.20f, TipThickness = 0.06f,
+            };
+            AddFoil(b, fin, 0f, 0.95f, 0f, 0.72f, Part.Skin, true);
+            AddFoil(b, fin, 0.08f, 0.93f, 0.735f, 1f, Part.Skin, true); // rudder
+            AddFoil(b, fin, 0f, 0.075f, 0.72f, 1f, Part.Skin, true);
+            AddFoil(b, fin, 0.95f, 1f, 0f, 1f, Part.Dark, true);
+            for (int face = -1; face <= 1; face += 2)
+            {
+                AddMarking(b, fin, face, 0.42f, 0.62f, 0.14f, 0.66f, Code, true);
+                AddMarking(b, fin, face, 0.80f, 0.94f, 0.02f, 0.72f, Stripes, true);
+            }
+
+            Foil strake = new Foil
+            {
+                RootLead = V(side * 0.85f, -0.42f, -3.5f), RootTrail = V(side * 0.85f, -0.40f, -5.2f),
+                TipLead = V(side * 1.18f, -0.98f, -4.4f), TipTrail = V(side * 1.18f, -0.98f, -5.35f),
+                Up = V(side * 0.86f, 0.5f, 0f), RootThickness = 0.08f, TipThickness = 0.03f,
+            };
+            AddFoil(b, strake, 0f, 1f, 0f, 1f, Part.Skin, true);
+        }
+
+        /// <summary>Missiles on the wing tips and on two pylons per side.</summary>
+        private static void AddStores(Builder b, int side)
+        {
+            Foil rail = new Foil
+            {
+                RootLead = V(side * 5.60f, -0.24f, -0.95f), RootTrail = V(side * 5.60f, -0.24f, -2.95f),
+                TipLead = V(side * 5.74f, -0.24f, -1.05f), TipTrail = V(side * 5.74f, -0.24f, -2.90f),
+                Up = Vector3.up, RootThickness = 0.10f, TipThickness = 0.10f,
+            };
+            AddFoil(b, rail, 0f, 1f, 0f, 1f, Part.Dark);
+            AddMissile(b, V(side * 5.84f, -0.24f, -1.85f), 2.9f, 0.065f, 0.24f);
+
+            float[] stations = { 2.55f, 3.75f };
+            for (int i = 0; i < stations.Length; i++)
+            {
+                float x = side * stations[i], z = -0.75f - i * 0.75f, y = -0.10f - i * 0.055f;
+                Foil pylon = new Foil
+                {
+                    RootLead = V(x, y, z + 0.95f), RootTrail = V(x, y, z - 0.95f),
+                    TipLead = V(x, y - 0.40f, z + 0.60f), TipTrail = V(x, y - 0.40f, z - 0.85f),
+                    Up = Vector3.right, RootThickness = 0.12f, TipThickness = 0.09f,
+                };
+                AddFoil(b, pylon, 0f, 1f, 0f, 1f, Part.Skin, true);
+                AddMissile(b, V(x, y - 0.50f, z + 0.05f), i == 0 ? 3.6f : 3.0f, i == 0 ? 0.090f : 0.068f, i == 0 ? 0.24f : 0.22f);
+            }
+        }
+
+        private static void AddMissile(Builder b, Vector3 center, float length, float radius, float finSpan)
+        {
+            float tail = center.z - length * 0.5f, nose = center.z + length * 0.5f;
+            Loft(b, new[]
+            {
+                Round(tail - 0.01f, 0.004f, center.y, center.x), Round(tail, radius, center.y, center.x),
+            }, 14, Part.Engine);
+            Loft(b, new[] { Round(tail, radius, center.y, center.x), Round(nose - radius * 5f, radius, center.y, center.x) }, 14, Part.Missile);
+            Loft(b, new[]
+            {
+                Round(nose - radius * 5f, radius, center.y, center.x), Round(nose - radius * 2.6f, radius * 0.82f, center.y, center.x),
+                Round(nose - radius * 0.8f, radius * 0.42f, center.y, center.x), Round(nose, 0.004f, center.y, center.x),
+            }, 14, Part.Dark);
+            // Coloured bands mark motor and warhead.
+            Loft(b, new[] { Round(center.z + length * 0.12f, radius * 1.03f, center.y, center.x), Round(center.z + length * 0.14f, radius * 1.03f, center.y, center.x) }, 14, Part.Dark);
+
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = (45f + i * 90f) * Mathf.Deg2Rad;
+                Vector3 outward = V(Mathf.Cos(angle), Mathf.Sin(angle), 0f), across = V(-Mathf.Sin(angle), Mathf.Cos(angle), 0f);
+                for (int set = 0; set < 2; set++)
+                {
+                    float z = set == 0 ? tail + 0.38f : nose - radius * 9f, chord = set == 0 ? 0.36f : 0.20f, span = set == 0 ? finSpan : finSpan * 0.62f;
+                    Vector3 root = V(center.x, center.y, z) + outward * (radius * 0.9f), tip = root + outward * span;
+                    AddFoil(b, new Foil
+                    {
+                        RootLead = root, RootTrail = root + V(0f, 0f, -chord), TipLead = tip + V(0f, 0f, -chord * 0.45f), TipTrail = tip + V(0f, 0f, -chord),
+                        Up = across, RootThickness = 0.022f, TipThickness = 0.012f,
+                    }, 0f, 1f, 0f, 1f, Part.Missile);
+                }
+            }
+        }
+
+        /// <summary>Side intake standing off the hull behind a splitter plate, with a dark duct.</summary>
+        private static void AddIntake(Builder b, int side)
+        {
+            const float rake = 0.5f;
+            float x = side * 1.27f;
+            Loft(b, new[]
+            {
+                new Section(-4.70f, 0.10f, 0.16f, 0.16f, -0.16f, 4f, side * 1.05f),
+                new Section(-3.00f, 0.34f, 0.34f, 0.34f, -0.24f, 4.5f, side * 1.12f),
+                new Section(-1.00f, 0.43f, 0.41f, 0.42f, -0.29f, 5f, side * 1.22f),
+                new Section( 1.35f, 0.41f, 0.41f, 0.43f, -0.31f, 6f, x),
+            }, 32, Part.Skin, rake);
+            Loft(b, new[]
+            {
+                new Section(1.35f, 0.41f, 0.41f, 0.43f, -0.31f, 6f, x),
+                new Section(1.39f, 0.375f, 0.375f, 0.395f, -0.31f, 6f, x),
+            }, 32, Part.Dark, rake); // lip
+            Loft(b, new[]
+            {
+                new Section(1.39f, 0.375f, 0.375f, 0.395f, -0.31f, 6f, x),
+                new Section(0.20f, 0.33f, 0.33f, 0.34f, -0.30f, 4f, side * 1.22f),
+                new Section(0.18f, 0.01f, 0.01f, 0.01f, -0.30f, 2f, side * 1.22f),
+            }, 32, Part.Engine, rake); // duct
+            Box(b, V(side * 0.845f, -0.27f, 1.40f), V(0.03f, 0.62f, 0.50f), Part.Skin); // splitter
+        }
+
+        /// <summary>Round nozzle of overlapping petals around a glowing-hot inside.</summary>
+        private static void AddNozzle(Builder b, float x)
+        {
+            const float y = 0.02f;
+            const int petals = 15;
+            Loft(b, new[] { Round(-6.30f, 0.445f, y, x), Round(-6.05f, 0.468f, y, x), Round(-5.55f, 0.475f, y, x) }, 36, Part.Skin);
+            for (int i = 0; i < petals; i++)
+            {
+                float from = (i + 0.06f) / petals, to = (i + 0.94f) / petals;
+                Loft(b, new[] { Round(-6.92f, 0.325f, y, x), Round(-6.62f, 0.385f, y, x), Round(-6.28f, 0.432f, y, x) }, 3, Part.Engine, 0f, from, to);
+            }
+            // A cone right below closes the gaps between the petals.
+            Loft(b, new[] { Round(-6.92f, 0.306f, y, x), Round(-6.62f, 0.360f, y, x), Round(-6.28f, 0.405f, y, x), Round(-6.27f, 0.450f, y, x) }, 36, Part.Engine);
+            Loft(b, new[]
+            {
+                // Falling z: this surface faces inwards.
+                Round(-5.95f, 0.010f, y, x), Round(-6.00f, 0.290f, y, x), Round(-6.45f, 0.290f, y, x),
+                Round(-6.92f, 0.300f, y, x), Round(-6.925f, 0.325f, y, x),
+            }, 36, Part.Engine);
+        }
+
+        private static void AddSmallParts(Builder b)
+        {
+            Sphere(b, V(0.16f, 0.36f, 4.25f), 0.085f, Part.Engine); // infrared sensor
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // Air data probes, antennas and the gun fairings.
+                Beam(b, V(side * 0.44f, -0.12f, 4.55f), V(side * 0.56f, -0.14f, 4.78f), 0.022f, Part.Engine);
+                Loft(b, new[]
+                {
+                    Round(1.20f, 0.02f, -0.02f, side * 0.93f), Round(2.00f, 0.11f, -0.05f, side * 0.90f),
+                    Round(3.10f, 0.10f, -0.12f, side * 0.86f), Round(3.55f, 0.065f, -0.15f, side * 0.85f),
+                }, 14, Part.Skin);
+                Loft(b, new[] { Round(3.56f, 0.062f, -0.15f, side * 0.85f), Round(3.30f, 0.045f, -0.15f, side * 0.85f), Round(3.29f, 0.004f, -0.15f, side * 0.85f) }, 14, Part.Engine);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                float z = i == 0 ? -0.9f : i == 1 ? 3.2f : -2.6f, y = i == 0 ? 1.02f : -0.52f, up = i == 0 ? 0.24f : -0.20f;
+                AddFoil(b, new Foil
+                {
+                    RootLead = V(0f, y, z), RootTrail = V(0f, y, z - 0.34f), TipLead = V(0f, y + up, z - 0.18f), TipTrail = V(0f, y + up, z - 0.36f),
+                    Up = Vector3.right, RootThickness = 0.045f, TipThickness = 0.02f,
+                }, 0f, 1f, 0f, 1f, Part.Dark, true);
+            }
+        }
+
+        // ------------------------------------------------------------------ enemy drone
+
         /// <summary>
-        /// Tapered exhaust plume from z = 0 (nozzle) to z = -2. The flame pivot scales it along z.
+        /// Unmanned fighter with swept wings, canted fins and a top intake. Only the first three
+        /// submeshes are used: hull, coloured parts and the glowing sensor and exhaust.
+        /// </summary>
+        public static Mesh CreateDroneMesh()
+        {
+            Builder b = new Builder();
+            Loft(b, new[]
+            {
+                new Section(-5.00f, 0.95f, 0.45f, 0.35f, 0.05f, 2.6f),
+                new Section(-3.60f, 1.35f, 0.85f, 0.55f, 0.05f, 2.2f),
+                new Section(-1.20f, 1.70f, 1.25f, 0.75f, 0.03f, 1.8f),
+                new Section( 1.20f, 1.60f, 1.20f, 0.75f, 0.00f, 1.6f),
+                new Section( 3.20f, 1.20f, 0.95f, 0.65f,-0.05f, 1.5f),
+                new Section( 5.00f, 0.66f, 0.52f, 0.42f,-0.12f, 1.5f),
+                new Section( 6.30f, 0.16f, 0.12f, 0.12f,-0.20f, 1.7f),
+                new Section( 6.50f, 0.01f, 0.01f, 0.01f,-0.21f, 2f),
+            }, 40, Part.Skin);
+            Loft(b, new[] { new Section(-5.001f, 0.01f, 0.01f, 0.01f, 0.05f, 2.6f), new Section(-5.00f, 0.95f, 0.45f, 0.35f, 0.05f, 2.6f) }, 40, Part.Skin);
+            // Exhaust slot and the sensor eye under the nose glow.
+            Loft(b, new[] { new Section(-5.03f, 0.01f, 0.01f, 0.01f, 0.08f, 2.6f), new Section(-5.00f, 0.86f, 0.36f, 0.26f, 0.06f, 2.6f) }, 40, Part.Canopy);
+            Sphere(b, V(0f, -0.48f, 4.55f), 0.34f, Part.Canopy);
+            // Raised intake behind the nose.
+            Loft(b, new[]
+            {
+                new Section(-3.20f, 0.20f, 0.10f, 0.20f, 0.85f, 2f),
+                new Section(-1.00f, 0.72f, 0.42f, 0.40f, 1.15f, 2.4f),
+                new Section( 0.90f, 0.78f, 0.45f, 0.45f, 1.12f, 2.8f),
+            }, 28, Part.Skin, -0.35f);
+            Loft(b, new[]
+            {
+                new Section( 0.90f, 0.78f, 0.45f, 0.45f, 1.12f, 2.8f),
+                new Section( 0.94f, 0.70f, 0.37f, 0.37f, 1.12f, 2.8f),
+            }, 28, Part.Dark, -0.35f);
+            Loft(b, new[]
+            {
+                new Section( 0.94f, 0.70f, 0.37f, 0.37f, 1.12f, 2.8f),
+                new Section(-0.20f, 0.01f, 0.01f, 0.01f, 1.12f, 2f),
+            }, 28, Part.Skin, -0.35f);
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Foil wing = new Foil
+                {
+                    RootLead = V(side * 1.0f, 0f, 3.6f), RootTrail = V(side * 1.0f, 0f, -3.9f),
+                    TipLead = V(side * 9.6f, 0.15f, -2.3f), TipTrail = V(side * 9.6f, 0.15f, -4.0f),
+                    Up = Vector3.up, RootThickness = 0.62f, TipThickness = 0.14f,
+                };
+                AddFoil(b, wing, 0f, 0.88f, 0f, 0.80f, Part.Skin);
+                AddFoil(b, wing, 0.10f, 0.50f, 0.815f, 1f, Part.Skin);
+                AddFoil(b, wing, 0.52f, 0.86f, 0.815f, 1f, Part.Skin);
+                AddFoil(b, wing, 0.88f, 1f, 0f, 1f, Part.Dark);
+
+                Vector3 lean = V(side * 0.75f, 1f, 0f).normalized;
+                AddFoil(b, new Foil
+                {
+                    RootLead = V(side * 1.0f, 0.4f, -2.4f), RootTrail = V(side * 1.0f, 0.4f, -4.9f),
+                    TipLead = V(side * 1.0f, 0.4f, -4.3f) + lean * 2.7f, TipTrail = V(side * 1.0f, 0.4f, -5.5f) + lean * 2.7f,
+                    Up = V(side * lean.y, -side * lean.x, 0f), RootThickness = 0.30f, TipThickness = 0.08f,
+                }, 0f, 1f, 0f, 1f, Part.Dark, true);
+                AddDroneMissile(b, V(side * 3.6f, -0.55f, -0.4f), 4.2f, 0.16f, 0.36f);
+            }
+            return b.ToMesh("SM_Drone", 3);
+        }
+
+        private static void AddDroneMissile(Builder b, Vector3 center, float length, float radius, float finSpan)
+        {
+            float tail = center.z - length * 0.5f, nose = center.z + length * 0.5f;
+            Loft(b, new[]
+            {
+                Round(tail - 0.02f, 0.01f, center.y, center.x), Round(tail, radius, center.y, center.x), Round(nose - radius * 4f, radius, center.y, center.x),
+                Round(nose - radius * 1.5f, radius * 0.6f, center.y, center.x), Round(nose, 0.005f, center.y, center.x),
+            }, 14, Part.Skin);
+            for (int i = 0; i < 4; i++)
+            {
+                float angle = (45f + i * 90f) * Mathf.Deg2Rad;
+                Vector3 outward = V(Mathf.Cos(angle), Mathf.Sin(angle), 0f), root = V(center.x, center.y, tail + 0.6f) + outward * (radius * 0.9f), tip = root + outward * finSpan;
+                AddFoil(b, new Foil
+                {
+                    RootLead = root, RootTrail = root + V(0f, 0f, -0.55f), TipLead = tip + V(0f, 0f, -0.25f), TipTrail = tip + V(0f, 0f, -0.55f),
+                    Up = V(-Mathf.Sin(angle), Mathf.Cos(angle), 0f), RootThickness = 0.04f, TipThickness = 0.02f,
+                }, 0f, 1f, 0f, 1f, Part.Dark);
+            }
+            Box(b, V(center.x, center.y + 0.32f, center.z), V(0.14f, 0.45f, 1.5f), Part.Skin);
+        }
+
+        // ------------------------------------------------------------------ simple shapes
+
+        private static void Box(Builder b, Vector3 center, Vector3 size, Part part)
+        {
+            Vector3 h = size * 0.5f;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    b.NewGroup();
+                    int[] i = new int[4];
+                    for (int n = 0; n < 4; n++)
+                    {
+                        float p = n == 0 || n == 3 ? -1f : 1f, q = n < 2 ? -1f : 1f;
+                        Vector3 v = axis == 0 ? V(sign * h.x, p * h.y, q * h.z) : axis == 1 ? V(p * h.x, sign * h.y, q * h.z) : V(p * h.x, q * h.y, sign * h.z);
+                        i[n] = b.Vertex(center + v, new Vector2(p * 0.1f, q * 0.1f));
+                    }
+                    b.QuadAwayFrom(center, i[0], i[1], i[2], i[3], part);
+                }
+            }
+        }
+
+        private static void Beam(Builder b, Vector3 from, Vector3 to, float thickness, Part part)
+        {
+            Vector3 along = (to - from).normalized;
+            Vector3 side = Vector3.Cross(Mathf.Abs(along.y) > 0.9f ? Vector3.right : Vector3.up, along).normalized * (thickness * 0.5f);
+            Vector3 up = Vector3.Cross(along, side).normalized * (thickness * 0.5f);
+            Vector3 middle = (from + to) * 0.5f;
+            Vector3[] corners = { side + up, side * -1f + up, side * -1f - up, side - up };
+            for (int i = 0; i < 4; i++)
+            {
+                b.NewGroup();
+                Vector3 p = corners[i], q = corners[(i + 1) % 4];
+                b.QuadAwayFrom(middle, b.Vertex(from + p, Vector2.zero), b.Vertex(from + q, Vector2.zero), b.Vertex(to + q, Vector2.zero), b.Vertex(to + p, Vector2.zero), part);
+            }
+        }
+
+        private static void Sphere(Builder b, Vector3 center, float radius, Part part)
+        {
+            const int rings = 10;
+            Section[] sections = new Section[rings + 1];
+            for (int i = 0; i <= rings; i++)
+            {
+                float angle = (i / (float)rings - 0.5f) * Mathf.PI;
+                sections[i] = Round(center.z + Mathf.Sin(angle) * radius, Mathf.Max(0.002f, Mathf.Cos(angle) * radius), center.y, center.x);
+            }
+            Loft(b, sections, 18, part);
+        }
+
+        // ------------------------------------------------------------------ exhaust
+
+        /// <summary>
+        /// Exhaust plume from z = 0 (nozzle) to z = -1; the flame pivot scales its length. v runs from
+        /// the nozzle (0) to the tip (1), the shader does the rest.
         /// </summary>
         public static Mesh CreateFlameMesh()
         {
             Builder b = new Builder();
-            Ring[] plume =
+            const int rings = 28;
+            Section[] plume = new Section[rings + 1];
+            for (int i = 0; i <= rings; i++)
             {
-                new Ring(-2.00f, 0.01f, 0.01f, 0f),
-                new Ring(-1.50f, 0.10f, 0.10f, 0f),
-                new Ring(-0.90f, 0.21f, 0.21f, 0f),
-                new Ring(-0.35f, 0.31f, 0.31f, 0f),
-                new Ring( 0.00f, 0.27f, 0.27f, 0f),
-            };
-            Ring[] core =
-            {
-                new Ring(-1.15f, 0.01f, 0.01f, 0f),
-                new Ring(-0.70f, 0.09f, 0.09f, 0f),
-                new Ring(-0.25f, 0.18f, 0.18f, 0f),
-                new Ring( 0.00f, 0.17f, 0.17f, 0f),
-            };
-            AddLoft(b, plume, 14, 0, 0f);
-            AddLoft(b, core, 14, 0, 0f); // additive, so the overlap reads as a hot centre
-            // v runs from the nozzle (0) to the tip (1) for the fade-out texture.
-            for (int i = 0; i < b.Uvs.Count; i++)
-            {
-                b.Uvs[i] = new Vector2(b.Uvs[i].x, b.Vertices[i].z / -2f);
+                float v = 1f - i / (float)rings;
+                float radius = 0.30f * (1f + 0.22f * Mathf.Sin(Mathf.Min(1f, v * 4f) * Mathf.PI)) * Mathf.Pow(1f - v, 0.55f) + 0.004f;
+                plume[i] = Round(-v, radius, 0f, 0f);
             }
-            // Single material: only the first submesh is used.
+            int first = b.Count;
+            Loft(b, plume, 28, Part.Skin);
             return b.ToMesh("SM_JetFlame", 1);
-        }
-
-        private static void AddLoft(Builder b, Ring[] rings, int segments, int submesh, float uOffset)
-        {
-            int count = rings.Length;
-            int baseIndex = b.Vertices.Count;
-            for (int r = 0; r < count; r++)
-            {
-                Ring ring = rings[r];
-                float v = (ring.Z + 6.25f) / 11.5f * 2f;
-                for (int s = 0; s <= segments; s++)
-                {
-                    float angle = s / (float)segments * Mathf.PI * 2f;
-                    Vector3 position = new Vector3(
-                        Mathf.Cos(angle) * ring.HalfWidth,
-                        ring.Y + Mathf.Sin(angle) * ring.HalfHeight,
-                        ring.Z);
-                    b.AddVertex(position, new Vector2(uOffset + s / (float)segments * 2f, v));
-                }
-            }
-
-            int stride = segments + 1;
-            for (int r = 0; r < count - 1; r++)
-            {
-                for (int s = 0; s < segments; s++)
-                {
-                    int a = baseIndex + r * stride + s;
-                    int c = baseIndex + (r + 1) * stride + s;
-                    b.AddQuad(a, a + 1, c + 1, c, submesh, false);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Swept wing / stabilizer built from four chord stations (leading edge, top ridge,
-        /// trailing edge, bottom ridge) extruded along the span. sign = +1 right, -1 left.
-        /// </summary>
-        private static void AddWing(Builder b, float sign, float xRoot, float xTip,
-            float zLeadRoot, float zTrailRoot, float zLeadTip, float zTrailTip,
-            float yRoot, float yTip, float thickRoot, float thickTip, int submesh)
-        {
-            const int stations = 4;
-            int baseIndex = b.Vertices.Count;
-            for (int s = 0; s <= stations; s++)
-            {
-                float t = s / (float)stations;
-                float x = Mathf.Lerp(xRoot, xTip, t) * sign;
-                float zLead = Mathf.Lerp(zLeadRoot, zLeadTip, t);
-                float zTrail = Mathf.Lerp(zTrailRoot, zTrailTip, t);
-                float y = Mathf.Lerp(yRoot, yTip, t);
-                float thick = Mathf.Lerp(thickRoot, thickTip, t);
-                float zMid = Mathf.Lerp(zLead, zTrail, 0.42f);
-
-                // Planar mapping keeps the panel lines at the same scale as on the hull.
-                Vector2 uvLead = new Vector2(x / 5.7f, zLead / 5.7f);
-                Vector2 uvTop = new Vector2(x / 5.7f, zMid / 5.7f);
-                Vector2 uvTrail = new Vector2(x / 5.7f, zTrail / 5.7f);
-                Vector2 uvBottom = uvTop;
-
-                b.AddVertex(new Vector3(x, y, zLead), uvLead);
-                b.AddVertex(new Vector3(x, y + thick * 0.55f, zMid), uvTop);
-                b.AddVertex(new Vector3(x, y - thick * 0.08f, zTrail), uvTrail);
-                b.AddVertex(new Vector3(x, y - thick * 0.45f, zMid), uvBottom);
-            }
-
-            for (int s = 0; s < stations; s++)
-            {
-                for (int p = 0; p < 4; p++)
-                {
-                    int next = (p + 1) % 4;
-                    int a = baseIndex + s * 4 + p;
-                    int bIdx = baseIndex + s * 4 + next;
-                    int c = baseIndex + (s + 1) * 4 + next;
-                    int d = baseIndex + (s + 1) * 4 + p;
-                    b.AddQuad(a, bIdx, c, d, submesh, sign > 0f);
-                }
-            }
-
-            // Cap the outer tip.
-            int tip = baseIndex + stations * 4;
-            b.AddQuad(tip, tip + 1, tip + 2, tip + 3, submesh, sign > 0f);
-        }
-
-        /// <summary>Part of a canted fin between the heights t0 and t1 (0 = root, 1 = tip).</summary>
-        private static void AddFin(Builder b, float sign, float t0, float t1, int submesh)
-        {
-            const int stations = 3;
-            int baseIndex = b.Vertices.Count;
-            for (int s = 0; s <= stations; s++)
-            {
-                float t = Mathf.Lerp(t0, t1, s / (float)stations);
-                float y = Mathf.Lerp(0.42f, 2.45f, t);
-                float x = sign * Mathf.Lerp(0.92f, 1.55f, t);
-                float zLead = Mathf.Lerp(-2.95f, -5.05f, t);
-                float zTrail = Mathf.Lerp(-5.70f, -6.20f, t);
-                float thick = Mathf.Lerp(0.15f, 0.06f, t);
-                float zMid = Mathf.Lerp(zLead, zTrail, 0.45f);
-
-                b.AddVertex(new Vector3(x, y, zLead), new Vector2(zLead / 5.7f, y / 5.7f));
-                b.AddVertex(new Vector3(x + sign * thick * 0.5f, y, zMid), new Vector2(zMid / 5.7f, y / 5.7f));
-                b.AddVertex(new Vector3(x, y, zTrail), new Vector2(zTrail / 5.7f, y / 5.7f));
-                b.AddVertex(new Vector3(x - sign * thick * 0.5f, y, zMid), new Vector2(zMid / 5.7f, y / 5.7f));
-            }
-
-            for (int s = 0; s < stations; s++)
-            {
-                for (int p = 0; p < 4; p++)
-                {
-                    int next = (p + 1) % 4;
-                    int a = baseIndex + s * 4 + p;
-                    int bIdx = baseIndex + s * 4 + next;
-                    int c = baseIndex + (s + 1) * 4 + next;
-                    int d = baseIndex + (s + 1) * 4 + p;
-                    // Fin spans upward instead of outward, so flip relative to the wing.
-                    b.AddQuad(a, bIdx, c, d, submesh, sign < 0f);
-                }
-            }
-            int tip = baseIndex + stations * 4;
-            b.AddQuad(tip, tip + 1, tip + 2, tip + 3, submesh, sign < 0f);
-        }
-
-        /// <summary>Side intake with a raked mouth and a dark duct, fading into the hull towards the tail.</summary>
-        private static void AddIntake(Builder b, float sign)
-        {
-            const float rake = 0.45f;
-            float x = sign * 1.12f;
-            AddLoft(b, new[]
-            {
-                new Section(-4.60f, 0.10f, 0.16f, 0.16f, -0.18f, 4f, sign * 1.00f),
-                new Section(-3.00f, 0.32f, 0.32f, 0.32f, -0.22f, 4.5f, sign * 1.06f),
-                new Section(-1.00f, 0.42f, 0.40f, 0.40f, -0.24f, 5f, x),
-                new Section( 1.55f, 0.42f, 0.42f, 0.42f, -0.22f, 5f, x),
-            }, 24, 0, rake);
-            AddLoft(b, new[]
-            {
-                new Section(1.55f, 0.42f, 0.42f, 0.42f, -0.22f, 5f, x),
-                new Section(1.57f, 0.375f, 0.375f, 0.375f, -0.22f, 5f, x),
-            }, 24, 0, rake); // lip
-            AddLoft(b, new[]
-            {
-                new Section(1.57f, 0.375f, 0.375f, 0.375f, -0.22f, 5f, x),
-                new Section(0.20f, 0.32f, 0.32f, 0.32f, -0.22f, 4f, x),
-                new Section(0.18f, 0.01f, 0.01f, 0.01f, -0.22f, 2f, x),
-            }, 24, 3, rake); // duct
-        }
-
-        /// <summary>Round convergent nozzle with petals and a visible inside.</summary>
-        private static void AddNozzle(Builder b, float x)
-        {
-            const float y = 0.02f;
-            AddLoft(b, new[]
-            {
-                new Section(-6.32f, 0.440f, 0.440f, 0.440f, y, 2f, x),
-                new Section(-6.05f, 0.465f, 0.465f, 0.465f, y, 2f, x),
-                new Section(-5.60f, 0.470f, 0.470f, 0.470f, y, 2f, x),
-            }, 28, 0, 0f); // painted ring
-            b.HardEdges = true;
-            AddLoft(b, new[]
-            {
-                new Section(-6.78f, 0.345f, 0.345f, 0.345f, y, 2f, x),
-                new Section(-6.32f, 0.425f, 0.425f, 0.425f, y, 2f, x),
-            }, 14, 3, 0f); // petals
-            b.HardEdges = false;
-            AddLoft(b, new[]
-            {
-                // Falling z: this surface faces inwards.
-                new Section(-6.25f, 0.010f, 0.010f, 0.010f, y, 2f, x),
-                new Section(-6.35f, 0.290f, 0.290f, 0.290f, y, 2f, x),
-                new Section(-6.79f, 0.315f, 0.315f, 0.315f, y, 2f, x),
-                new Section(-6.78f, 0.345f, 0.345f, 0.345f, y, 2f, x),
-            }, 28, 3, 0f);
         }
     }
 }

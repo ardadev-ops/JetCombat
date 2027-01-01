@@ -756,7 +756,7 @@ namespace JetWars.UI
             DrawRect(new Rect(x, h - 138f, panelWidth, 114f), PanelBack);
             DrawRect(new Rect(x, h - 138f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F1 Hilfe";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F1 Hilfe";
             const string line2 = "Q/E = Rolle links / rechts  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  Leertaste Rakete  ·  RMB Zielen  ·  I Pitch umkehren";
             const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer, A Rakete  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
 

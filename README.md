@@ -47,6 +47,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Reset (Spawn) | `R` | Start |
 | Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
+| Wetter wechseln (klar, Abendrot, bedeckt, Sturm) | `F3` | – |
 | Bildschirmfoto nach `Logs/DesignShots` | `F12` | – |
 
 - **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den
@@ -152,10 +153,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
   bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
   dunkelt nur den Bildrand ab.
-- **Sound** (`Assets/Scripts/Audio/JetAudio.cs`): komplett prozedural erzeugte Audio-Clips
-  (keine externen Dateien nötig): Turbinen-Dröhnen mit Schub- und Nachbrenner-Pitch,
-  Luftbremse-Rauschen, Kanonenschuss, Treffer-Ping und Explosionsrumble. Das Paket
-  `com.unity.modules.audio` ist aktiviert; Lautstärken sind im Inspector mischbar.
+- **Sound** (`Assets/Scripts/Audio/`): CC0-Aufnahmen aus `Assets/Audio` (Herkunft in `CREDITS.md`),
+  ergänzt um berechnete Klänge. `JetEngineAudio` mischt drei Triebwerksaufnahmen nach träger Drehzahl,
+  `AirflowAudio` Luftstrom und Rütteln, `FlybyAudio` nahe Drohnen mit Doppler, `WarningAudio` die
+  Bodenwarnung, `JetAudio` Kanone, Treffer, Explosionen und Raketen
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): Tempo- und Höhenskala neben dem Fadenkreuz,
   Kompassband oben, künstlicher Horizont mit Nicklinien, Rohrhitze unter dem Fadenkreuz,
   Rumpf/Schub/G unten links, Radar (3 km) unten rechts. Angreifer sind rot und größer
@@ -166,7 +167,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **Szene**: 9 km × 9 km Landschaftsboden (Wiesen und Felder), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
   drei Großstädte im Stil von New York, Berlin und London mit Wahrzeichen, Flüssen und Verkehr,
   vier Vororte, 15 Dörfer, Höfe, Hügel und Berge (Aufprall zerstört den Jet), Wälder,
-  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, Wolkenbänke, Sonne, Nebel, Bloom.
+  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, räumliche Wolken, vier Wetterlagen, Dunst, Bloom.
 - **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
   prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
   Höhen- und Seitenleitwerken, seitlichen Lufteinläufen, Zwillingsdüsen und Kanonenrohren.
@@ -181,7 +182,7 @@ Assets/
   Art/Meshes/SM_PlayerJet.asset generiertes Jet-Mesh
   Editor/PrototypeSceneBuilder.cs  baut Materialien, Mesh, Prefabs und Szene
   Editor/JetMeshFactory.cs      Low-Poly-Jet- und Flammen-Geometrie
-  Editor/WorldMeshFactory.cs    Bergkulisse und Wolken
+  Editor/WorldMeshFactory.cs    Bergkulisse
   Editor/StructureMeshFactory.cs Fliegerhorst, Tore, Bausteine für Gebäude
   Editor/CityMeshFactory.cs     Straßenraster, Häuserblöcke je Stadtstil, Verkehr, Wälder
   Editor/Landscape.cs           Geländehöhen, Flussbetten, Waldverteilung
@@ -196,7 +197,7 @@ Assets/
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
     Core/     HealthPool (Lebenspunkte)
-    Audio/    JetAudio (prozedurale Sounds)
+    Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche
     Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
     Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
     Cameras/  ChaseCamera
@@ -239,8 +240,9 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, Standard 0 = aus),
   `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0 = aus),
   `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
-- **JetAudio**: `Master Volume` sowie eigene Lautstärken für `Engine`, `Airbrake`,
-  `Gun`, `Impact` und `Explosion`, `One Shot Voices`.
+- **JetAudio**: `Master Volume` sowie Lautstärken für Kanone, Treffer, Explosionen und Raketen
+- **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
+- **AirflowAudio**: `Rush Volume`, `Buffet Volume`, `Brake Volume`
 - **JetVisual**: `Cruise/Afterburner Flame Length`, `Cruise/Afterburner Emission`,
   `Cruise/Afterburner Light Intensity`, `Flicker Amount`, `Length Sharpness`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
@@ -265,5 +267,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
 17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
 18. Realistischere Kanone und Raketen, Tests, Dokumentation. – umgesetzt (v0.19)
+19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – im Spiel noch zu prüfen
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).
