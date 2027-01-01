@@ -14,6 +14,9 @@ namespace JetWars.EditorTools
         /// <summary>Open meadow next to the runway: no trees in front of the picture.</summary>
         internal static readonly Vector3 OpenGround = new Vector3(-220f, 900f, -1700f);
 
+        /// <summary>The densest wood on a gentle slope.</summary>
+        internal static readonly Vector3 Wood = new Vector3(1840f, 900f, -2300f);
+
         private const float Step = 1f / 60f;
 
         public static void Capture(Shoot shoot)
@@ -39,10 +42,17 @@ namespace JetWars.EditorTools
                     if (i == 1) shoot("24_column_3km", p + new Vector3(-900f, 350f, -2850f), p + Vector3.up * 100f, 60f);
                 });
             }
+            // What is left when fire and smoke are gone: a crash in a wood, seen from above.
+            if (Hit(Wood, Vector3.down, out RaycastHit wood))
+            {
+                Vector3 p = wood.point;
+                With(source, d => d.ExplodeOnSurface(wood, true), new[] { 0.5f, 2f, 20f, 170f }, i =>
+                    shoot("27_wood_" + i, p + new Vector3(-90f, 130f, -230f), p + Vector3.up * 10f, 55f));
+            }
             if (Hit(new Vector3(-900f, 60f, -250f), Vector3.left, out RaycastHit wall))
             {
                 Vector3 p = wall.point;
-                With(source, d => d.ExplodeOnSurface(wall, false), new[] { 0.5f, 3f }, i => shoot("25_building_" + i, p + new Vector3(170f, 45f, -110f), p, 50f));
+                With(source, d => d.ExplodeOnSurface(wall, false), new[] { 0.5f, 3f, 20f, 130f }, i => shoot("25_building_" + i, p + new Vector3(170f, 45f, -110f), p, 50f));
             }
 
             Vector3 start = new Vector3(-250f, 480f, -2000f);

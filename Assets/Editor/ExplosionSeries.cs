@@ -8,13 +8,13 @@ using Object = UnityEngine.Object;
 namespace JetWars.EditorTools
 {
     /// <summary>
-    /// One sheet per kind of explosion: 300, 800 and 2000 m away (rows) after 0.05, 0.3, 1, 3 and
-    /// 10 seconds (columns). Shows at a glance whether size, colour and course are right.
+    /// One sheet per kind of explosion: 300, 800 and 3000 m away (rows) after 0.1, 0.5, 2, 5 and
+    /// 20 seconds (columns). Shows at a glance whether size, colour and course are right.
     /// </summary>
     internal static class ExplosionSeries
     {
         private const int Width = 640, Height = 360;
-        private static readonly float[] Distances = { 300f, 800f, 2000f }, Moments = { 0.05f, 0.3f, 1f, 3f, 10f };
+        private static readonly float[] Distances = { 300f, 800f, 3000f }, Moments = { 0.1f, 0.5f, 2f, 5f, 20f };
 
         [MenuItem("JetWars/Capture Explosion Series")]
         private static void CaptureFromMenu()
