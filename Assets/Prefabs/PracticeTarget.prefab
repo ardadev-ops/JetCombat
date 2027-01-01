@@ -256,6 +256,10 @@ MonoBehaviour:
   spreadDegrees: 0.8
   evadeDuration: 1.6
   evadeCooldown: 5
+  hidesInCity: 1
+  hideSpeed: 125
+  hideTurnRate: 95
+  hideDuration: 11
 --- !u!1 &8271857144209790592
 GameObject:
   m_ObjectHideFlags: 0
