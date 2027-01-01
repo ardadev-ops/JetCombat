@@ -19,12 +19,17 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [ ] In Unity ansehen und mit **JetWars → Measure Graphics** messen
 - [ ] Entscheidung über ein fertiges Jet-Modell (`docs/RESEARCH.md`, Abschnitt 7)
 
+## Flugphysik (läuft)
+- [x] Kurvenrate nach Tempo, Regler `turnRealism`, G-Last aus der Flugbahn, Energie, Masse, Strömungsabriss
+- [x] Bewegte Ruder, Dampf auf den Flügeln, Dampfkegel
+- [ ] In Unity fliegen, Gefühl und FPS prüfen
+
 ## M1: Eine spielbare Mission
 Gemeinsame Schnittstelle für Ziele, `MissionDirector`, Bodenziele, Aufprall an Gebäuden.
 **Fertig, wenn** jemand Fremdes die Mission ohne Hilfe zu Ende spielt.
 
 ## M2: Kampf mit Tiefe
-Gegnerische Raketen, Warnungen, Täuschkörper, drei Gegnerrollen, Kurvenrate abhängig vom Tempo, Wolken stören die Aufschaltung.
+Gegnerische Raketen, Warnungen, Täuschkörper, drei Gegnerrollen, Wolken stören die Aufschaltung.
 **Fertig, wenn** drei Testspieler Bremse, Nachbrenner und Ausweichen von sich aus nutzen.
 
 ## M3: Anzeige und Aufbau
@@ -51,6 +56,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | v0.18, Editor | 128–139 | 76–88 | verschiedene |
 | M0, Editor | 122 | 76 | 20 s Flug, schlechtestes Bild 18 ms |
 | Grafik-Umbau vor Etappe 4, Editor | 119–142 | 75–85 | 6 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 34 ms |
+| Vor der Flugphysik, Editor | 110–121 | 67–74 | 2 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 23 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 

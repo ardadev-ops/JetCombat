@@ -13,7 +13,10 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 ## Flug
 - Automatischer Schub bis 340 m/s (1224 km/h), Nachbrenner und Luftbremse.
 - `A`/`D` legt den Jet in die Kurve, beim Loslassen richtet er sich auf. `Q`/`E` rollt einmal ganz herum.
-- Harte Kurven kosten Tempo. Zu lange hohe G-Last verdunkelt den Bildrand.
+- **Tempo entscheidet über die Kurve:** Am besten dreht der Jet bei 864 km/h, im HUD mit „KURVE“ markiert. Schneller werden die Kurven weiter, langsamer dreht er schlechter.
+- Harte Kurven kosten Tempo, ein Sturzflug bringt es zurück. Zu lange hohe G-Last verdunkelt den Bildrand.
+- Mit der Luftbremse dreht der Jet enger, verliert aber stark Tempo. Zu lange gehalten: Rütteln und Warnung, mit `S` dazu sinkt schließlich die Nase. Loslassen und Gas geben hilft. Trudeln gibt es nicht.
+- Sichtbar: bewegte Ruder, Dampf auf den Flügeln, lange Linien an den Flügelspitzen, Dampfkegel beim Beschleunigen durch die Schallgrenze.
 - An Hügeln und Bergen zerschellt der Jet, durch Gebäude fliegt er noch hindurch.
 
 ## Waffen

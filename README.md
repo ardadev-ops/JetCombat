@@ -58,6 +58,11 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **A/D kurvt, nicht nur rollt**: Der Jet legt sich in die Kurve (bis 68° Schräglage) und
   dreht sich von selbst in die Richtung; lässt du `A`/`D` los, richtet er sich wieder gerade.
   Mit `S` ziehst du die Kurve enger.
+- **Tempo und Kurve**: Bei 864 km/h dreht der Jet am besten, das HUD markiert die Stelle mit
+  `KURVE`. Darüber werden die Kurven weiter, darunter dreht er schlechter. Harte Kurven kosten
+  Fahrt, ein Sturzflug bringt sie zurück.
+- **Strömungsabriss**: Erst rüttelt der Jet und das HUD zeigt `ZU LANGSAM`, dann sinkt die Nase.
+  `S` und Bremse loslassen genügt, er fängt sich selbst.
 - **Rolle / Barrel Roll**: `Q` (links) oder `E` (rechts) drücken
   rollt den Jet einmal komplett um die Längsachse (360° in ca. 1,3 s) und fängt ihn exakt
   waagerecht wieder ab. Während der Rolle kurvt der Jet nicht mit; `S` oder `W` gedrückt
@@ -115,10 +120,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   über Physik-Drehmomente, dadurch bleiben Rollen, Kurven und Loops sauber getrennt und der
   Jet kann nicht ins Trudeln geraten.
   **G-Last & Energie:** Harte Kurven und enge Loops erzeugen eine G-Last (HUD-Leiste `G`,
-  bis ca. 9 g bei voller Fahrt und vollem Ziehen) und kosten zusätzlich Fahrt
+  9 g bei vollem Zug ab 864 km/h, gemessen an der Flugbahn) und kosten zusätzlich Fahrt
   (induzierter Widerstand). Reine Rollen bleiben bei 1 g und kosten keine Energie;
-  Nachbrenner gleicht den Verlust in Kurven wieder aus. Wer zu langsam wird, verliert
-  Kurvenleistung wie gehabt über die Geschwindigkeits-Autorität.
+  Nachbrenner gleicht den Verlust aus, macht die Kurve aber weiter. Die Regeln dazu stehen in
+  `FlightEnvelope.cs`.
   **Luftbremse & G-Blackout:** `X`/`B` bremst aktiv und erhöht gleichzeitig die
   Kurvenleistung (wendiger Eindreh-Modus, Nachbrenner gesperrt). Anhaltend hohe G-Last
   baut einen Tunnelblick mit leichtem Autoritätsverlust auf, der sich nach dem Nachlassen
@@ -201,7 +206,7 @@ Assets/
   Scripts/
     Core/     HealthPool (Lebenspunkte)
     Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche
-    Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
+    Flight/   JetInputReader, JetFlightModel, FlightEnvelope, PathLoad, JetRespawn, JetVisual, JetSpeedFx, JetVapour, JetControlSurfaces
     Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
     Cameras/  ChaseCamera
     UI/       FlightHud
@@ -214,13 +219,16 @@ Assets/
 
 Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und live ändern):
 
+- **JetFlightModel → Envelope**: `Turn Realism` (0 = altes Gefühl, 1 = echt, Standard 0,35),
+  `Load Limit` (G-Grenze über dem Tempo), `Turn Drag`, `Brake Turn Drag`, `Path Response`
+  (kleiner = schwerer), `Stall Warning Speed`, `Stall Nose Rate`.
+- **JetVapour**: `Start G`, `Full G`, `Cone From/To Speed`. **JetControlSurfaces**: Ausschläge.
 - **JetFlightModel**: `Pitch Rate`, `Max Bank Angle`, `Max Roll Rate`, `Bank Roll Gain`,
   `Bank To Turn Rate`, `Rotation Response`, `Velocity Align Rate`, `Top Speed`,
   `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`,
   `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 430),
   `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
-  `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
-  `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4),
+  `Max Pull G` und `Energy Bleed Per G` (wirken nur noch bei `Turn Realism` nahe 0; zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8; Fahrtverlust pro G über 1 in m/s², Standard 1,4),
   `Manual Roll Control` (Startmodus: aus = Bank-Assist, an = direkte Rollrate; umschaltbar mit `C`/`LB`),
   `Airbrake Deceleration` (zusätzliche Bremsverzögerung in m/s², Standard 45; bleibt
   bei Dauerhalten oberhalb der Stallgeschwindigkeit),
