@@ -32,6 +32,7 @@ Material:
     - _Ember: 2.2
     - _Erode: 0.55
     - _Fire: 0
+    - _Grain: 0.0085
     - _MaxCover: 0.75
     m_Colors:
     - _Tiles: {r: 8, g: 8, b: 0, a: 0}
