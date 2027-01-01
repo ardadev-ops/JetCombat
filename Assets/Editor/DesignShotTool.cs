@@ -1,4 +1,5 @@
 using System.IO;
+using JetWars.Flight;
 using JetWars.Rendering;
 using UnityEditor;
 using UnityEngine;
@@ -29,6 +30,12 @@ namespace JetWars.EditorTools
             Directory.CreateDirectory(OutputFolder);
             Vector3 p = jet.transform.position;
 
+            // Building the scene replaces the cloud textures; hand the new ones to the shaders.
+            SkyWeather weather = Object.FindAnyObjectByType<SkyWeather>();
+            if (weather != null) weather.Show(weather.Current);
+            JetNavLights lights = jet.GetComponent<JetNavLights>();
+            if (lights != null) lights.Paint();
+
             // A temporary copy keeps the scene camera (and the scene's dirty state) untouched.
             GameObject copy = Object.Instantiate(source.gameObject);
             copy.hideFlags = HideFlags.HideAndDontSave;
@@ -54,7 +61,6 @@ namespace JetWars.EditorTools
                 Render(cam, "16_sun", p + new Vector3(-13f, 1f, -9f), p + new Vector3(4f, 2f, 0f), 60f);
 
                 // The same view in every other weather.
-                SkyWeather weather = Object.FindAnyObjectByType<SkyWeather>();
                 if (weather != null)
                 {
                     int before = weather.Current;

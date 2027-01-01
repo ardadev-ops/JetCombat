@@ -140,6 +140,8 @@ namespace JetWars.EditorTools
             AssetDatabase.Refresh();
 
             Debug.Log("[JetWars] Flight prototype scene built: " + ScenePath);
+            // Pictures of every build, so changes can be compared without an extra step.
+            EditorApplication.delayCall += DesignShotTool.Capture;
         }
 
         // ------------------------------------------------------------------ palette
@@ -310,17 +312,12 @@ namespace JetWars.EditorTools
             Material water = CreateShaderMaterial("M_WaterSurface", "JetWars/Water");
             if (water == null) return painted;
             water.SetTexture("_WaveMap", painted.GetTexture("_BumpMap"));
-            return water;
-        }
             // Material colours are gamma values; Unity converts them, so these look brighter than they render.
             water.SetColor("_Deep", new Color(0.11f, 0.22f, 0.25f));
             water.SetColor("_Shallow", new Color(0.25f, 0.32f, 0.29f));
+            return water;
+        }
 
-        private static Material[] CreateJetMaterials()
-        {
-            Material[] materials = new Material[JetMeshFactory.PartCount];
-            materials[(int)JetMeshFactory.Part.Skin] = CreateJetPaint();
-            materials[(int)JetMeshFactory.Part.Dark] = CreateLitMaterial("M_JetDark", new Color(0.17f, 0.18f, 0.195f), 0.1f, 0.42f);
         private static Material CreateJetPaint()
         {
             Material paint = CreateDetailedMaterial("JetBody", 2048, SurfacePainter.JetSkin, 0.6f);
@@ -331,6 +328,11 @@ namespace JetWars.EditorTools
             return paint;
         }
 
+        private static Material[] CreateJetMaterials()
+        {
+            Material[] materials = new Material[JetMeshFactory.PartCount];
+            materials[(int)JetMeshFactory.Part.Skin] = CreateJetPaint();
+            materials[(int)JetMeshFactory.Part.Dark] = CreateLitMaterial("M_JetDark", new Color(0.17f, 0.18f, 0.195f), 0.1f, 0.42f);
             materials[(int)JetMeshFactory.Part.Engine] = CreateLitMaterial("M_JetEngine", new Color(0.13f, 0.125f, 0.12f), 0.85f, 0.48f);
             materials[(int)JetMeshFactory.Part.Cockpit] = CreateLitMaterial("M_JetInterior", new Color(0.075f, 0.085f, 0.08f), 0f, 0.25f);
             materials[(int)JetMeshFactory.Part.Missile] = CreateLitMaterial("M_JetMissile", new Color(0.72f, 0.73f, 0.72f), 0.05f, 0.5f);
@@ -902,8 +904,6 @@ namespace JetWars.EditorTools
                 EditorUtility.SetDirty(bloom);
             }
 
-            if (profile.TryGet(out Vignette vignette))
-            {
             if (!profile.TryGet(out MotionBlur blur))
             {
                 blur = profile.Add<MotionBlur>();
@@ -918,6 +918,8 @@ namespace JetWars.EditorTools
             blur.clamp.Override(0.03f);
             EditorUtility.SetDirty(blur);
 
+            if (profile.TryGet(out Vignette vignette))
+            {
                 vignette.intensity.Override(0.1f);
                 EditorUtility.SetDirty(vignette);
             }
@@ -1876,6 +1878,7 @@ namespace JetWars.EditorTools
             SetObjectReference(navLights, "right", CreateGlowQuad(visual, "NavRight", new Vector3(5.72f, -0.17f, -1.25f), palette.Glow));
             SetObjectReference(navLights, "tail", CreateGlowQuad(visual, "NavTail", new Vector3(0f, 0.32f, -6.2f), palette.Glow));
             SetObjectReference(navLights, "beacon", CreateGlowQuad(visual, "Beacon", new Vector3(0f, 1.12f, -1.3f), palette.Glow));
+            foreach (string lamp in new[] { "NavLeft", "NavRight", "NavTail", "Beacon" }) visual.Find(lamp).localScale = Vector3.one * 0.34f;
 
             SetObjectReference(flight, "input", input);
             SetObjectReference(jetVisual, "flight", flight);
@@ -1895,7 +1898,6 @@ namespace JetWars.EditorTools
             SetObjectReference(damageFx, "flight", flight);
             SetObjectReference(damageFx, "smokeMaterial", palette.Condensation);
             WarningAudio warning = root.AddComponent<WarningAudio>();
-            foreach (string lamp in new[] { "NavLeft", "NavRight", "NavTail", "Beacon" }) visual.Find(lamp).localScale = Vector3.one * 0.34f;
             SetObjectReference(warning, "flight", flight);
             SetObjectReference(warning, "health", health);
             SetObjectReference(gun, "input", input);
@@ -2052,12 +2054,12 @@ namespace JetWars.EditorTools
             SetObjectReference(hud, "gun", jet.GetComponent<JetGun>());
             SetObjectReference(hud, "missiles", jet.GetComponent<JetMissiles>());
             SetObjectReference(hud, "health", jet.GetComponent<JetHealth>());
-        }
-
 
             GraphicsOptions options = new GameObject("GraphicsOptions").AddComponent<GraphicsOptions>();
             SetObjectReference(options, "volume", Object.FindAnyObjectByType<Volume>());
             SetObjectReference(options, "input", jet.GetComponent<JetInputReader>());
+        }
+
         // ------------------------------------------------------------------ combat range
 
         private static void BuildCombatFx(Palette palette)
