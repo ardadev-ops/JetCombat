@@ -31,6 +31,12 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 - **Rakete:** fällt 0,3 s vom Flügel, zündet, brennt 3,2 s und gleitet dann ohne Flamme und Rauch weiter. Je schneller sie ist, desto weiter werden ihre Kurven. Unter etwa 500 m geht sie öfter daneben.
 - **Bewusst nicht realistisch:** Zielhilfe, Trefferradius und die Verzögerung von Explosionsgeräuschen (höchstens 0,6 s).
 
+## Sound
+- **Rangfolge:** Warnungen, Explosionen, eigene Kanone, Raketen, dann Triebwerk und Wind. Lautes schiebt Leises kurz weg.
+- **Der Ort ist hörbar:** kurzes, hartes Echo in der Stadt, langes Rollen zwischen Bergen, fast nichts in 2000 m Höhe.
+- **Treffer** sind hell und kurz, **Fehlschüsse** dumpf, ein **Abschuss** ist ein schwerer metallischer Schlag, der sofort kommt.
+- **Druckwelle:** Unter 400 m wird das Hören kurz dumpf und kommt zurück. Kein Pfeifen. Knall und Wackeln kommen gleichzeitig.
+
 ## Explosionen
 Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel größer als in echt.
 - **Ein Abschuss dauert 3 bis 5 Sekunden:** Treffer, kurze Pause, 2 bis 4 Nachexplosionen, Auseinanderbrechen, brennender Absturz, Einschlag.

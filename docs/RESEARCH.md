@@ -353,7 +353,7 @@ Gängig ist ein Wert von 0 bis 1, der schnell abklingt und **quadriert** wirkt: 
 | **Echo-Aufnahmen, gesteuert durch Strahlen** | klingt nach Stadt oder Tal, kostet nur Stimmen | Übergänge sind geschätzt |
 | **Eigener Begrenzer auf dem Hörer** (`OnAudioFilterRead`) | Summe übersteuert nie, testbar | eigener Code auf dem Audio-Thread, nicht für Web |
 
-**Wahl:** die beiden fetten Zeilen. Drei Strahlen fünfmal pro Sekunde reichen. HDR-Audio nur als Idee: Lautes schiebt Leises kurz weg, nur wenige Klänge dürfen das.
+**Wahl:** die beiden fetten Zeilen. Ein Strahl nach unten und vier zur Seite, fünfmal pro Sekunde, reichen. HDR-Audio nur als Idee: Lautes schiebt Leises kurz weg, nur wenige Klänge dürfen das.
 
 **Verzögerung:** bleibt bei 1000 m/s und höchstens 0,6 s. Echt wären 340 m/s, dann käme der Knall aus 600 m erst nach 1,8 s, und der Abschuss würde sich nicht mehr verbunden anfühlen.
 

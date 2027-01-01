@@ -142,8 +142,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
   25 % gefallen ist). **Waffen-Feel (v0.9):** Jeder Schuss erzeugt ein kurzes HDR-
   Mündungsfeuer mit Punktlicht, Funken und Rauch, einen leichten Kamerarückstoß
-  (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
-  haben eigene Sounds mit Entfernungsdämpfung.
+  (`ChaseCamera`) und einen harten Knall; Treffer, Fehlschüsse und Abschüsse klingen
+  verschieden.
 - **Drohnen** (`Assets/Scripts/Combat/PracticeTarget.cs`, `DroneBrain.cs`): 12 Drohnen mit
   100 LP (22 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens zwei
   gleichzeitig, kurze Feuerstöße mit Vorhalt) und schlagen nach einem Treffer Haken. Wer
@@ -166,10 +166,12 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
   bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
   dunkelt nur den Bildrand ab.
-- **Sound** (`Assets/Scripts/Audio/`): CC0-Aufnahmen aus `Assets/Audio` (Herkunft in `CREDITS.md`),
-  ergänzt um berechnete Klänge. `JetEngineAudio` mischt drei Triebwerksaufnahmen nach träger Drehzahl,
-  `AirflowAudio` Luftstrom und Rütteln, `FlybyAudio` nahe Drohnen mit Doppler, `WarningAudio` die
-  Bodenwarnung, `JetAudio` Kanone, Treffer und Raketen, `ExplosionAudio` Explosionen
+- **Sound** (`Assets/Scripts/Audio/`): CC0-Aufnahmen, geschichtet und mit berechnetem Bass ergänzt
+  (Herkunft: `docs/AUDIO_LIZENZEN.md`). `JetAudio` Kanone, Treffer, Raketenstart; `MissileAudio` das
+  Fauchen fliegender Raketen; `ExplosionAudio` Explosionen mit eigener Mischung für nah, mittel und fern;
+  `EnvironmentEcho` misst mit wenigen Strahlen die Umgebung und lässt Stadt oder Berge antworten;
+  `JetEngineAudio`, `AirflowAudio`, `FlybyAudio`, `WarningAudio` wie bisher. `MasterOutput` begrenzt die
+  Summe und macht das Hören nach nahen Explosionen kurz dumpf.
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): Tempo- und Höhenskala neben dem Fadenkreuz,
   Kompassband oben, künstlicher Horizont mit Nicklinien, Rohrhitze unter dem Fadenkreuz,
   Rumpf/Schub/G unten links, Radar (3 km) unten rechts. Angreifer sind rot und größer
@@ -210,7 +212,7 @@ Assets/
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
     Core/     HealthPool (Lebenspunkte)
-    Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche
+    Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche, Echo, Begrenzer
     Flight/   JetInputReader, JetFlightModel, FlightEnvelope, PathLoad, JetRespawn, JetVisual, JetSpeedFx, JetVapour, JetControlSurfaces
     Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx, Explosions/
     Cameras/  ChaseCamera, BlastShake, BlastFeedback
@@ -256,11 +258,13 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, Standard 0 = aus),
   `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0 = aus),
   `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
-- **JetAudio**: `Master Volume` sowie Lautstärken für Kanone, Treffer und Raketen
+- **JetAudio**: `Master Volume`, `Gun Volume`, `Gun Tail Volume`, `Hit/Miss/Kill Volume`, `Missile Volume`
+- **EnvironmentEcho**: `City Volume`, `Hill Volume`. **MissileAudio**: `Volume`
+- **MasterOutput** (an der Kamera): `Drive` (dichter und lauter), `Ceiling` (höchster Pegel), `Dull Hearing` (0 = aus)
 - **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
   `Smoke Life`, `Drops`, `Burn Seconds`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
   **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
-- **ExplosionDirector**: `Max Fires`. **ExplosionAudio**: `Volume`, `Duck Seconds`.
+- **ExplosionDirector**: `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne).
 - **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Gamepad Rumble`
 - **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
 - **AirflowAudio**: `Rush Volume`, `Buffet Volume`, `Brake Volume`
@@ -291,5 +295,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – umgesetzt
 20. Flugphysik: Kurvenrate nach Tempo, ehrliche G-Last, Strömungsabriss, Dampf. – umgesetzt (v0.22)
 21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
+22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

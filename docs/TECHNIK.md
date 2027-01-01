@@ -18,7 +18,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx` (Mündungsfeuer, Einschläge).
 - **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die zwölf Partikelsysteme, `BlastLights` und `GroundFires` haben feste Plätze. Regeln ohne Darstellung: `BlastRules`, `KillSequence`, `BurnSlots`.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
-- **Cameras, UI, Audio:** Darstellung.
+- **Cameras, UI:** Darstellung.
+- **Audio:** `AudioBank` enthält alle Dateien, `SoundMix` die Lautstärken der Gruppen, `VoicePool` die Tonquellen für Einzelgeräusche. `MasterOutput` sitzt am Hörer und begrenzt die Summe. Regeln ohne Darstellung: `EchoRules`, `BlastDuck`, `PeakLimiter`, `MixRules`, dazu `BlastRules` für Explosionen.
 - **Editor:** erzeugt Welt, Materialien, Prefabs und Szene aus Code.
 
 ## Wichtig zu wissen
@@ -29,6 +30,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - Tonquellen, die bewegt werden, dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
 - Explosionen legen während des Spiels keine Objekte an. Mehr Partikel heißt: Obergrenze in `FxLayerSpec` prüfen.
 - Das Bildschirmfoto-Modul von Unity ist nicht installiert. Bilder im Spiel gehen über `ReadPixels`.
+- Es gibt keinen Audio Mixer: Unity bietet keine offene Schnittstelle, um ihn per Code anzulegen.
+- `MasterOutput.OnAudioFilterRead` läuft auf dem Audio-Thread: keine Unity-Aufrufe, keine neuen Objekte.
 - Doppler und Entfernung rechnet unser Code (`Doppler`, `SoundMix`), nicht Unity.
 
 ## Regeln
