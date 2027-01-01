@@ -157,11 +157,15 @@ Shader "JetWars/Terrain"
                 float3 albedo = lerp(painted, _RockColor.rgb, max(cliff * 0.85, stone * 0.8) * (1.0 - snow));
                 albedo *= lerp(1.0, clamp(detail, 0.25, 2.4), strength);
 
+                // Banks: wet, dark soil just above the water (-1.2 m), silt below it.
+                float wet = (1.0 - smoothstep(-0.95, -0.12, p.y + (detail.g - 1.0) * 0.18)) * step(_Scale, 2.0);
+                albedo = lerp(albedo, float3(0.085, 0.070, 0.048) * clamp(detail, 0.5, 1.6), wet * 0.85);
+
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = saturate(albedo);
                 surface.alpha = 1.0;
                 surface.occlusion = 1.0;
-                surface.smoothness = lerp(0.06, 0.22, max(cliff * 0.6, snow));
+                surface.smoothness = lerp(lerp(0.06, 0.22, max(cliff * 0.6, snow)), 0.55, wet);
                 surface.normalTS = half3(0, 0, 1);
 
                 InputData data;

@@ -312,6 +312,9 @@ namespace JetWars.EditorTools
             water.SetTexture("_WaveMap", painted.GetTexture("_BumpMap"));
             return water;
         }
+            // Material colours are gamma values; Unity converts them, so these look brighter than they render.
+            water.SetColor("_Deep", new Color(0.11f, 0.22f, 0.25f));
+            water.SetColor("_Shallow", new Color(0.25f, 0.32f, 0.29f));
 
         private static Material[] CreateJetMaterials()
         {

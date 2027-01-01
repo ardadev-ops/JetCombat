@@ -5,8 +5,8 @@ Shader "JetWars/Water"
     Properties
     {
         _WaveMap ("Waves (normal map)", 2D) = "bump" {}
-        _Deep ("Deep water", Color) = (0.010, 0.045, 0.060, 1)
-        _Shallow ("Silty water", Color) = (0.050, 0.110, 0.095, 1)
+        _Deep ("Deep water", Color) = (0.11, 0.22, 0.25, 1)
+        _Shallow ("Silty water", Color) = (0.25, 0.32, 0.29, 1)
     }
     SubShader
     {
@@ -66,7 +66,7 @@ Shader "JetWars/Water"
                              + Slope(p / 310.0 + time * float2(0.006, -0.004)) * 1.2;
                 // Gusts ruffle some areas and leave others glassy.
                 float gust = JW_WEATHER(p / 2600.0 + time * 0.0006).g;
-                float rough = lerp(0.05, 0.16, gust);
+                float rough = lerp(0.08, 0.24, gust);
                 // Waves too small to see still spread the reflection.
                 float flatten = 1.0 / (1.0 + distance / 1800.0);
                 float3 normal = normalize(float3(-slope.x * rough * flatten, 1.0, -slope.y * rough * flatten));
