@@ -35,7 +35,7 @@ namespace JetWars.Tests
                 Assert.LessOrEqual(_director.FireCount, 8);
             }
             Assert.AreEqual(objects, _director.ObjectCount);
-            for (int i = 0; i < 70; i++) _director.Step(1f);
+            for (int i = 0; i < 130; i++) _director.Step(1f); // a wreck now burns for two minutes
             Assert.AreEqual(0, _director.FireCount);
         }
 
