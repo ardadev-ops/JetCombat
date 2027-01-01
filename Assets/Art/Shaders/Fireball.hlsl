@@ -37,14 +37,15 @@ float2 JwFireSurface(float3 p, JwFire fire)
     return float2(height + (grain - 0.6) * 0.07, bulge * 0.68 + grain * 0.32);
 }
 
-/// Colour of glowing soot: dark red, orange, yellow, nearly white.
+/// Colour of glowing soot: black, dark red, orange, yellow, white. The steps are narrow and far
+/// apart, and the tone curve squeezes bright values together, so every colour needs its own room.
 float3 JwFireColor(float heat)
 {
-    float h = saturate(heat);
-    return float3(0.50, 0.028, 0.0) * smoothstep(0.03, 0.42, h)
-        + float3(2.6, 0.46, 0.0) * smoothstep(0.30, 0.74, h)
-        + float3(4.6, 1.9, 0.0) * smoothstep(0.66, 1.05, heat)
-        + float3(7.0, 7.0, 4.5) * smoothstep(1.08, 1.6, heat);
+    return float3(0.16, 0.003, 0.0) * smoothstep(0.02, 0.30, heat)
+        + float3(0.62, 0.045, 0.0) * smoothstep(0.22, 0.60, heat)
+        + float3(1.05, 0.36, 0.0) * smoothstep(0.52, 0.95, heat)
+        + float3(1.7, 1.75, 0.0) * smoothstep(0.90, 1.35, heat)
+        + float3(6.0, 6.5, 4.5) * smoothstep(1.35, 1.95, heat);
 }
 
 struct JwFireHit
@@ -91,10 +92,22 @@ JwFireHit JwFireTrace(float3 origin, float3 dir, float jitter, float blur, JwFir
     return hit;
 }
 
-/// Glow of the surface. Bulges come from inside and are hot, creases have cooled to soot.
-float JwFireHeat(float2 surface, float edge, JwFire fire)
+/// Glow of the surface at a point. Bulges come from inside and are hot, creases have cooled to soot,
+/// and the rim is cooler than the middle. Two finer layers of cells, seen only in the colour, break
+/// up every even patch down to a few metres. Returns the heat and those cells (0 = crease, 1 = top).
+float2 JwFireHeat(float3 p, float2 surface, float edge, JwFire fire)
 {
-    return fire.heat + (surface.y - 0.62) * 2.1 - edge * 0.25;
+    float3 q = p * 0.6 - float3(0.0, fire.seconds * 0.09, 0.0) + fire.seed;
+    float3 mid = JwFireHeads(JW_NOISE3(q * 3.1).gba);
+    float3 tiny = JwFireHeads(JW_NOISE3(q * 7.3 + mid * 0.02).gba);
+    float cells = mid.x * 0.45 + mid.y * 0.25 + tiny.x * 0.30;
+    return float2(fire.heat + (surface.y - 0.64) * 2.7 + (cells - 0.66) * 2.0 - edge * edge * 0.9, cells);
+}
+
+/// Light and dark of the soot: the fine cells catch the light or lie in shadow.
+float JwFireSoot(float2 surface, float cells)
+{
+    return 0.15 + 2.1 * saturate(surface.y) * cells * cells;
 }
 
 /// How much sun gets to a point of the soot: one look at the surface a little further towards it.

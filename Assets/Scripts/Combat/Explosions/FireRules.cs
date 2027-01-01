@@ -15,10 +15,10 @@ namespace JetWars.Combat
             return BurstShare + (1f - BurstShare) * (1f - (1f - swell) * (1f - swell));
         }
 
-        /// <summary>1.7 = blinding white, 1 = yellow, 0.5 = orange, below 0 = soot.</summary>
+        /// <summary>1.5 = white core, 1.2 = yellow, 0.8 = orange, 0.4 = dark red, below 0 = soot.</summary>
         public static float Heat(float share)
         {
-            return Mathf.Lerp(1.65f, -0.2f, Mathf.Pow(Mathf.Clamp01(share), 0.72f));
+            return Mathf.Lerp(1.45f, -0.15f, Mathf.Pow(Mathf.Clamp01(share), 0.8f));
         }
 
         /// <summary>Height of the climbing head of a smoke tower, fast at first.</summary>

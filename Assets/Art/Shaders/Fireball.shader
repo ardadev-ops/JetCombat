@@ -80,9 +80,9 @@ Shader "JetWars/Fireball"
 
                 float3 p = origin + dir * hit.at;
                 float3 up = normalize(p);
-                float heat = JwFireHeat(hit.surface, 1.0 - abs(dot(up, dir)), fire);
+                float2 heat = JwFireHeat(p, hit.surface, 1.0 - abs(dot(up, dir)), fire);
                 float3 light = _JwSunColor * JwFireSun(p, _JwSunDir, fire) + _JwZenith * (0.6 + 0.4 * up.y) + _JwHorizon * 0.2;
-                float3 color = _Soot.rgb * light * (0.5 + hit.surface.y) + JwFireColor(heat) * _Glow;
+                float3 color = _Soot.rgb * light * JwFireSoot(hit.surface, heat.y) + JwFireColor(heat.x) * _Glow;
                 float3 clear = JwTransmittance(_WorldSpaceCameraPos.y, dir, metres);
                 color = color * clear + JwInscatter(dir) * (1.0 - clear);
                 return half4(color * alpha, alpha);
