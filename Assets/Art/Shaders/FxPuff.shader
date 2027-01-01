@@ -1,0 +1,142 @@
+// Fire and smoke from flipbooks: red = brightness of the smoke, green = heat, alpha = cover.
+// The sun lights one side, the sky the top, nearby blasts glow from within, and distance fades it
+// into the same haze as the landscape. Needs the vertex streams set up by FxLayers.
+Shader "JetWars/FxPuff"
+{
+    Properties
+    {
+        _MainTex ("Flipbook", 2D) = "white" {}
+        _Tiles ("Frames (x, y)", Vector) = (8, 8, 0, 0)
+        _Fire ("Brightness of the fire", Float) = 9
+        _Erode ("Tearing apart with age", Range(0, 1)) = 0.5
+        _MaxCover ("Largest share of the picture height", Float) = 1.1
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent" }
+        Pass
+        {
+            Blend One OneMinusSrcAlpha
+            ZWrite Off
+            Cull Off
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+
+            TEXTURE3D(_JwNoise);
+            TEXTURE2D(_JwWeather);
+            #define JW_NOISE3(p) SAMPLE_TEXTURE3D_LOD(_JwNoise, sampler_LinearRepeat, (p), 0)
+            #define JW_WEATHER(p) SAMPLE_TEXTURE2D_LOD(_JwWeather, sampler_LinearRepeat, (p), 0)
+            #include "Atmosphere.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _MainTex_ST;
+                float4 _Tiles;
+                float _Fire;
+                float _Erode;
+                float _MaxCover;
+            CBUFFER_END
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+            float4 _JwBlasts[6]; // position, strength
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                half4 color : COLOR;
+                float4 uv : TEXCOORD0;    // this frame, next frame
+                float4 data : TEXCOORD1;  // blend, age, centre xy
+                float2 more : TEXCOORD2;  // centre z, size
+            };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                half4 color : COLOR;
+                float4 uv : TEXCOORD0;
+                float4 shape : TEXCOORD1;  // side in view space, blend, age
+                float2 fade : TEXCOORD2;   // size, fade near the lens
+                float3 glow : TEXCOORD3;
+                float3 clear : TEXCOORD4;
+                float3 haze : TEXCOORD5;
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                float3 world = TransformObjectToWorld(input.positionOS.xyz);
+                float3 centre = TransformObjectToWorld(float3(input.data.zw, input.more.x));
+                float size = max(input.more.y, 0.01);
+                output.positionCS = TransformWorldToHClip(world);
+                output.color = input.color;
+                output.uv = input.uv;
+
+                float2 side = mul((float3x3)UNITY_MATRIX_V, world - centre).xy / size * 2.0;
+                output.shape = float4(side, input.data.xy);
+
+                // Something this large in the picture is right in front of the lens: let it dissolve.
+                float depth = max(output.positionCS.w, 0.1);
+                float cover = size * abs(UNITY_MATRIX_P._m11) * 0.5 / depth;
+                output.fade.x = size;
+                output.fade.y = (1.0 - smoothstep(_MaxCover * 0.55, _MaxCover * 1.5, cover)) * saturate((depth - 2.0) / 5.0);
+
+                output.glow = 0.0;
+                for (int i = 0; i < 6; i++)
+                {
+                    float3 to = _JwBlasts[i].xyz - world;
+                    output.glow += float3(1.0, 0.42, 0.12) * (_JwBlasts[i].w / (1.0 + dot(to, to) * 0.0011));
+                }
+
+                float3 ray = world - _WorldSpaceCameraPos;
+                float distance = max(length(ray), 0.001);
+                float3 dir = ray / distance;
+                output.clear = JwTransmittance(_WorldSpaceCameraPos.y, dir, distance);
+                output.haze = JwInscatter(dir) * (1.0 - output.clear);
+                return output;
+            }
+
+            // Glowing soot: white-hot over yellow and orange to dark red.
+            float3 Glow(float heat)
+            {
+                return float3(1.0, 0.50, 0.17) * heat * heat * 0.55 + float3(1.0, 0.86, 0.62) * pow(heat, 6.0);
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                float age = input.shape.w;
+                float4 puff = lerp(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.xy),
+                    SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.zw), input.shape.z);
+                // Old smoke tears into shreds from its thin parts instead of fading evenly.
+                float torn = age * age * _Erode * 0.8;
+                float cover = saturate((puff.a - torn) / (1.0 - torn));
+                float alpha = cover * input.color.a * input.fade.y;
+                float scene = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS)), _ZBufferParams);
+                alpha *= saturate((scene - input.positionCS.w) / (input.fade.x * 0.18 + 0.5));
+                clip(alpha - 0.003);
+
+                float2 side = input.shape.xy;
+                float3 normal = mul((float3x3)UNITY_MATRIX_I_V, float3(side, sqrt(saturate(1.0 - dot(side, side)))));
+                float facing = saturate(dot(normal, _JwSunDir) * 0.62 + 0.38);
+                // One look towards the sun: much smoke in the way means shadow.
+                // The sprite is turned at random, so bring the sun's direction into its own frame first.
+                float2 across = ddx(input.uv.xy * _Tiles.xy), moved = ddx(side);
+                float2 turn = float2(dot(across, moved), across.x * moved.y - across.y * moved.x);
+                turn /= max(length(turn), 0.0000001);
+                float2 sun = mul((float3x3)UNITY_MATRIX_V, _JwSunDir).xy;
+                sun = float2(turn.x * sun.x + turn.y * sun.y, turn.x * sun.y - turn.y * sun.x);
+                float between = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.xy + sun * 0.16 / _Tiles.xy).a;
+                float through = exp(-between * 1.5) * 0.8 + 0.2;
+                float detail = 0.45 + puff.r * 1.1;
+                float3 light = _JwSunColor * (facing * facing * through * 1.15)
+                    + _JwZenith * (0.65 + 0.45 * normal.y) + _JwHorizon * 0.35
+                    + input.glow * (0.35 + 0.65 * (1.0 - facing));
+
+                float3 color = input.color.rgb * light * detail + Glow(puff.g) * _Fire;
+                color = color * input.clear + input.haze;
+                return half4(color * alpha, alpha);
+            }
+            ENDHLSL
+        }
+    }
+}

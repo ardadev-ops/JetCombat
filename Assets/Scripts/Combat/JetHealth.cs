@@ -13,6 +13,8 @@ namespace JetWars.Combat
     /// </summary>
     public sealed class JetHealth : MonoBehaviour
     {
+        [Tooltip("Set in the scene by the builder; the prefab cannot point into the scene.")]
+        [SerializeField] private ExplosionDirector explosions;
         [SerializeField] private JetFlightModel flight;
         [SerializeField] private JetRespawn respawn;
         [SerializeField] private JetGun gun;
@@ -132,8 +134,13 @@ namespace JetWars.Combat
             _health.Kill();
             _respawnAt = Time.time + respawnDelay;
 
-            if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(transform.position, 1f);
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(transform.position);
+            if (explosions != null)
+            {
+                explosions.ExplodeInAir(ExplosionKind.PlayerJet, transform.position, _rb.linearVelocity * 0.3f);
+                // Flown into a hillside: the crash site burns too.
+                if (Physics.Raycast(transform.position + Vector3.up * 25f, Vector3.down, out RaycastHit ground, 50f, ~0, QueryTriggerInteraction.Ignore)
+                    && !ground.collider.transform.IsChildOf(transform)) explosions.ExplodeOnSurface(ground, true);
+            }
 
             SetJetActive(false);
             _rb.linearVelocity = Vector3.zero;

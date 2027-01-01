@@ -11,6 +11,10 @@ namespace JetWars.Audio
         public static AudioClip Gunshot() => Create("SFX_Cannon", BuildGunshot(SampleRate));
         public static AudioClip Rocket() => Create("SFX_Rocket", BuildRocket(SampleRate));
         public static AudioClip Impact() => Create("SFX_Impact", BuildImpact(SampleRate));
+        /// <summary>Pressure of an explosion: a falling deep tone with enough overtones for small speakers.</summary>
+        public static AudioClip BlastPunch() => Create("SFX_BlastPunch", BuildPunch(SampleRate));
+        /// <summary>Stones and sheet metal raining down.</summary>
+        public static AudioClip Rubble() => Create("SFX_Rubble", BuildRubble(SampleRate));
         public static AudioClip Airbrake() => Create("SFX_Airbrake", BuildAirbrakeLoop(SampleRate));
         public static AudioClip Buffet() => Create("SFX_Buffet", BuildNoiseLoop(SampleRate, 606, 0.08f, 4f));
         public static AudioClip SeekerTone() => Create("SFX_Seeker", BuildTone(0.07f, 1150f, 1150f, 0f));
@@ -83,6 +87,48 @@ namespace JetWars.Audio
                 float envelope = (1f - Mathf.Exp(-60f * t)) * Mathf.Exp(-1.5f * t) * Mathf.Clamp01((2.2f - t) * 4f);
                 data[i] = Mathf.Clamp((body * (0.8f + crackle * 0.7f) + low * 2.6f) * envelope, -1f, 1f);
             }
+            return data;
+        }
+
+        private static float[] BuildPunch(int sampleRate)
+        {
+            float[] data = new float[Mathf.RoundToInt(1.3f * sampleRate)];
+            System.Random rng = new System.Random(707);
+            float phase = 0f, low = 0f, lower = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = i / (float)sampleRate;
+                phase += 2f * Mathf.PI * (38f + 85f * Mathf.Exp(-9f * t)) / sampleRate;
+                low = Mathf.Lerp(low, (float)(rng.NextDouble() * 2f - 1f), 0.09f);
+                lower = Mathf.Lerp(lower, low, 0.03f);
+                float tone = Mathf.Sin(phase) + 0.45f * Mathf.Sin(phase * 2f) + 0.25f * Mathf.Sin(phase * 3f);
+                float body = tone * Mathf.Exp(-4.2f * t) + (low - lower) * 5f * Mathf.Exp(-6f * t);
+                float edge = (1f - Mathf.Exp(-900f * t)) * Mathf.Clamp01((1.3f - t) * 6f);
+                data[i] = (float)Math.Tanh(body * 1.5f) * edge * 0.9f;
+            }
+            return data;
+        }
+
+        private static float[] BuildRubble(int sampleRate)
+        {
+            float[] data = new float[Mathf.RoundToInt(3f * sampleRate)];
+            System.Random rng = new System.Random(808);
+            // Single impacts, dense at first and then thinning out; each rings briefly at its own pitch.
+            for (int n = 0; n < 150; n++)
+            {
+                double u = rng.NextDouble();
+                int start = (int)((0.05 + 2.5 * u * u) * sampleRate);
+                float pitch = 260f + 2400f * (float)Math.Pow(rng.NextDouble(), 2.0), decay = 26f + 90f * (float)rng.NextDouble();
+                float loud = 0.08f + 0.5f * (float)Math.Pow(rng.NextDouble(), 4.0), grit = 0f;
+                int length = Math.Min(data.Length - start, sampleRate / 6);
+                for (int i = 0; i < length; i++)
+                {
+                    float t = i / (float)sampleRate;
+                    grit = Mathf.Lerp(grit, (float)(rng.NextDouble() * 2f - 1f), 0.5f);
+                    data[start + i] += (Mathf.Sin(2f * Mathf.PI * pitch * t) * 0.45f + grit) * Mathf.Exp(-decay * t) * loud * (1f - Mathf.Exp(-4000f * t));
+                }
+            }
+            for (int i = 0; i < data.Length; i++) data[i] = (float)Math.Tanh(data[i] * 1.3f) * Mathf.Clamp01((data.Length - i) / (0.2f * sampleRate));
             return data;
         }
 

@@ -76,6 +76,7 @@ namespace JetWars.Cameras
         private float _recoilImpulse;
         private float _lastSpeed;
         private float _lag;
+        private readonly BlastShake _blast = new BlastShake();
 
         public Transform Target => target;
         /// <summary>How far the settled camera looks below the jet's nose direction (degrees).</summary>
@@ -108,6 +109,12 @@ namespace JetWars.Cameras
             _recoil = Mathf.Min(recoilMax, _recoil + Mathf.Max(0f, strength));
         }
 
+        /// <summary>A close explosion, 0..1. Moves and rolls the picture, never the direction of view.</summary>
+        public void AddBlast(float shock, Vector3 away)
+        {
+            _blast.Add(shock, away);
+        }
+
         /// <summary>Jump straight to the ideal camera pose (after spawn/respawn).</summary>
         public void SnapToTarget()
         {
@@ -116,6 +123,7 @@ namespace JetWars.Cameras
             _recoil = 0f;
             _recoilImpulse = 0f;
             _lag = 0f;
+            _blast.Clear();
             _lastSpeed = targetBody != null ? targetBody.linearVelocity.magnitude : 0f;
 
             _smoothedOffset = IdealOffset();
@@ -172,10 +180,11 @@ namespace JetWars.Cameras
             float shake = gunVibration * Mathf.Clamp01(_recoil);
             if (_flight != null && _flight.AfterburnerActive) shake += burnerVibration;
             if (_flight != null) shake += buffetVibration * _flight.Buffet;
+            _blast.Step(dt);
             float shakeTime = Time.time * 38f;
             Vector3 vibration = target.right * ((Mathf.PerlinNoise(shakeTime, 3.1f) - 0.5f) * 2f * shake)
                 + target.up * ((Mathf.PerlinNoise(7.7f, shakeTime) - 0.5f) * 2f * shake);
-            transform.position = smoothedPosition + recoilOffset + vibration - target.forward * AccelerationLag(dt);
+            transform.position = smoothedPosition + recoilOffset + vibration + _blast.Offset - target.forward * AccelerationLag(dt);
 
             Vector3 lookAt = target.position + target.forward * lookAhead;
             Vector3 up = Vector3.Slerp(Vector3.up, target.up, rollFollow);
@@ -186,7 +195,7 @@ namespace JetWars.Cameras
             // Recoil sits on top of the smoothed pose. Feeding it back would add it up every frame
             // and push the view away from the target during sustained fire.
             _smoothedRotation = Quaternion.Slerp(_smoothedRotation, desiredRotation, rotationBlend);
-            transform.rotation = _smoothedRotation * recoilRotation;
+            transform.rotation = _smoothedRotation * recoilRotation * Quaternion.Euler(0f, 0f, _blast.Roll);
 
             float speed = targetBody != null ? targetBody.linearVelocity.magnitude : 0f;
             float speedFov = Mathf.Clamp(speed, 0f, maxSpeedForFov) * fovPerSpeed;

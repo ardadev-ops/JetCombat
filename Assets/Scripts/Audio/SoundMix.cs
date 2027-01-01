@@ -12,6 +12,9 @@ namespace JetWars.Audio
         /// <summary>Factor for engine, airflow and other background sounds.</summary>
         public static float Background { get; private set; } = 1f;
 
+        /// <summary>Factor for the own cannon: it steps back less, so the player still hears it fire.</summary>
+        public static float Weapons { get; private set; } = 1f;
+
         private static float _blastUntil;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -19,6 +22,7 @@ namespace JetWars.Audio
         {
             Master = 1f;
             Background = 1f;
+            Weapons = 1f;
             _blastUntil = 0f;
         }
 
@@ -30,8 +34,10 @@ namespace JetWars.Audio
 
         public static void Step(bool cannonFiring, float dt)
         {
-            float target = Time.time < _blastUntil ? 0.45f : cannonFiring ? 0.5f : 1f;
-            Background = Mathf.MoveTowards(Background, target, dt * (target < Background ? 6f : 1.5f));
+            float target = Time.time < _blastUntil ? 0.3f : cannonFiring ? 0.5f : 1f;
+            Background = Mathf.MoveTowards(Background, target, dt * (target < Background ? 9f : 1.5f));
+            float weapons = Time.time < _blastUntil ? 0.65f : 1f;
+            Weapons = Mathf.MoveTowards(Weapons, weapons, dt * (weapons < Weapons ? 9f : 2f));
         }
 
         /// <summary>A looping source without any distance effect of its own; the caller sets volume and pitch.</summary>

@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Pooled particle effects for bullet impacts and drone explosions (fireball, sparks, smoke).
+    /// Pooled particle effects for muzzle flashes and bullet impacts. Explosions: <see cref="ExplosionDirector"/>.
     /// The particle systems and their materials are created at runtime, so the scene only needs
     /// one empty GameObject with this component on it.
     /// </summary>
@@ -22,14 +22,8 @@ namespace JetWars.Combat
         [SerializeField] private Shader smokeShader;
 
         private ParticleSystem _fire;
-        private ParticleSystem _shock;
-        private ParticleSystem _debris;
-        private Material _shockMaterial;
-        private Texture2D _shockTexture;
-        private Material _trailMaterial;
         private ParticleSystem _sparks;
         private ParticleSystem _smoke;
-        private ParticleSystem _exhaust;
         private float _flashScale = 0.9f;
         private float _flashRoll;
         private Material _fireMaterial;
@@ -65,8 +59,6 @@ namespace JetWars.Combat
             // 0.5 alpha because the legacy particle shader doubles the tint (2 * tint * vertex).
             _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), _puffTexture);
             if (smokeShader != null && _smokeMaterial != null) _smokeMaterial.shader = smokeShader;
-            _shockTexture = CreateRingTexture(128);
-            _shockMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(0.55f, 0.5f, 0.45f, 0.5f), _shockTexture);
             _flashMaterial = CreateFlashMaterial();
             BuildMuzzleFlash();
 
@@ -87,20 +79,6 @@ namespace JetWars.Combat
                 new GradientKey(Color.white, 0f),
                 new GradientKey(new Color(0.8f, 0.78f, 0.75f), 1f),
             }, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.3f)));
-            _shock = CreateSystem("Shockwave", _shockMaterial, 0f, new GradientKey[]
-            {
-                new GradientKey(Color.white, 0f),
-                new GradientKey(new Color(1f, 0.85f, 0.7f), 1f),
-            }, new AnimationCurve(new Keyframe(0f, 0.08f, 0f, 3f), new Keyframe(1f, 1f, 0.3f, 0f)));
-            BuildDebris();
-            // Rocket smoke starts as a thin jet and keeps billowing out.
-            _exhaust = CreateSystem("RocketSmoke", _smokeMaterial, 0f, new GradientKey[]
-            {
-                new GradientKey(Color.white, 0f),
-                new GradientKey(new Color(0.86f, 0.88f, 0.92f), 1f),
-            }, new AnimationCurve(new Keyframe(0f, 0.18f), new Keyframe(0.15f, 0.5f), new Keyframe(1f, 1f)));
-            ParticleSystem.MainModule exhaustMain = _exhaust.main;
-            exhaustMain.maxParticles = 2500;
         }
 
         private void OnDestroy()
@@ -110,9 +88,6 @@ namespace JetWars.Combat
             DestroyRuntimeMaterial(_sparkMaterial);
             DestroyRuntimeMaterial(_smokeMaterial);
             DestroyRuntimeMaterial(_flashMaterial);
-            DestroyRuntimeMaterial(_shockMaterial);
-            DestroyRuntimeMaterial(_trailMaterial);
-            if (_shockTexture != null) Destroy(_shockTexture);
             if (_flashTexture != null) Destroy(_flashTexture);
             if (_puffTexture != null) Destroy(_puffTexture);
             if (_sparkTexture != null) Destroy(_sparkTexture);
@@ -177,86 +152,6 @@ namespace JetWars.Combat
             }
         }
 
-        /// <summary>Fireball, sparks and smoke for a destroyed drone.</summary>
-        public void PlayExplosion(Vector3 position, float scale)
-        {
-            if (_fire == null) return;
-
-            // White-hot instant, then the pressure wave, then fire, wreckage and smoke.
-            Emit(_fire, position, Vector3.zero, 26f * scale, 0.09f, Color.white);
-            Emit(_shock, position, Vector3.zero, 62f * scale, 0.38f, new Color(1f, 1f, 1f, 0.55f));
-            for (int i = 0; i < 9; i++)
-            {
-                Vector3 dir = Random.onUnitSphere;
-                dir.y = Mathf.Abs(dir.y) * 0.7f + 0.1f;
-                Emit(_debris, position + dir * 2f * scale, dir * Random.Range(18f, 48f) * scale, Random.Range(0.35f, 0.9f) * scale,
-                    Random.Range(1.4f, 2.6f), new Color(0.12f, 0.11f, 0.1f, 1f));
-            }
-
-            for (int i = 0; i < 18; i++)
-            {
-                Vector3 dir = Random.onUnitSphere;
-                dir.y = dir.y * 0.4f + 0.35f;
-                Emit(_fire, position + Random.insideUnitSphere * 2.2f * scale, dir * Random.Range(3f, 12f) * scale,
-                    Random.Range(4f, 9f) * scale, Random.Range(0.35f, 0.65f), new Color(1f, 0.85f, 0.65f, 1f));
-            }
-
-            if (_sparks != null)
-            {
-                for (int i = 0; i < 34; i++)
-                {
-                    Vector3 dir = Random.onUnitSphere;
-                    Emit(_sparks, position + dir * 2f * scale, dir * Random.Range(22f, 75f) * scale,
-                        Random.Range(0.25f, 0.55f) * scale, Random.Range(0.35f, 0.95f), new Color(1f, 0.85f, 0.6f, 1f));
-                }
-            }
-
-            if (_smoke != null)
-            {
-                for (int i = 0; i < 12; i++)
-                {
-                    Vector3 dir = Random.insideUnitSphere;
-                    Vector3 velocity = dir * Random.Range(2f, 9f) * scale + Vector3.up * Random.Range(1f, 4f);
-                    Emit(_smoke, position + dir * 2f * scale, velocity, Random.Range(6f, 11f) * scale,
-                        Random.Range(0.9f, 1.6f), new Color(0.2f, 0.19f, 0.18f, 0.55f));
-                }
-                // A dark cloud stays behind for a few seconds and marks where the drone went down.
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 dir = Random.insideUnitSphere;
-                    Emit(_smoke, position + dir * 5f * scale, dir * 3f + Vector3.up * 2.5f, Random.Range(11f, 19f) * scale,
-                        Random.Range(3f, 5.5f), new Color(0.13f, 0.125f, 0.12f, 0.5f));
-                }
-            }
-        }
-
-        /// <summary>One puff of fire and black smoke behind a falling wreck.</summary>
-        public void PlayWreckSmoke(Vector3 position, Vector3 velocity)
-        {
-            if (_fire == null || _smoke == null) return;
-            Emit(_fire, position, velocity * 0.7f + Random.insideUnitSphere * 3f, Random.Range(3f, 5.5f), Random.Range(0.2f, 0.4f), new Color(1f, 0.8f, 0.55f, 1f));
-            Emit(_smoke, position, velocity * 0.12f + Random.insideUnitSphere * 2f, Random.Range(5f, 9f), Random.Range(2.2f, 3.6f), new Color(0.1f, 0.095f, 0.09f, 0.6f));
-        }
-
-        /// <summary>Rocket smoke along a missile's path, evenly spaced at every speed and frame rate.</summary>
-        public void PlayMissileSmoke(Vector3 from, Vector3 to, ref float carry)
-        {
-            const float spacing = 6f;
-            if (_exhaust == null) return;
-            Vector3 path = to - from;
-            float length = path.magnitude;
-            if (length < 0.001f) return;
-            Vector3 direction = path / length;
-            float at = spacing - carry;
-            for (; at <= length; at += spacing)
-            {
-                // Pushed back by the motor, then left hanging and drifting apart.
-                Emit(_exhaust, from + direction * at + Random.insideUnitSphere * 0.4f, direction * -4f + Random.insideUnitSphere * 1.6f + Vector3.up * 0.4f,
-                    Random.Range(6f, 10f), Random.Range(3.2f, 5.5f), new Color(0.93f, 0.94f, 0.96f, 0.42f));
-            }
-            carry = length - (at - spacing);
-        }
-
         /// <summary>A round striking the ground or a building: a spray of dust and a few sparks.</summary>
         public void PlayGroundHit(Vector3 point, Vector3 normal)
         {
@@ -301,51 +196,6 @@ namespace JetWars.Combat
         }
 
         // ------------------------------------------------------------------ setup helpers
-
-        /// <summary>Tumbling fragments that fall and drag a line of smoke behind them.</summary>
-        private void BuildDebris()
-        {
-            _debris = CreateSystem("Debris", _sparkMaterial, 2f, new GradientKey[]
-            {
-                new GradientKey(new Color(1f, 0.7f, 0.35f), 0f),
-                new GradientKey(new Color(0.7f, 0.25f, 0.08f), 1f),
-            }, new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.5f)));
-            ParticleSystem.TrailModule trails = _debris.trails;
-            trails.enabled = true;
-            trails.mode = ParticleSystemTrailMode.PerParticle;
-            trails.lifetime = 0.35f;
-            trails.minVertexDistance = 1.2f;
-            trails.dieWithParticles = false;
-            trails.inheritParticleColor = false;
-            trails.sizeAffectsWidth = true;
-            trails.widthOverTrail = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(1f, 2.6f)));
-            trails.colorOverLifetime = new Color(0.16f, 0.15f, 0.14f, 0.6f);
-            Gradient fade = new Gradient();
-            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
-            trails.colorOverTrail = new ParticleSystem.MinMaxGradient(fade);
-            _trailMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), Texture2D.whiteTexture);
-            _debris.GetComponent<ParticleSystemRenderer>().trailMaterial = _trailMaterial;
-        }
-
-        /// <summary>Thin ring with a sharp outer and a soft inner edge.</summary>
-        private static Texture2D CreateRingTexture(int size)
-        {
-            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            Color[] pixels = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f, d = Mathf.Sqrt(dx * dx + dy * dy);
-                    float alpha = Mathf.SmoothStep(0f, 1f, (0.97f - d) / 0.05f) * Mathf.Exp(-(0.95f - d) * 11f);
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, d < 0.95f ? alpha : Mathf.Clamp01((0.97f - d) / 0.02f));
-                }
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return texture;
-        }
 
         private void BuildMuzzleFlash()
         {

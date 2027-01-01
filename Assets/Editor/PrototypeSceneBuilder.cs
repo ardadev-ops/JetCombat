@@ -118,11 +118,12 @@ namespace JetWars.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             ConfigureSceneLighting(palette);
             BuildEnvironment(palette);
-            BuildCombatFx(palette);
+            ExplosionDirector explosions = BuildCombatFx(palette);
             BuildPracticeTargets(palette);
             GameObject jet = InstantiateJet(jetPrefab);
             BuildCamera(jet);
             BuildHud(jet);
+            ExplosionSetup.ConnectScene(explosions, jet);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -2129,7 +2130,7 @@ namespace JetWars.EditorTools
 
         // ------------------------------------------------------------------ combat range
 
-        private static void BuildCombatFx(Palette palette)
+        private static ExplosionDirector BuildCombatFx(Palette palette)
         {
             GameObject fxGo = new GameObject("CombatFx");
             SetObjectReference(fxGo.AddComponent<CombatFx>(), "smokeShader", Shader.Find("JetWars/Smoke"));
@@ -2141,6 +2142,7 @@ namespace JetWars.EditorTools
             GameObject fireGo = new GameObject("EnemyFire");
             EnemyFire enemyFire = fireGo.AddComponent<EnemyFire>();
             SetObjectReference(enemyFire, "tracerMaterial", palette.EnemyTracer);
+            return ExplosionSetup.Build(LoadAudioBank(), CityMeshFactory.WaterHeight);
         }
 
         /// <summary>One asset with all recordings, so components share a single reference.</summary>

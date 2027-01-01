@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace JetWars.Combat
+{
+    /// <summary>Kinds of particles an explosion is made of, in drawing order from back to front.</summary>
+    public enum FxLayer
+    {
+        Shock,
+        Trail,
+        Column,
+        Smoke,
+        Dust,
+        Debris,
+        Flames,
+        FireA,
+        FireB,
+        Sparks,
+        Drops,
+        Flash,
+    }
+
+    /// <summary>Materials of the layers, filled by the scene builder.</summary>
+    [Serializable]
+    public struct FxMaterials
+    {
+        public Material shock, billow, flames, fireA, fireB, spark, flash, debris, smokeLine;
+    }
+
+    /// <summary>How the particles of one layer move and change. Everything else comes with each particle.</summary>
+    public struct FxLayerSpec
+    {
+        public int Max;
+        public float Gravity, Drag;
+        /// <summary>Speed the particle drifts at by the end of its life (wind and rising heat, m/s).</summary>
+        public Vector3 Drift;
+        public AnimationCurve Size, Alpha;
+        public int Tiles;
+        /// <summary>How often the flipbook runs through during the life of a particle.</summary>
+        public float Cycles;
+
+        private static AnimationCurve Curve(params float[] timeAndValue)
+        {
+            Keyframe[] keys = new Keyframe[timeAndValue.Length / 2];
+            for (int i = 0; i < keys.Length; i++) keys[i] = new Keyframe(timeAndValue[i * 2], timeAndValue[i * 2 + 1]);
+            return new AnimationCurve(keys);
+        }
+
+        public static FxLayerSpec For(FxLayer layer)
+        {
+            FxLayerSpec s = new FxLayerSpec { Max = 400, Tiles = 1, Size = Curve(0f, 1f, 1f, 1f), Alpha = Curve(0f, 1f, 1f, 0f) };
+            switch (layer)
+            {
+                case FxLayer.Shock:
+                    s.Max = 24; s.Size = Curve(0f, 0.08f, 0.35f, 0.62f, 1f, 1f);
+                    break;
+                case FxLayer.Trail: // grows from a jet to a solid white rope, then drifts apart
+                    s.Max = 2600; s.Drag = 1.5f; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
+                    s.Size = Curve(0f, 0.16f, 0.05f, 0.42f, 0.4f, 0.75f, 1f, 1.3f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
+                    break;
+                case FxLayer.Column:
+                    s.Max = 700; s.Drag = 0.3f; s.Drift = new Vector3(9f, 9f, 3.8f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Size = Curve(0f, 0.22f, 0.25f, 0.55f, 1f, 1.5f); s.Alpha = Curve(0f, 0f, 0.03f, 1f, 0.6f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.Smoke:
+                    s.Max = 500; s.Drag = 1.1f; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.05f, 1f, 1.7f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.Dust: // shoots up, stops, sinks back
+                    s.Max = 300; s.Gravity = 0.55f; s.Drag = 1.3f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
+                    s.Size = Curve(0f, 0.25f, 0.12f, 0.7f, 1f, 1.7f); s.Alpha = Curve(0f, 1f, 0.35f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.Debris:
+                    s.Max = 160; s.Gravity = 1.6f; s.Alpha = Curve(0f, 1f, 1f, 1f);
+                    break;
+                case FxLayer.Flames:
+                    s.Max = 260; s.Drift = new Vector3(2f, 5f, 0.8f); s.Tiles = 8; s.Cycles = 1f;
+                    s.Size = Curve(0f, 0.5f, 0.3f, 1f, 1f, 0.55f); s.Alpha = Curve(0f, 0f, 0.15f, 1f, 0.6f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.FireA:
+                case FxLayer.FireB: // the flipbook itself turns from fire to black smoke
+                    s.Max = 220; s.Drag = 2.2f; s.Drift = new Vector3(2f, 7f, 0.8f); s.Tiles = 5; s.Cycles = 1f;
+                    s.Size = Curve(0f, 0.75f, 0.1f, 1.15f, 1f, 1.5f); s.Alpha = Curve(0f, 1f, 0.8f, 1f, 1f, 0f);
+                    break;
+                case FxLayer.Sparks:
+                    s.Max = 700; s.Gravity = 0.6f; s.Drag = 1.1f; s.Size = Curve(0f, 1f, 1f, 0.3f); s.Alpha = Curve(0f, 1f, 0.6f, 0.8f, 1f, 0f);
+                    break;
+                case FxLayer.Drops: // burning pieces: fall slowly enough to be seen as rain
+                    s.Max = 500; s.Gravity = 1.1f; s.Drag = 0.35f; s.Size = Curve(0f, 1f, 1f, 0.45f); s.Alpha = Curve(0f, 1f, 0.75f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.Flash:
+                    s.Max = 60; s.Size = Curve(0f, 0.6f, 0.3f, 1f, 1f, 0.85f); s.Alpha = Curve(0f, 1f, 0.35f, 0.9f, 1f, 0f);
+                    break;
+            }
+            return s;
+        }
+    }
+
+    /// <summary>Creates one particle system per layer. All particles are emitted by hand, so nothing runs when nothing burns.</summary>
+    public sealed class FxLayers
+    {
+        private static readonly List<ParticleSystemVertexStream> PuffStreams = new List<ParticleSystemVertexStream>
+        {
+            ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.UV2,
+            ParticleSystemVertexStream.AnimBlend, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.Center, ParticleSystemVertexStream.SizeX,
+        };
+
+        private readonly ParticleSystem[] _systems;
+        private readonly Mesh _shard;
+
+        public FxLayers(Transform parent, in FxMaterials materials)
+        {
+            _shard = CreateShard();
+            _systems = new ParticleSystem[Enum.GetValues(typeof(FxLayer)).Length];
+            for (int i = 0; i < _systems.Length; i++) _systems[i] = Create(parent, (FxLayer)i, materials);
+        }
+
+        public int ParticleCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _systems.Length; i++) count += _systems[i].particleCount;
+                return count;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(_shard);
+            else UnityEngine.Object.DestroyImmediate(_shard);
+        }
+
+        /// <summary>Moves everything on by hand, for pictures outside Play mode.</summary>
+        public void Simulate(float dt)
+        {
+            for (int i = 0; i < _systems.Length; i++) _systems[i].Simulate(dt, false, false, false);
+        }
+
+        public void Emit(FxLayer layer, Vector3 position, Vector3 velocity, float size, float lifetime, Color color)
+        {
+            ParticleSystem.EmitParams particle = new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = velocity,
+                startSize = size,
+                startLifetime = lifetime,
+                startColor = color,
+            };
+            if (layer == FxLayer.Debris)
+            {
+                particle.rotation3D = new Vector3(UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(0f, 360f), 0f);
+                particle.angularVelocity3D = UnityEngine.Random.insideUnitSphere * 540f;
+            }
+            else if (layer != FxLayer.Sparks)
+            {
+                particle.rotation = UnityEngine.Random.Range(0f, 360f);
+            }
+            _systems[(int)layer].Emit(particle, 1);
+        }
+
+        private ParticleSystem Create(Transform parent, FxLayer layer, in FxMaterials materials)
+        {
+            FxLayerSpec spec = FxLayerSpec.For(layer);
+            GameObject go = new GameObject("Fx" + layer);
+            go.transform.SetParent(parent, false);
+            ParticleSystem system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule main = system.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = spec.Max;
+            main.startSpeed = 0f;
+            main.gravityModifier = spec.Gravity;
+            ParticleSystem.EmissionModule emission = system.emission;
+            emission.enabled = false;
+            ParticleSystem.ShapeModule shape = system.shape;
+            shape.enabled = false;
+
+            if (spec.Drag > 0f)
+            {
+                ParticleSystem.LimitVelocityOverLifetimeModule limit = system.limitVelocityOverLifetime;
+                limit.enabled = true;
+                limit.limit = 100000f;
+                limit.dampen = 0f;
+                limit.drag = spec.Drag;
+                limit.multiplyDragByParticleSize = false;
+                limit.multiplyDragByParticleVelocity = false;
+            }
+            if (spec.Drift != Vector3.zero)
+            {
+                // Hot smoke rises at once; the wind takes hold of it bit by bit.
+                ParticleSystem.VelocityOverLifetimeModule drift = system.velocityOverLifetime;
+                drift.enabled = true;
+                drift.space = ParticleSystemSimulationSpace.World;
+                drift.x = new ParticleSystem.MinMaxCurve(spec.Drift.x, AnimationCurve.Linear(0f, 0.1f, 1f, 1f));
+                drift.y = new ParticleSystem.MinMaxCurve(spec.Drift.y, AnimationCurve.Linear(0f, 1f, 1f, 0.35f));
+                drift.z = new ParticleSystem.MinMaxCurve(spec.Drift.z, AnimationCurve.Linear(0f, 0.1f, 1f, 1f));
+            }
+
+            ParticleSystem.SizeOverLifetimeModule size = system.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, spec.Size);
+            ParticleSystem.ColorOverLifetimeModule color = system.colorOverLifetime;
+            color.enabled = true;
+            color.color = new ParticleSystem.MinMaxGradient(ToGradient(spec.Alpha));
+
+            ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            // The shaders dissolve particles close to the lens, so large ones may be drawn as large.
+            renderer.maxParticleSize = 4f;
+            renderer.sortingOrder = (int)layer;
+            renderer.sharedMaterial = MaterialOf(layer, materials);
+
+            if (spec.Tiles > 1)
+            {
+                ParticleSystem.TextureSheetAnimationModule sheet = system.textureSheetAnimation;
+                sheet.enabled = true;
+                sheet.numTilesX = spec.Tiles;
+                sheet.numTilesY = spec.Tiles;
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0f, 1f, Mathf.Min(0.9999f, spec.Cycles)));
+                // Billowing smoke and flames start anywhere; a fireball always starts with the blast.
+                if (spec.Tiles == 8) sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, 0.9999f);
+                renderer.SetActiveVertexStreams(PuffStreams);
+                renderer.sortMode = ParticleSystemSortMode.Distance;
+            }
+            if (layer == FxLayer.Sparks)
+            {
+                renderer.renderMode = ParticleSystemRenderMode.Stretch;
+                renderer.velocityScale = 0.05f;
+                renderer.lengthScale = 1.5f;
+            }
+            else if (layer == FxLayer.Drops)
+            {
+                AddLines(system, renderer, 0.55f, 0.8f, new Color(1f, 0.45f, 0.12f, 0.8f), materials.spark);
+            }
+            else if (layer == FxLayer.Debris)
+            {
+                main.startRotation3D = true;
+                renderer.renderMode = ParticleSystemRenderMode.Mesh;
+                renderer.alignment = ParticleSystemRenderSpace.World;
+                renderer.mesh = _shard;
+                AddLines(system, renderer, 0.9f, 3.2f, new Color(0.14f, 0.125f, 0.11f, 0.75f), materials.smokeLine);
+            }
+            system.Play();
+            return system;
+        }
+
+        private static Material MaterialOf(FxLayer layer, in FxMaterials m)
+        {
+            switch (layer)
+            {
+                case FxLayer.Shock: return m.shock;
+                case FxLayer.Flames: return m.flames;
+                case FxLayer.FireA: return m.fireA;
+                case FxLayer.FireB: return m.fireB;
+                case FxLayer.Debris: return m.debris;
+                case FxLayer.Sparks:
+                case FxLayer.Drops: return m.spark;
+                case FxLayer.Flash: return m.flash;
+                default: return m.billow;
+            }
+        }
+
+        private static void AddLines(ParticleSystem system, ParticleSystemRenderer renderer, float seconds, float endWidth, Color color, Material material)
+        {
+            ParticleSystem.TrailModule trails = system.trails;
+            trails.enabled = true;
+            trails.mode = ParticleSystemTrailMode.PerParticle;
+            trails.lifetime = seconds / 3f; // share of the particle's life, which is about three seconds
+            trails.minVertexDistance = 1.5f;
+            trails.dieWithParticles = false;
+            trails.inheritParticleColor = false;
+            trails.sizeAffectsWidth = true;
+            trails.sizeAffectsLifetime = false;
+            trails.widthOverTrail = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, endWidth));
+            trails.colorOverLifetime = color;
+            trails.colorOverTrail = new ParticleSystem.MinMaxGradient(ToGradient(AnimationCurve.Linear(0f, 1f, 1f, 0f)));
+            renderer.trailMaterial = material;
+        }
+
+        private static Gradient ToGradient(AnimationCurve alpha)
+        {
+            Keyframe[] keys = alpha.keys;
+            GradientAlphaKey[] alphas = new GradientAlphaKey[keys.Length];
+            for (int i = 0; i < keys.Length; i++) alphas[i] = new GradientAlphaKey(keys[i].value, keys[i].time);
+            Gradient gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, alphas);
+            return gradient;
+        }
+
+        /// <summary>A bent piece of sheet metal.</summary>
+        private static Mesh CreateShard()
+        {
+            Mesh mesh = new Mesh { name = "Shard" };
+            mesh.vertices = new[]
+            {
+                new Vector3(-0.5f, 0f, -0.35f), new Vector3(0.45f, 0.1f, -0.5f), new Vector3(0.1f, 0.22f, 0.15f), new Vector3(-0.3f, -0.05f, 0.5f), new Vector3(0.1f, -0.12f, 0f),
+            };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4 };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+}

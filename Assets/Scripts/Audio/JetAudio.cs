@@ -3,7 +3,7 @@ using UnityEngine;
 namespace JetWars.Audio
 {
     /// <summary>
-    /// Combat sounds and the overall mix: cannon, hits, explosions, missiles. Engine, airflow,
+    /// Combat sounds and the overall mix: cannon, hits, missiles. Explosions, engine, airflow,
     /// passing drones and warnings have their own components.
     /// </summary>
     public sealed class JetAudio : MonoBehaviour
@@ -23,16 +23,11 @@ namespace JetWars.Audio
         [SerializeField, Range(0f, 1f)] private float gunVolume = 0.75f;
         [SerializeField, Range(0f, 1f)] private float enemyGunVolume = 0.2f;
         [SerializeField, Range(0f, 1f)] private float impactVolume = 0.28f;
-        [SerializeField, Range(0f, 1f)] private float explosionVolume = 1f;
         [SerializeField, Range(0f, 1f)] private float missileVolume = 0.66f;
         [SerializeField, Min(2)] private int oneShotVoices = 14;
 
         // Rounds per second at which the cannon recording plays at its original pitch.
         private const float GunLoopRate = 60f;
-        // Sound reaches the player late, but not as late as in reality: the kill must still feel linked.
-        private const float SoundSpeed = 1000f;
-        private const float MaxSoundDelay = 0.6f;
-        private const float BlastDistance = 350f;
 
         private AudioClip _gunClip, _impactClip, _toneClip, _rocketClip;
         private AudioSource _gunSource;
@@ -42,7 +37,6 @@ namespace JetWars.Audio
         private AudioSource[] _voices;
         private GameObject _voiceRoot;
         private int _nextVoice;
-        private int _lastExplosion = -1;
         private AudioListener _listener;
 
         private void Awake()
@@ -89,7 +83,7 @@ namespace JetWars.Audio
 
             // The pitch follows the barrels, so a burst audibly winds up.
             if (_gunRate > 0f) _gunSource.pitch = Mathf.Lerp(0.75f, 1f, _gunRate / GunLoopRate);
-            float target = _gunRate > 0f ? masterVolume * gunVolume : 0f;
+            float target = _gunRate > 0f ? masterVolume * gunVolume * SoundMix.Weapons : 0f;
             _gunSource.volume = Mathf.MoveTowards(_gunSource.volume, target, Time.deltaTime * (_gunRate > 0f ? 20f : 12f));
         }
 
@@ -127,37 +121,12 @@ namespace JetWars.Audio
             PlayOneShot(_impactClip, position, volume, Random.Range(0.85f, 1.15f), 0.3f);
         }
 
-        /// <summary>
-        /// Close by, the sharp blast with debris dominates; far away only the deep roll arrives, and later.
-        /// </summary>
-        public void PlayExplosion(Vector3 position)
-        {
-            float distance = ListenerDistance(position);
-            float delay = Mathf.Min(MaxSoundDelay, distance / SoundSpeed);
-            float volume = masterVolume * explosionVolume;
-            float pitch = Random.Range(0.9f, 1.08f);
-            PlayOneShot(NextExplosion(), position, volume * DistanceAttenuation(position, 450f), pitch, 0.4f, delay);
-            PlayOneShot(bank.explosionFar, position, volume * 0.8f * DistanceAttenuation(position, 1800f), pitch, 0.5f, delay);
-            if (distance < BlastDistance) SoundMix.Blast(0.35f);
-        }
-
         /// <summary>An enemy round cracks past the canopy.</summary>
         public void PlayBulletPass(Vector3 position)
         {
             if (Time.time < _nextBulletPass) return;
             _nextBulletPass = Time.time + 0.07f;
             PlayOneShot(bank.bulletPass, position, masterVolume * 0.5f, Random.Range(0.85f, 1.2f), 0.9f);
-        }
-
-        /// <summary>Never the same recording twice in a row.</summary>
-        private AudioClip NextExplosion()
-        {
-            AudioClip[] clips = bank.explosions;
-            if (clips == null || clips.Length == 0) return null;
-            int index = Random.Range(0, clips.Length);
-            if (index == _lastExplosion) index = (index + 1) % clips.Length;
-            _lastExplosion = index;
-            return clips[index];
         }
 
         /// <summary>Clunk of the pylon letting go of a missile.</summary>
@@ -189,7 +158,7 @@ namespace JetWars.Audio
             return _listener != null ? Vector3.Distance(_listener.transform.position, position) : 0f;
         }
 
-        private void PlayOneShot(AudioClip clip, Vector3 position, float volume, float pitch, float spatialBlend, float delay = 0f)
+        private void PlayOneShot(AudioClip clip, Vector3 position, float volume, float pitch, float spatialBlend)
         {
             if (clip == null || _voices == null || volume < 0.005f) return;
 
@@ -215,8 +184,7 @@ namespace JetWars.Audio
             voice.pitch = pitch;
             voice.volume = Mathf.Clamp01(volume);
             voice.spatialBlend = spatialBlend;
-            if (delay > 0.01f) voice.PlayDelayed(delay);
-            else voice.Play();
+            voice.Play();
         }
     }
 }
