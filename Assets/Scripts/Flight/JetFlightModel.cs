@@ -7,8 +7,9 @@ namespace JetWars.Flight
     /// - W/S pitches the nose, A/D banks the jet: it holds the bank and turns by itself,
     ///   releasing A/D rolls back to level flight.
     /// - Climb bleeds speed, dives gain speed.
-    /// - Velocity follows the nose with a slight lag; below stall speed the jet sinks.
-    /// - Pitch/roll/yaw authority scales with speed.
+    /// - The flight path follows the nose with a speed-dependent lag, which gives the jet its mass.
+    /// - How hard it turns at which speed, and what that costs, comes from <see cref="FlightEnvelope"/>.
+    /// - Too slow: shaking and a warning first, then the nose drops until the jet is fast enough again.
     /// - A roll maneuver (Q/E or D-pad) rolls a full 360 degrees and
     ///   finishes wings level. Holding W/S through it carves a barrel roll / corkscrew.
     ///   Any new roll request or opposite bank input mid-roll interrupts the maneuver and
@@ -28,6 +29,9 @@ namespace JetWars.Flight
     {
         [Header("Reference")]
         [SerializeField] private JetInputReader input;
+
+        [Header("Turning and physics")]
+        [SerializeField] private FlightEnvelope envelope = new FlightEnvelope();
 
         [Header("Speed (m/s)")]
         [Tooltip("Level top speed at full throttle without afterburner.")]
@@ -66,7 +70,7 @@ namespace JetWars.Flight
         [Header("Assists")]
         [Tooltip("Turn rate at 60 degrees of bank (deg/s), so banking with A/D turns the jet.")]
         [SerializeField] private float bankToTurnRate = 72f;
-        [Tooltip("How quickly the velocity vector swings behind the nose (per second).")]
+        [Tooltip("How quickly the velocity vector swings behind the nose (per second). Used while turnRealism is near 0; otherwise Path Response counts.")]
         [SerializeField] private float velocityAlignRate = 10f;
         [Tooltip("Direct yaw from A/D (deg/s). Moves the nose at once, before the bank has built up.")]
         [SerializeField] private float directTurnRate = 16f;
@@ -90,9 +94,9 @@ namespace JetWars.Flight
         [SerializeField] private float rollManeuverEaseAngle = 60f;
 
         [Header("G-Force & Energy")]
-        [Tooltip("Extra G at full turn rate and top speed. Scales down with turn rate and speed.")]
+        [Tooltip("Old G estimate at full turn rate and top speed. Used while turnRealism is near 0.")]
         [SerializeField] private float maxPullG = 8f;
-        [Tooltip("Speed loss in m/s² for every G above 1 while turning hard.")]
+        [Tooltip("Old speed loss in m/s² for every G above 1. Used while turnRealism is near 0; otherwise Turn Drag counts.")]
         [SerializeField] private float energyBleedPerG = 1.4f;
 
         [Header("Airbrake")]
@@ -116,7 +120,12 @@ namespace JetWars.Flight
         /// <summary>Forward speed in m/s along the flight path.&lt;/summary&gt;
         public float ForwardSpeed { get; private set; }
         public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
-        public bool IsStalling => ForwardSpeed > 1f && ForwardSpeed < stallSpeed;
+        public bool IsStalling => ForwardSpeed > 1f && (ForwardSpeed < stallSpeed || _stalled);
+        /// <summary>0 = plenty of speed, 1 = about to stall.</summary>
+        public float StallWarning => envelope.StallWarning(ForwardSpeed, stallSpeed);
+        /// <summary>Shaking of the airframe near its limit, 0..1.</summary>
+        public float Buffet { get; private set; }
+        public FlightEnvelope Envelope => envelope;
         public float Altitude => transform.position.y;
         public float Throttle => input != null ? input.Throttle : 0f;
         public bool AfterburnerActive { get; private set; }
@@ -131,8 +140,24 @@ namespace JetWars.Flight
         public bool IsBarrelRolling => _rollManeuverDirection != 0f;
         /// <summary>True when A/D rolls directly without auto-level / bank assist.&lt;/summary&gt;
         public bool ManualRollControl => manualRollControl;
-        /// <summary>Current G-load: 1 in straight flight, rising with turn rate and speed.&lt;/summary&gt;
+        /// <summary>
+        /// G-load of the flown path. While the jet turns tighter than a real one could, the value is
+        /// scaled down so that a full pull reads as the limit of the airframe (see ArcadeFactor).
+        /// </summary>
         public float GLoad { get; private set; } = 1f;
+        /// <summary>What the pilot asked for in the last step; drives the control surfaces.</summary>
+        public FlightCommand Pilot { get; private set; }
+        /// <summary>Current roll rate, -1..1 of the fastest normal roll.</summary>
+        public float RollRate01 => Mathf.Clamp(_rollRateNow / Mathf.Max(1f, maxRollRate), -1f, 1f);
+        /// <summary>Seconds of flight needed to pull the path out of a collision course, with time to react.</summary>
+        public float PullUpTime
+        {
+            get
+            {
+                float rate = Mathf.Min(pitchRate, envelope.FullPullRate) * envelope.RateScale(ForwardSpeed, Authority(ForwardSpeed));
+                return 0.8f + 1f / Mathf.Max(0.5f, PathResponse(ForwardSpeed)) + 1f / Mathf.Max(0.05f, rate * Mathf.Deg2Rad);
+            }
+        }
         /// <summary>True while the airbrake is held.&lt;/summary&gt;
         public bool AirbrakeActive { get; private set; }
         /// <summary>G-blackout level 0..1: builds above Blackout Start G, clears when easing off.&lt;/summary&gt;
@@ -140,6 +165,9 @@ namespace JetWars.Flight
 
         /// <summary>Seconds by which the steering assist trails a moving target.</summary>
         public float SteerAssistLag => steerAssistGain > 0.5f ? 1f / steerAssistGain : 0f;
+
+        // Sine of the nose attitude a stalled jet sinks to (about 20 degrees down).
+        private const float StallNoseDown = -0.34f;
 
         private Rigidbody _rb;
         private float _dragCoefficient;
@@ -158,6 +186,8 @@ namespace JetWars.Flight
         // angle left until the wings are level again (target is always a multiple of 360).
         private float _rollManeuverDirection;
         private float _rollManeuverRemaining;
+
+        private bool _stalled;
 
         private float _assistHeading;
         private float _assistPitch;
@@ -219,9 +249,20 @@ namespace JetWars.Flight
             }, Time.fixedDeltaTime);
         }
 
+        private float Authority(float speed)
+        {
+            return Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(speed / Mathf.Max(1f, fullAuthoritySpeed)));
+        }
+
+        private float PathResponse(float speed)
+        {
+            return envelope.PathResponse(speed, velocityAlignRate * Authority(speed));
+        }
+
         /// <summary>Advances the jet by one physics step. Knows nothing about keys or devices.</summary>
         public void Simulate(in FlightCommand command, float dt)
         {
+            Pilot = command;
             float rollRequest = command.RollManeuver;
             if (rollRequest != 0f) StartRollManeuver(rollRequest);
             if (!enableRollManeuver && _rollManeuverDirection != 0f) EndRollManeuver();
@@ -235,13 +276,17 @@ namespace JetWars.Flight
 
             // --- Rotation rates -------------------------------------------------
             AirbrakeActive = command.Airbrake;
-            float authority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, fullAuthoritySpeed)));
-            float turnBoost = AirbrakeActive ? airbrakeTurnBoost : 1f;
+            float authority = Authority(ForwardSpeed);
+            // Rolling only needs air over the ailerons; turning also needs lift, which the envelope limits.
+            float turnScale = envelope.RateScale(ForwardSpeed, authority);
+            float turnBoost = AirbrakeActive ? envelope.BrakeBoost(airbrakeTurnBoost) : 1f;
             float blackoutAuthority = 1f - GBlackout * blackoutPitchPenalty;
 
             float aimPitch = command.Aim ? aimPitchScale : 1f;
             float bankCommand = maxBankAngle * (command.Aim ? aimBankScale : 1f);
-            float pitchTarget = command.Pitch * aimPitch * pitchRate * turnBoost * blackoutAuthority * authority;
+            float pitchTarget = command.Pitch * aimPitch * pitchRate * turnBoost * blackoutAuthority * turnScale;
+            // A stalled wing cannot lift the nose any further.
+            if (_stalled && pitchTarget > 0f) pitchTarget *= 0.2f;
 
             float rollTarget;
             if (_rollManeuverDirection != 0f)
@@ -273,7 +318,8 @@ namespace JetWars.Flight
                 ? 0f
                 : Mathf.Sin(_roll * Mathf.Deg2Rad) * bankToTurnRate * turnBoost * turnFactor;
             float directTurn = _rollManeuverDirection != 0f ? 0f : command.Roll * directTurnRate * turnFactor;
-            float yawTarget = (command.Yaw * yawRate + bankToTurn + directTurn) * authority;
+            float yawTarget = (command.Yaw * yawRate + bankToTurn + directTurn) * turnScale;
+            envelope.LimitPull(ref pitchTarget, ref yawTarget, turnScale * turnBoost);
 
             float response = 1f - Mathf.Exp(-rotationResponse * dt);
             _pitchRateNow = Mathf.Lerp(_pitchRateNow, pitchTarget, response);
@@ -283,7 +329,8 @@ namespace JetWars.Flight
             _pitch += _pitchRateNow * dt;
             _roll += _rollRateNow * dt;
             _heading += _yawRateNow * dt;
-            ApplySteerAssist(command, dt);
+            ApplySteerAssist(command, turnScale, dt);
+            ApplyStall(dt);
 
             if (_rollManeuverDirection != 0f)
             {
@@ -305,24 +352,23 @@ namespace JetWars.Flight
             }
 
             // --- G-load ----------------------------------------------------------
-            // Arcade load factor: turning harder or faster pulls more G, pure rolling
-            // stays at 1 G because only pitch and yaw rates are counted.
+            // The old estimate from turn rate and speed. It only still counts while turnRealism is near 0.
             float turnRate = Mathf.Sqrt(_pitchRateNow * _pitchRateNow + _yawRateNow * _yawRateNow);
             float rateFactor = Mathf.Clamp01(turnRate / Mathf.Max(1f, pitchRate));
             float speedFactor = Mathf.Clamp01(ForwardSpeed / Mathf.Max(1f, topSpeed));
-            GLoad = 1f + maxPullG * rateFactor * speedFactor;
+            float estimatedLoad = 1f + maxPullG * rateFactor * speedFactor;
+            float load = Mathf.Lerp(estimatedLoad, Mathf.Abs(GLoad), envelope.Physics);
 
             // Sustained high G builds tunnel vision; easing off clears it faster.
             float gRange = Mathf.Max(0.5f, 1f + maxPullG - blackoutStartG);
-            float gExcess = Mathf.Clamp01((GLoad - blackoutStartG) / gRange);
+            float gExcess = Mathf.Clamp01((load - blackoutStartG) / gRange);
             GBlackout = gExcess > 0f
                 ? Mathf.Clamp01(GBlackout + gExcess * blackoutBuildRate * dt)
                 : Mathf.Max(0f, GBlackout - blackoutRecoveryRate * dt);
 
             // Heading around world up, then pitch around the right axis, then bank around forward.
-            Quaternion targetRotation = Quaternion.Euler(0f, _heading, 0f) *
-                                        Quaternion.Euler(-_pitch, 0f, 0f) *
-                                        Quaternion.Euler(0f, 0f, -_roll);
+            Quaternion level = Quaternion.Euler(0f, _heading, 0f) * Quaternion.Euler(-_pitch, 0f, 0f);
+            Quaternion targetRotation = level * Quaternion.Euler(0f, 0f, -_roll);
             Vector3 forward = targetRotation * Vector3.forward;
 
             // --- Thrust, drag and gravity along the nose -------------------------
@@ -335,7 +381,8 @@ namespace JetWars.Flight
             float dragAccel = ForwardSpeed * ForwardSpeed * _dragCoefficient;
             float gravityAlongNose = -9.81f * forward.y * gravityInfluence;
             // Induced drag: sustained hard turns bleed speed unless the afterburner helps.
-            float inducedDrag = Mathf.Max(0f, GLoad - 1f) * energyBleedPerG;
+            float inducedDrag = Mathf.Lerp(Mathf.Max(0f, load - 1f) * energyBleedPerG, envelope.TurnDrag(load, ForwardSpeed), envelope.Physics);
+            if (AirbrakeActive) inducedDrag += envelope.BrakeTurnDrag(turnRate / Mathf.Max(1f, envelope.FullPullRate * turnScale), ForwardSpeed);
             // Airbrake bites hardest at high speed and fades near stall speed, so holding
             // it through a dogfight turn tightens the jet without stalling it outright.
             float brakeEffectiveness = Mathf.Clamp01((ForwardSpeed - stallSpeed) / 120f);
@@ -346,12 +393,10 @@ namespace JetWars.Flight
             // --- Velocity follows the nose ---------------------------------------
             // Only the direction is steered; the speed magnitude is kept, so turning
             // and looping does not bleed energy (climbing and diving still do).
-            float newAuthority = Mathf.Lerp(lowSpeedAuthority, 1f, Mathf.Clamp01(speed / Mathf.Max(1f, fullAuthoritySpeed)));
-
             Vector3 velocity = _rb.linearVelocity;
             Vector3 direction = velocity.sqrMagnitude > 0.01f ? velocity.normalized : forward;
-            float alignRate = velocityAlignRate * (AirbrakeActive ? airbrakeAlignBoost : 1f);
-            float align = 1f - Mathf.Exp(-alignRate * newAuthority * dt);
+            float alignRate = PathResponse(speed) * (AirbrakeActive ? airbrakeAlignBoost : 1f);
+            float align = 1f - Mathf.Exp(-alignRate * dt);
             direction = Vector3.Slerp(direction, forward, align).normalized;
 
             Vector3 newVelocity = direction * speed;
@@ -366,6 +411,9 @@ namespace JetWars.Flight
             _rb.MoveRotation(targetRotation);
             _rb.linearVelocity = newVelocity;
 
+            bool inverted = _rollManeuverDirection == 0f && Mathf.Cos(_roll * Mathf.Deg2Rad) < 0f;
+            GLoad = PathLoad.Measure(velocity, newVelocity, dt, level, inverted, envelope.ArcadeFactor(speed, Authority(speed)));
+            Buffet = envelope.Buffet(Mathf.Abs(GLoad), speed, stallSpeed);
             ForwardSpeed = speed;
             BankAngle = Mathf.DeltaAngle(0f, _roll);
         }
@@ -381,20 +429,39 @@ namespace JetWars.Flight
             _assistUntil = Time.time + 0.1f;
         }
 
-        private void ApplySteerAssist(in FlightCommand command, float dt)
+        /// <summary>
+        /// Stall without surprises: the nose sinks straight ahead until the dive has brought back
+        /// enough speed. Heading and bank stay under control, so the jet can never spin.
+        /// </summary>
+        private void ApplyStall(float dt)
+        {
+            if (envelope.Physics <= 0f) _stalled = false;
+            else if (ForwardSpeed < stallSpeed) _stalled = true;
+            else if (ForwardSpeed > envelope.StallRecoverySpeed) _stalled = false;
+            if (!_stalled) return;
+
+            float pitch = _pitch * Mathf.Deg2Rad;
+            if (Mathf.Sin(pitch) < StallNoseDown) return;
+            // Over the top of a loop "down" is the other way round.
+            _pitch -= (Mathf.Cos(pitch) >= 0f ? 1f : -1f) * envelope.StallNoseRate * dt;
+        }
+
+        private void ApplySteerAssist(in FlightCommand command, float turnScale, float dt)
         {
             if (Time.time > _assistUntil || _rollManeuverDirection != 0f) return;
             // Heading flips when the nose is near vertical or the jet is inverted in a loop.
             if (Mathf.Cos(_pitch * Mathf.Deg2Rad) < 0.35f) return;
 
-            _heading += AssistStep(Mathf.DeltaAngle(_heading, _assistHeading), command.Roll) * dt;
-            _pitch += AssistStep(Mathf.DeltaAngle(_pitch, _assistPitch), command.Pitch) * dt;
+            // The assist may not turn tighter than the jet itself.
+            float limit = Mathf.Lerp(steerAssistRate, Mathf.Min(steerAssistRate, envelope.FullPullRate * turnScale), envelope.Physics);
+            _heading += AssistStep(Mathf.DeltaAngle(_heading, _assistHeading), command.Roll, limit) * dt;
+            _pitch += AssistStep(Mathf.DeltaAngle(_pitch, _assistPitch), command.Pitch, limit) * dt;
         }
 
         /// <summary>Steering away from the target nearly switches the pull off: the player always wins.</summary>
-        private float AssistStep(float error, float playerInput)
+        private float AssistStep(float error, float playerInput, float limit)
         {
-            float rate = Mathf.Clamp(error * steerAssistGain, -steerAssistRate, steerAssistRate);
+            float rate = Mathf.Clamp(error * steerAssistGain, -limit, limit);
             return playerInput * error < -0.05f ? rate * 0.1f : rate;
         }
 
@@ -461,6 +528,8 @@ namespace JetWars.Flight
             _rollManeuverDirection = 0f;
             _rollManeuverRemaining = 0f;
             _assistUntil = -1f;
+            _stalled = false;
+            Buffet = 0f;
             if (input != null) input.ConsumeRollRequest();
 
             Quaternion levelRotation = Quaternion.Euler(0f, _heading, 0f);
@@ -482,6 +551,7 @@ namespace JetWars.Flight
 
         private void OnValidate()
         {
+            envelope.Refresh();
             topSpeed = Mathf.Max(10f, topSpeed);
             maxThrustAcceleration = Mathf.Max(1f, maxThrustAcceleration);
             pitchRate = Mathf.Max(1f, pitchRate);
