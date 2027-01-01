@@ -19,6 +19,14 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [ ] In Unity ansehen und mit **JetWars → Measure Graphics** messen
 - [ ] Entscheidung über ein fertiges Jet-Modell (`docs/RESEARCH.md`, Abschnitt 7)
 
+### In Richtung Ace Combat 8: sechs Stufen, je Durchgang eine
+- [ ] **Stufe 1, Fehler beheben (v0.27):** programmiert, offline geprüft. Fertig, sobald im Unity-Log `Invalid pixels ...: 0` steht und fünf Minuten Nachbrenner ohne weißen Fleck bleiben.
+- [ ] Stufe 2, Licht, Dunst und Farbe
+- [ ] Stufe 3, Jet
+- [ ] Stufe 4, Wolken
+- [ ] Stufe 5, Wasser
+- [ ] Stufe 6, Boden und Stadt
+
 ## Flugphysik (läuft)
 - [x] Kurvenrate nach Tempo, Regler `turnRealism`, G-Last aus der Flugbahn, Energie, Masse, Strömungsabriss
 - [x] Bewegte Ruder, Dampf auf den Flügeln, Dampfkegel
@@ -36,7 +44,7 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [x] CC0-Aufnahmen in Schichten, Varianten, Mischung nah/mittel/fern, Echo, Druckwelle, Begrenzer
 - [x] Spielszenen offline durchgerechnet: Summe höchstens -1 dBFS, zehn Explosionen in 5 s verdrängen nur fast verklungene Töne
 - [x] An die großen Explosionen angepasst: Reichweite nach Feuergröße, Höhepunkt beim Auseinanderbrechen, Aufschlag der Teile, 28 Stimmen für Explosionen und 10 für Echos
-- [ ] Szene in Unity bauen, **Run Tests** (zusammen 86 Tests), Hörliste durchgehen
+- [ ] Szene in Unity bauen, **Run Tests** (zusammen 88 Tests), Hörliste durchgehen
 - [ ] Im Spiel anhören (Kopfhörer und Laptop), FPS vergleichen: vorher 106 bis 128 im Schnitt, 1 % low 72 bis 84, `render scale` 1,00
 
 ## M1: Eine spielbare Mission
@@ -74,6 +82,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | Vor der Flugphysik, Editor | 110–121 | 67–74 | 2 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 23 ms |
 | Vor den Explosionen, Editor | 115–134 | 71–76 | 3 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 30 ms |
 | Vor den großen Explosionen (v0.24), Editor | 106–121 | 68–79 | 20-s-Flüge, `render scale` 1,00, schlechtestes Bild 31 ms |
+| Vor Grafik-Stufe 1 (v0.25), Editor | 105–125 | 63–76 | 20-s-Flüge, `render scale` 1,00, zwei Ruckler von 102 und 57 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 

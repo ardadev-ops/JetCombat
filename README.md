@@ -26,6 +26,9 @@ gefahrlos gelöscht und neu gebaut werden. Für Vorher/Nachher-Vergleiche render
 **JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD). Nach jedem Szenenbau geschieht das
 automatisch. **JetWars → Measure Graphics** misst, was die einzelnen Grafikeffekte kosten.
 
+**JetWars → Check For Invalid Pixels** sucht bei vollem Nachbrenner in jedem Wetter nach ungültigen Farben (NaN, unendlich,
+negativ), aus denen Bloom weiße Flecken macht. Auch das läuft nach jedem Szenenbau, das Ergebnis steht in der Console.
+
 ## Steuerung
 
 Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert.
@@ -299,5 +302,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
 22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24, an große Explosionen angepasst in v0.26)
 23. Gewaltige Explosionen: räumliches Feuer, doppelte Größe, Druckwelle, Zerstörung, Blendung. – im Spiel noch zu prüfen (v0.25)
+24. Grafik-Stufe 1: weiße Flecken hinter den Düsen behoben, Heck geschlossen, helle Raketenenden, Hilfe verdeckt nichts mehr. – im Spiel noch zu prüfen (v0.27)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

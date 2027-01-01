@@ -394,3 +394,34 @@ Ergänzt den Abschnitt „Raketen und Explosionen“. Schichten, Rauchlicht, wei
 `Opaque Texture` enthält nichts Durchsichtiges. Im URP-Quellcode läuft unser Wolken-Pass (`AfterRenderingSkybox`) aber **vor** der Kopie: Die Wolken sind darin enthalten, nur der Rauch fehlt. Ein eigener Verzerrungs-Pass nach allem Durchsichtigen (URP Distortion, ab Unity 6) würde auch Rauch verzerren, braucht aber ein fremdes Paket ohne angegebene Lizenz.
 
 **Wahl:** Die Welle verzerrt Landschaft und Wolken, ein sichtbarer weißer Dunstring liegt darüber, und Rauch in der Nähe wird im Shader wirklich weggedrückt.
+
+# Grafik-Stufe 1: weiße Flecken mit schwarzem Kern (1. Januar 2027)
+
+## Wirklich gelesen
+- [Unity HDRP: Propagating NaNs](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Post-Processing-Propagating-NaNs.html): Bloom verteilt den Fehler nur, die Quelle muss behoben werden.
+- [Microsoft: `pow`](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-pow): negative Basis ergibt NaN.
+- [Microsoft: Floating-point rules](https://learn.microsoft.com/en-us/windows/win32/direct3d11/floating-point-rules): Ist bei `min` oder `max` ein Wert NaN, kommt der andere heraus.
+- [Microsoft: Rasterization Rules](https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-rasterizer-stage-rules): Mit MSAA werden Werte extrapoliert, wenn die Pixelmitte außerhalb des Dreiecks liegt.
+- [Unity URP: Kamera](https://docs.unity.com/en-us/engine/6000.0/manual/cameras/urp/camera-components-reference/camera-component-reference): `Stop NaNs` malt den Pixel schwarz, ist teuer und nur als letzter Ausweg gedacht.
+- [Unity: Frame Debugger](https://docs.unity.com/en-us/engine/6000.3/manual/analysis/graphics-performance-profiling/profiling/frame-debugger-window): Schritt für Schritt durch alle Zeichenbefehle.
+- [Unity-Forum: Black flickering screen and bloom](https://discussions.unity.com/t/black-flickering-screen-and-bloom/820628): gleiche Diagnose, keine bestätigte Ursache.
+- [MJP: MSAA overview](https://therealmjp.github.io/posts/msaa-overview): ein Shader-Aufruf je Pixel, ausgewertet in der Pixelmitte.
+- Code: [`Bloom.shader`](https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Bloom.shader), dazu `StopNaN.shader`, `Common.hlsl` und die MSAA-Wahl in `UniversalRenderPipelineCore.cs` aus dem installierten URP-Paket.
+
+Nur Suchtreffer: [Stack Overflow: MSAA and vertex interpolation cause out of range values](https://stackoverflow.com/questions/63893458/msaa-and-vertex-interpolation-cause-out-of-range-values) (ließ sich nicht öffnen).
+
+## Ursache
+1. Das Flammennetz endet bei `along = 1`. Am Rand rechnet MSAA darüber hinaus, zum Beispiel 1,02.
+2. `Exhaust.shader` rechnete `pow(1.0 - along, 1.7)`. Aus der negativen Basis wird NaN.
+3. Bloom rechnet `min(ClampMax, color)`. Aus NaN wird der höchste erlaubte Wert, rund 65.000: der weiße Fleck. Der Pixel selbst bleibt schwarz.
+
+Nachgestellt auf der Grafikkarte mit demselben Netz und derselben Formel, 4x MSAA, 3000 Blickwinkel: **vorher 1082 mit ungültigen Pixeln, nachher 0**. Der höchste gültige Wert sank von 16.376 auf 13. Auf den automatischen Bildern war nie etwas zu sehen, weil deren Zielbild kein MSAA hatte.
+
+## Lösungen im Vergleich
+| Weg | Vorteil | Nachteil |
+|---|---|---|
+| Wert im Shader begrenzen (**gewählt**) | behebt die Ursache, kostet praktisch nichts | muss man bei jedem neuen Shader beachten |
+| `centroid` beim Interpolieren | keine Extrapolation | Werte springen an Kanten, Ableitungen werden ungenau |
+| `Stop NaNs` | fängt alles ab | kostet Leistung, versteckt Fehler, schwarzer Pixel bleibt |
+
+Zusätzlich begrenzt: `HeatHaze.shader` an derselben Stelle und der Himmel genau gegenüber der Sonne.

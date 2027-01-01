@@ -56,3 +56,9 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 | Rund 50 `Instance`-Zugriffe auf Ton und Effekte | enge Kopplung | M3 |
 | `CityMeshes.asset` (69 MB) liegt in Git | jede Änderung vergrößert das Repo um etwa 30 MB | nur bei echten Änderungen committen; vor einem Online-Repo Git LFS einrichten oder die Datei ausschließen |
 | Drohnen fliegen mit eigener, einfacher Bewegung | andere Regeln als der Spieler | M2 prüfen |
+
+## Shader: keine ungültigen Farben
+Ein einziger NaN-Pixel wird durch Bloom zu einem großen weißen Fleck mit schwarzem Kern. Deshalb:
+- Vor `pow`, `sqrt` und `log` den Wert mit `saturate` oder `max` begrenzen, auch wenn er an den Eckpunkten stimmt: Mit MSAA wird am Dreiecksrand darüber hinaus gerechnet.
+- Nie durch etwas teilen, das 0 werden kann. Für interpolierte Normalen `SafeNormalize` nehmen.
+- `PictureCheck` prüft das nach jedem Szenenbau. `Stop NaNs` an der Kamera bleibt aus: Es kostet Leistung und würde neue Fehler verstecken. Als Netz begrenzt Bloom die Helligkeit auf 200.
