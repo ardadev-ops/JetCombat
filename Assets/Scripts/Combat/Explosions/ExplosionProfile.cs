@@ -36,7 +36,7 @@ namespace JetWars.Combat
         [Min(0f)] public float smokeSize = 49f;
         [Range(0, 30)] public int smokePuffs = 19;
         [Min(0.1f)] public float smokeLife = 22f;
-        public Color smokeColor = new Color(0.055f, 0.05f, 0.046f, 0.95f);
+        public Color smokeColor = new Color(0.1f, 0.092f, 0.085f, 0.95f);
 
         [Header("Ground")]
         [Tooltip("Earth, rubble or spray thrown up by the hit.")]

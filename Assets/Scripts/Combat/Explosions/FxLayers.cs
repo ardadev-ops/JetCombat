@@ -33,7 +33,9 @@ namespace JetWars.Combat
     public struct FxLayerSpec
     {
         public int Max;
-        public float Gravity, Drag;
+        public float Gravity;
+        /// <summary>Unity takes this off the speed every second, whatever the speed is (m/s per second).</summary>
+        public float Drag;
         /// <summary>Speed the particle drifts at by the end of its life (wind and rising heat, m/s).</summary>
         public Vector3 Drift;
         public AnimationCurve Size, Alpha;
@@ -57,7 +59,7 @@ namespace JetWars.Combat
                     s.Max = 24; s.Size = Curve(0f, 0.08f, 0.35f, 0.62f, 1f, 1f);
                     break;
                 case FxLayer.Trail: // grows from a jet to a solid white rope, then drifts apart
-                    s.Max = 2600; s.Drag = 1.5f; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
+                    s.Max = 2600; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
                     s.Size = Curve(0f, 0.22f, 0.04f, 0.55f, 0.4f, 0.85f, 1f, 1.4f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
                     break;
                 case FxLayer.Column:
@@ -65,11 +67,11 @@ namespace JetWars.Combat
                     s.Size = Curve(0f, 0.22f, 0.25f, 0.55f, 1f, 1.5f); s.Alpha = Curve(0f, 0f, 0.03f, 1f, 0.6f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Smoke:
-                    s.Max = 700; s.Drag = 1.6f; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Max = 700; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.2f, 1f, 2f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Dust: // shoots up, stops, sinks back
-                    s.Max = 300; s.Gravity = 0.55f; s.Drag = 1.3f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
+                    s.Max = 300; s.Gravity = 0.55f; s.Drag = 32f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
                     s.Size = Curve(0f, 0.25f, 0.12f, 0.7f, 1f, 1.7f); s.Alpha = Curve(0f, 1f, 0.35f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Debris:
