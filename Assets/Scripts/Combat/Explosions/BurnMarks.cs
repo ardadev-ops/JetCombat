@@ -5,11 +5,11 @@ namespace JetWars.Combat
 {
     /// <summary>
     /// What a fight leaves on the world: craters and scorched earth on the ground, burnt holes in
-    /// buildings. They stay for minutes; only when all are in use does the oldest one fade.
+    /// buildings. They stay until Play ends; only when all are in use does the oldest one fade.
     /// </summary>
     public sealed class BurnMarks
     {
-        private const float StaySeconds = 900f, CoolSeconds = 25f;
+        private const float StaySeconds = 36000f, CoolSeconds = 40f;
         private static readonly int AmountId = Shader.PropertyToID("_Amount"), HeatId = Shader.PropertyToID("_Heat"), HoleId = Shader.PropertyToID("_Hole");
 
         private readonly BurnSlots _slots;

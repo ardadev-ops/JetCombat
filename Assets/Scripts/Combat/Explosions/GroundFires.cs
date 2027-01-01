@@ -20,12 +20,15 @@ namespace JetWars.Combat
         private readonly ExplosionFx _fx;
         private readonly Fire[] _fires;
         private readonly bool _small;
+        private readonly FireShine _shine;
+        private float _clock;
 
         public BurnSlots Slots { get; }
 
         /// <summary>Small fires are burning bits of debris: no light of their own, little smoke.</summary>
-        public GroundFires(Transform parent, ExplosionFx fx, int capacity, bool small)
+        public GroundFires(Transform parent, ExplosionFx fx, int capacity, bool small, FireShine shine)
         {
+            _shine = shine;
             _fx = fx;
             _small = small;
             Slots = new BurnSlots(capacity);
@@ -59,16 +62,17 @@ namespace JetWars.Combat
 
         public void Step(float dt)
         {
+            _clock += dt;
             Slots.Step(dt);
             for (int i = 0; i < _fires.Length; i++)
             {
                 float strength = Slots.Strength(i);
-                if (strength > 0f) Burn(_fires[i], strength, dt);
+                if (strength > 0f) Burn(_fires[i], i, strength, dt);
                 if (!_small) _fires[i].Light.enabled = strength > 0f;
             }
         }
 
-        private void Burn(Fire fire, float strength, float dt)
+        private void Burn(Fire fire, int i, float strength, float dt)
         {
             fire.NextFlame -= dt;
             fire.NextSmoke -= dt;
@@ -83,7 +87,10 @@ namespace JetWars.Combat
                 // Thin smoke of small fires would end up as single balls high in the sky.
                 _fx.ColumnPuff(fire.Position, fire.Size, _small ? strength * 0.7f : strength, _small ? 5f : 28f);
             }
-            if (!_small) fire.Light.intensity = fire.Size * fire.Size * 3.5f * strength * Random.Range(0.75f, 1.1f);
+            if (_small) return;
+            float flicker = FireShine.Flicker(_clock, i + 20);
+            fire.Light.intensity = fire.Size * fire.Size * 3.5f * strength * flicker;
+            _shine.Add(fire.Position + Vector3.up * (fire.Size * 1.2f), fire.Size * 0.16f * strength * flicker);
         }
     }
 }

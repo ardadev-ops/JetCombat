@@ -10,6 +10,7 @@ Shader "JetWars/FxPuff"
         _Fire ("Brightness of the fire", Float) = 9
         _Erode ("Tearing apart with age", Range(0, 1)) = 0.5
         _Ember ("Glow inside young smoke", Float) = 0
+        _Grain ("Bulges per metre", Float) = 0.0085
         _MaxCover ("Largest share of the picture height", Float) = 1.1
     }
     SubShader
@@ -39,6 +40,7 @@ Shader "JetWars/FxPuff"
                 float _Erode;
                 float _MaxCover;
                 float _Ember;
+                float _Grain;
             CBUFFER_END
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
@@ -64,6 +66,7 @@ Shader "JetWars/FxPuff"
                 float3 glow : TEXCOORD3;
                 float3 clear : TEXCOORD4;
                 float3 haze : TEXCOORD5;
+                float3 world : TEXCOORD6;
             };
 
             Varyings Vert(Attributes input)
@@ -97,6 +100,7 @@ Shader "JetWars/FxPuff"
                 output.fade.x = size;
                 output.fade.y = (1.0 - smoothstep(_MaxCover * 0.55, _MaxCover * 1.5, cover)) * saturate((depth - 2.0) / 5.0);
 
+                output.world = world;
                 output.glow = 0.0;
                 for (int i = 0; i < 6; i++)
                 {
@@ -125,30 +129,37 @@ Shader "JetWars/FxPuff"
                     SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.zw), input.shape.z);
                 // Old smoke tears into shreds from its thin parts instead of fading evenly.
                 float torn = age * age * _Erode * 0.8;
-                float cover = saturate((puff.a - torn) / (1.0 - torn));
+                // Noise that belongs to the place, not to the puff: bulges run on across neighbouring puffs,
+                // so they read as one cloud, and its thin parts open into gaps and shreds.
+                float3 cells = lerp(JW_NOISE3(input.world * _Grain).gba, JW_NOISE3(input.world * _Grain * 2.7 + 0.37).gba, 0.5);
+                float3 heads = 1.0 - (1.0 - cells) * (1.0 - cells) * 1.25;
+                float bulge = saturate(heads.x * 0.5 + heads.y * 0.3 + heads.z * 0.2);
+                float large = saturate(input.fade.x / 14.0 - 0.3); // trails and puffs of dust have nothing to gain
+                float eat = (1.0 - bulge) * (1.5 + 0.9 * age) * large;
+                float cover = saturate((puff.a - torn - eat * (1.25 - puff.a)) / (1.0 - torn));
                 float alpha = cover * input.color.a * input.fade.y;
                 float scene = LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(input.positionCS)), _ZBufferParams);
                 alpha *= saturate((scene - input.positionCS.w) / (input.fade.x * 0.18 + 0.5));
                 clip(alpha - 0.003);
 
-                float2 side = input.shape.xy * 0.75; // flatter than a ball, so puffs merge into one cloud
-                float3 normal = mul((float3x3)UNITY_MATRIX_I_V, float3(side, sqrt(saturate(1.0 - dot(side, side)))));
+                float2 side = input.shape.xy * lerp(0.75, 0.45, large) + (cells.xy - cells.zx) * (0.8 * large); // flatter than a ball, so puffs merge into one cloud
+                float3 normal = mul((float3x3)UNITY_MATRIX_I_V, float3(side, sqrt(max(0.05, 1.0 - dot(side, side)))));
                 float facing = saturate(dot(normal, _JwSunDir) * 0.62 + 0.38);
                 // One look towards the sun: much smoke in the way means shadow.
                 // The sprite is turned at random, so bring the sun's direction into its own frame first.
-                float2 across = ddx(input.uv.xy * _Tiles.xy), moved = ddx(side);
+                float2 across = ddx(input.uv.xy * _Tiles.xy), moved = ddx(input.shape.xy);
                 float2 turn = float2(dot(across, moved), across.x * moved.y - across.y * moved.x);
                 turn /= max(length(turn), 0.0000001);
                 float2 sun = mul((float3x3)UNITY_MATRIX_V, _JwSunDir).xy;
                 sun = float2(turn.x * sun.x + turn.y * sun.y, turn.x * sun.y - turn.y * sun.x);
                 float between = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv.xy + sun * 0.16 / _Tiles.xy).a;
                 float through = exp(-between * 1.5) * 0.8 + 0.2;
-                float detail = 0.45 + puff.r * 1.1;
+                float detail = (0.45 + puff.r * 1.1) * lerp(1.0, 0.30 + bulge * 1.05, large);
                 float3 light = _JwSunColor * (facing * facing * through * 1.15)
                     + _JwZenith * (0.65 + 0.45 * normal.y) + _JwHorizon * 0.35
                     + input.glow * (0.35 + 0.65 * (1.0 - facing));
 
-                float3 color = input.color.rgb * light * detail + Glow(puff.g) * _Fire;
+                float3 color = input.color.rgb * light * detail + Glow(puff.g * lerp(1.0, 0.42 + 0.72 * bulge, large)) * _Fire;
                 // Fire still burning inside young smoke shines through the dark creases.
                 float young = saturate(1.0 - age * 5.0);
                 float crease = saturate(1.5 - puff.r * 2.4) * young;

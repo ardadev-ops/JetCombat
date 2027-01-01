@@ -38,7 +38,7 @@ namespace JetWars.EditorTools
             Material fireball = Create("M_Fireball", "JetWars/Fireball", null);
             if (fireball != null) fireball.SetFloat("_Glow", 1.35f);
             so.FindProperty("fireballMaterial").objectReferenceValue = fireball;
-            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 3.6f, 0.5f, 0.7f));
+            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 1.15f, 0.5f, 0.7f));
             Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 6f, 0.35f, 1.1f));
             Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 6f, 0.35f, 1.1f));
             Assign("spark", Glow("M_FxSpark", glow, new Color(9f, 6.3f, 4f), false));
@@ -46,6 +46,7 @@ namespace JetWars.EditorTools
             Assign("smokeLine", Glow("M_FxSmokeLine", null, Color.white, true));
             Assign("debris", Debris());
             so.FindProperty("scorchMaterial").objectReferenceValue = Create("M_Scorch", "JetWars/Scorch", null);
+            so.FindProperty("rubbleMaterial").objectReferenceValue = Rubble();
             so.FindProperty("scorchBox").objectReferenceValue = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             so.FindProperty("waterHeight").floatValue = waterHeight;
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -133,6 +134,17 @@ namespace JetWars.EditorTools
             material.SetColor("_Tint", tint);
             material.SetFloat("_Lit", smoke ? 1f : 0f);
             material.SetFloat("_Dst", (float)(smoke ? BlendMode.OneMinusSrcAlpha : BlendMode.One));
+            return material;
+        }
+
+        /// <summary>Clods and rubble on the ground; soot darkens them like everything else there.</summary>
+        private static Material Rubble()
+        {
+            Material material = Create("M_Rubble", "JetWars/City", null);
+            if (material == null) return null;
+            material.SetColor("_BaseColor", new Color(0.36f, 0.29f, 0.22f));
+            material.SetFloat("_Metallic", 0f);
+            material.SetFloat("_Smoothness", 0.08f);
             return material;
         }
 

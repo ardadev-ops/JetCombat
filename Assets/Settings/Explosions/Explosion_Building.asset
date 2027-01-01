@@ -36,9 +36,11 @@ MonoBehaviour:
   dustSize: 46
   dustSpeed: 62
   dustColor: {r: 0.74, g: 0.71, b: 0.66, a: 0.95}
-  burnSeconds: 45
-  burnSize: 12
-  scorchSize: 44
+  burnSeconds: 80
+  burnSize: 17
+  scorchSize: 56
+  damageRadius: 78
+  smallFires: 11
   loudness: 0.95
   rubble: 1
   shake: 0.85

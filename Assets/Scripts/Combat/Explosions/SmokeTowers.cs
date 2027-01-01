@@ -9,7 +9,7 @@ namespace JetWars.Combat
     public sealed class SmokeTowers
     {
         private const int Count = 10;
-        private const float Interval = 0.11f, Seconds = 6.5f;
+        private const float Interval = 0.13f, Seconds = 6.5f;
 
         private struct Tower
         {
@@ -48,7 +48,9 @@ namespace JetWars.Combat
                 float share = climbed / tower.Height;
                 // Wind leans the tower, more so further up.
                 Vector3 head = tower.Foot + new Vector3(share * share * 0.16f * tower.Height, climbed, share * share * 0.07f * tower.Height);
-                _fx.TowerPuff(head, tower.Height * Mathf.Lerp(0.16f, 0.30f, share), tower.Life, tower.Color, 1f - share);
+                // Several small puffs side by side: one large one per step looks like a stack of balls.
+                float wide = tower.Height * Mathf.Lerp(0.17f, 0.34f, share);
+                for (int puff = 0; puff < 3; puff++) _fx.TowerPuff(head, wide, tower.Life, tower.Color, 1f - share);
             }
         }
     }

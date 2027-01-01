@@ -9,7 +9,7 @@ namespace JetWars.Combat
     /// </summary>
     public sealed class ExplosionDirector : MonoBehaviour
     {
-        private const int MaxMarks = 48, MaxSmallFires = 14;
+        private const int MaxMarks = 48, MaxSmallFires = 48;
 
         [Tooltip("One profile per kind of explosion (Assets/Settings/Explosions).")]
         [SerializeField] private ExplosionProfile[] profiles;
@@ -17,6 +17,8 @@ namespace JetWars.Combat
         [SerializeField] private Material scorchMaterial;
         [SerializeField] private Material fireballMaterial;
         [SerializeField] private Mesh scorchBox;
+        [Tooltip("Clods, rubble and trunks left lying around an impact.")]
+        [SerializeField] private Material rubbleMaterial;
         [Tooltip("Makes all explosions larger or smaller together. 1 = the sizes in the profiles.")]
         [SerializeField, Range(0.25f, 2f)] private float explosionScale = 1f;
         [Tooltip("Most fires burning at the same time. The oldest one dies down for a new one.")]
@@ -37,6 +39,8 @@ namespace JetWars.Combat
         private SmokeTowers _towers;
         private BlastWaves _waves;
         private BurnMarks _marks;
+        private FireShine _shine;
+        private Devastation _devastation;
 
         public event Action<Blast> Exploded;
         /// <summary>A burning piece came down: place, size in metres, and whether it fell into water.</summary>
@@ -45,6 +49,8 @@ namespace JetWars.Combat
         /// <summary>Particles and fireballs.</summary>
         public int ParticleCount => _layers != null ? _layers.ParticleCount + _volumes.Burning : 0;
         public int MarkCount => _marks != null ? _marks.Visible : 0;
+        /// <summary>Places the world remembers as devastated.</summary>
+        public int DamageCount => _devastation != null ? _devastation.Count : 0;
         public int FireCount => _fires != null ? _fires.Slots.Burning : 0;
         /// <summary>Objects created for effects; stays the same however long the fight lasts.</summary>
         public int ObjectCount => _root != null ? _root.GetComponentsInChildren<Transform>(true).Length : 0;
@@ -64,6 +70,9 @@ namespace JetWars.Combat
         {
             _lights?.Clear();
             _waves?.Clear();
+            _shine?.Clear();
+            _devastation?.Release();
+            _devastation = null;
             _layers?.Dispose();
             if (_byKind != null) foreach (ExplosionProfile p in _byKind) Discard(p);
             _byKind = null;
@@ -89,15 +98,18 @@ namespace JetWars.Combat
             _variants = new VariantPicker(_originals.Length, new System.Random());
             ApplyScale();
 
+            _shine = new FireShine();
+            _shine.Clear();
             _layers = new FxLayers(_root, materials);
             _volumes = new FireVolumes(_root, scorchBox, fireballMaterial, (int)FxLayer.FireB);
             _fx = new ExplosionFx(_layers, _volumes);
-            _lights = new BlastLights(_root);
+            _lights = new BlastLights(_root, _shine);
             _waves = new BlastWaves();
             _towers = new SmokeTowers(_fx);
-            _fires = new GroundFires(_root, _fx, maxFires, false);
-            _smallFires = new GroundFires(_root, _fx, MaxSmallFires, true);
+            _fires = new GroundFires(_root, _fx, maxFires, false, _shine);
+            _smallFires = new GroundFires(_root, _fx, MaxSmallFires, true, _shine);
             _marks = new BurnMarks(_root, scorchBox, scorchMaterial, MaxMarks);
+            _devastation = new Devastation(_root, rubbleMaterial);
         }
 
         /// <summary>Works on copies, so the assets keep their values.</summary>
@@ -134,9 +146,12 @@ namespace JetWars.Combat
             _towers.Step(dt);
             _waves.Step(dt);
             _hotAir.Step(dt);
+            _devastation.Step(dt);
+            _shine.Begin();
             _lights.Step(dt);
             _fires.Step(dt);
             _smallFires.Step(dt);
+            _shine.Publish();
             _marks.Step(dt);
         }
 
@@ -177,7 +192,7 @@ namespace JetWars.Combat
             bool surface = normal != Vector3.zero;
             _fx.Burst(p, position, normal, velocity);
             _fx.Fireballs(p, variant, position, normal, velocity);
-            _lights.Flash(position + normal * (p.fireballSize * 0.5f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife);
+            _lights.Flash(position + normal * (p.fireballSize * 0.5f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife * 1.5f);
             _waves.Start(position, p.shockSize);
             _hotAir.Add(position, Mathf.Max(p.smokeSize, p.fireballSize));
             if (surface)
@@ -185,25 +200,30 @@ namespace JetWars.Combat
                 // Off a wall the tower starts in front of it, on the ground in the crater.
                 if (p.towerHeight > 0f) _towers.Raise(position + normal * (p.fireballSize * 0.3f), p.towerHeight, p.smokeLife, p.smokeColor);
                 _marks.Add(position, normal, p.scorchSize, kind == ExplosionKind.Building);
+                _devastation.OnSurface(position, normal, p.damageRadius, kind == ExplosionKind.Building);
                 if (p.burnSeconds > 0f)
                 {
                     _fires.Ignite(position, normal, p.burnSeconds, p.burnSize);
-                    Scatter(p, position, kind == ExplosionKind.WreckCrash ? 5 : 2);
+                    Scatter(p, position);
                 }
+            }
+            else
+            {
+                _devastation.InAir(position, p.damageRadius);
             }
             Exploded?.Invoke(new Blast(kind, position, p.shake, p.loudness, p.rubble, p.fireballSize));
         }
 
-        /// <summary>Burning bits all around the impact.</summary>
-        private void Scatter(ExplosionProfile p, Vector3 position, int count)
+        /// <summary>Small fires all over the devastated area.</summary>
+        private void Scatter(ExplosionProfile p, Vector3 position)
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < p.smallFires; i++)
             {
-                Vector2 side = UnityEngine.Random.insideUnitCircle.normalized * (p.fireballSize * UnityEngine.Random.Range(0.4f, 1.1f));
+                Vector2 side = UnityEngine.Random.insideUnitCircle.normalized * (p.damageRadius * UnityEngine.Random.Range(0.2f, 1f));
                 Vector3 from = position + new Vector3(side.x, p.fireballSize * 0.6f, side.y);
                 if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, p.fireballSize * 2f, ~0, QueryTriggerInteraction.Ignore) && hit.point.y > waterHeight)
                 {
-                    _smallFires.Ignite(hit.point, hit.normal, UnityEngine.Random.Range(0.5f, 1f) * p.burnSeconds, p.burnSize * UnityEngine.Random.Range(0.2f, 0.4f));
+                    _smallFires.Ignite(hit.point, hit.normal, UnityEngine.Random.Range(0.35f, 1f) * p.burnSeconds, p.burnSize * UnityEngine.Random.Range(0.16f, 0.36f));
                 }
             }
         }

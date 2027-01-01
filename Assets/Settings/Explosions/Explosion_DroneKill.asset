@@ -39,6 +39,8 @@ MonoBehaviour:
   burnSeconds: 0
   burnSize: 9
   scorchSize: 0
+  damageRadius: 85
+  smallFires: 0
   loudness: 1
   rubble: 0.25
   shake: 1

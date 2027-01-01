@@ -73,7 +73,7 @@ namespace JetWars.Combat
                     s.Size = Curve(0f, 0.25f, 0.25f, 0.8f, 1f, 1.5f); s.Alpha = Curve(0f, 0.9f, 0.3f, 0.75f, 1f, 0f);
                     break;
                 case FxLayer.Smoke:
-                    s.Max = 1500; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Max = 2200; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.2f, 1f, 2f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Dust: // shoots up, stops, sinks back
@@ -84,7 +84,7 @@ namespace JetWars.Combat
                     s.Max = 320; s.Gravity = 1.6f; s.Alpha = Curve(0f, 1f, 1f, 1f);
                     break;
                 case FxLayer.Flames:
-                    s.Max = 260; s.Drift = new Vector3(2f, 5f, 0.8f); s.Tiles = 8; s.Cycles = 1f;
+                    s.Max = 480; s.Drift = new Vector3(2f, 5f, 0.8f); s.Tiles = 8; s.Cycles = 1f;
                     s.Size = Curve(0f, 0.5f, 0.3f, 1f, 1f, 0.55f); s.Alpha = Curve(0f, 0f, 0.15f, 1f, 0.6f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.FireA:

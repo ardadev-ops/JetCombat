@@ -171,12 +171,14 @@ namespace JetWars.Combat
         /// <summary>One puff of a climbing smoke tower. "glow" keeps the young ones burning inside.</summary>
         public void TowerPuff(Vector3 position, float size, float life, Color color, float glow)
         {
-            float spread = size * 0.22f;
-            _layers.Emit(FxLayer.Smoke, position + Random.insideUnitSphere * spread, Vector3.up * (size * 0.05f) + Random.insideUnitSphere * 1.5f,
-                size * Random.Range(0.75f, 1.15f) * BillowScale, life * Random.Range(0.75f, 1f), Shade(color, 0.25f));
-            if (glow > 0.55f && Random.value < 0.7f)
+            Vector3 offset = Random.insideUnitSphere * (size * 0.45f);
+            // Puffs in the middle are large and hold the tower together, those at the edge are small.
+            float middle = 1f - Mathf.Clamp01(offset.magnitude / (size * 0.45f));
+            _layers.Emit(FxLayer.Smoke, position + offset, Vector3.up * (size * 0.05f) + offset * 0.05f + Random.insideUnitSphere * 1.5f,
+                size * Mathf.Lerp(0.55f, 1f, middle) * Random.Range(0.8f, 1.2f) * BillowScale, life * Random.Range(0.75f, 1f), Shade(color, 0.25f));
+            if (glow > 0.55f && Random.value < 0.3f)
             {
-                _layers.Emit(FxLayer.Flames, position, Vector3.up * size * 0.2f, size * Random.Range(0.6f, 0.9f), Random.Range(0.5f, 0.9f), Soot);
+                _layers.Emit(FxLayer.Flames, position + offset, Vector3.up * size * 0.2f, size * Random.Range(0.6f, 0.9f), Random.Range(0.5f, 0.9f), Soot);
             }
         }
 
@@ -208,9 +210,9 @@ namespace JetWars.Combat
 
         public void GroundFlame(Vector3 position, float size, float strength)
         {
-            Vector3 offset = Random.insideUnitSphere * size;
-            offset.y = Mathf.Abs(offset.y) * 0.2f + size * 0.3f;
-            _layers.Emit(FxLayer.Flames, position + offset, Vector3.up * (size * 0.5f), size * Random.Range(1.5f, 3f) * Mathf.Lerp(0.5f, 1f, strength), Random.Range(0.5f, 0.95f), Soot);
+            Vector3 offset = Random.insideUnitSphere * (size * 1.3f);
+            offset.y = Mathf.Abs(offset.y) * 0.5f + size * 0.3f;
+            _layers.Emit(FxLayer.Flames, position + offset, Vector3.up * (size * 0.5f), size * Mathf.Lerp(1.4f, 4.2f, Random.value * Random.value) * Mathf.Lerp(0.5f, 1f, strength), Random.Range(0.5f, 0.95f), Soot);
         }
 
         /// <summary>One puff of a smoke column; a row of them climbs a few hundred metres.</summary>

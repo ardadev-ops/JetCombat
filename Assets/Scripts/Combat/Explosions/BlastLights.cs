@@ -3,8 +3,9 @@ using UnityEngine;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Real lights of explosions: a hard flash of a tenth of a second, then the dying glow of the
-    /// fireball. The smoke shader gets the same lights, so clouds glow from within.
+    /// Real lights of explosions: a hard flash of a tenth of a second, then the flickering, dying glow
+    /// of the fireball. The smoke shader gets the same lights, so clouds glow from within, and
+    /// FireShine carries them on to ground, houses and trees.
     /// </summary>
     public sealed class BlastLights
     {
@@ -16,10 +17,13 @@ namespace JetWars.Combat
         private readonly Vector3[] _velocity = new Vector3[Count];
         private readonly float[] _age = new float[Count], _life = new float[Count], _power = new float[Count];
         private readonly Vector4[] _shader = new Vector4[Count];
+        private readonly FireShine _shine;
+        private float _clock;
         private bool _dark;
 
-        public BlastLights(Transform parent)
+        public BlastLights(Transform parent, FireShine shine)
         {
+            _shine = shine;
             for (int i = 0; i < Count; i++)
             {
                 GameObject go = new GameObject("BlastLight_" + i);
@@ -50,12 +54,13 @@ namespace JetWars.Combat
 
         public void Step(float dt)
         {
+            _clock += dt;
             if (_dark) return;
             bool any = false;
             for (int i = 0; i < Count; i++)
             {
                 Light light = _lights[i];
-                float strength = Strength(i);
+                float strength = Strength(i) * FireShine.Flicker(_clock, i);
                 if (strength <= 0f)
                 {
                     light.enabled = false;
@@ -71,6 +76,7 @@ namespace JetWars.Combat
                     Vector3 p = light.transform.position;
                     // Tuned to the eye: real falloff would leave the far side of the cloud black.
                     _shader[i] = new Vector4(p.x, p.y, p.z, Mathf.Min(16f, strength * 0.00045f));
+                    _shine.Add(p, Mathf.Min(70f, strength * 0.0016f));
                 }
                 _age[i] += dt;
             }
@@ -93,7 +99,7 @@ namespace JetWars.Combat
             if (_age[i] >= _life[i]) return 0f;
             float flash = Mathf.Clamp01(1f - _age[i] / FlashSeconds);
             float glow = 1f - _age[i] / _life[i];
-            return _power[i] * (flash * 0.8f + glow * glow * 0.2f);
+            return _power[i] * (flash * 0.55f + glow * 0.45f);
         }
     }
 }

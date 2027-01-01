@@ -56,6 +56,10 @@ namespace JetWars.Combat
         [Min(0f)] public float burnSeconds;
         [Min(0f)] public float burnSize = 9f;
         [Min(0f)] public float scorchSize;
+        [Tooltip("Radius in which trees, ground and houses are devastated. Soot lies half as far again. 0 = none.")]
+        [Min(0f)] public float damageRadius;
+        [Tooltip("Small fires scattered over the devastated area.")]
+        [Range(0, 30)] public int smallFires;
 
         [Header("Sound and shaking")]
         [Range(0f, 1f)] public float loudness = 1f;
@@ -75,21 +79,21 @@ namespace JetWars.Combat
                     p.fireballSize = 72f; p.fireballs = 4; p.fireballLife = 1.7f; p.spread = 19f;
                     p.sparks = 110; p.drops = 18; p.debris = 6; p.debrisSize = 2.5f;
                     p.fragmentSpeed = 110f; p.smokeSize = 66f; p.smokePuffs = 14; p.smokeLife = 16f;
-                    p.smokeColor = new Color(0.36f, 0.34f, 0.32f, 0.9f); p.loudness = 0.8f; p.rubble = 0f; p.shake = 0.75f;
+                    p.smokeColor = new Color(0.36f, 0.34f, 0.32f, 0.9f); p.loudness = 0.8f; p.rubble = 0f; p.shake = 0.75f; p.damageRadius = 40f;
                     break;
                 case ExplosionKind.DroneKill:
                     p.flashSize = 300f; p.flashLight = 60000f; p.lightRange = 900f; p.shockSize = 400f;
                     p.fireballSize = 150f; p.fireballs = 7; p.fireballLife = 2.6f; p.spread = 36f;
                     p.sparks = 170; p.drops = 70; p.debris = 20; p.debrisSize = 5f;
                     p.fragmentSpeed = 95f; p.smokeSize = 150f; p.smokePuffs = 30; p.smokeLife = 28f;
-                    p.loudness = 1f; p.rubble = 0.25f; p.shake = 1f;
+                    p.loudness = 1f; p.rubble = 0.25f; p.shake = 1f; p.damageRadius = 85f;
                     break;
                 case ExplosionKind.Secondary:
                     p.flashSize = 120f; p.flashLight = 20000f; p.lightRange = 600f; p.shockSize = 170f;
                     p.fireballSize = 70f; p.fireballs = 3; p.fireballLife = 1.7f; p.spread = 18f;
                     p.sparks = 60; p.drops = 26; p.debris = 6; p.debrisSize = 3f;
                     p.fragmentSpeed = 70f; p.smokeSize = 70f; p.smokePuffs = 8; p.smokeLife = 20f;
-                    p.loudness = 0.6f; p.rubble = 0f; p.shake = 0.6f;
+                    p.loudness = 0.6f; p.rubble = 0f; p.shake = 0.6f; p.damageRadius = 35f;
                     break;
                 case ExplosionKind.Ground:
                     p.flashSize = 170f; p.flashLight = 30000f; p.lightRange = 700f; p.shockSize = 250f;
@@ -97,7 +101,7 @@ namespace JetWars.Combat
                     p.sparks = 90; p.drops = 26; p.debris = 18; p.debrisSize = 4f;
                     p.fragmentSpeed = 65f; p.smokeSize = 75f; p.smokePuffs = 12; p.smokeLife = 24f;
                     p.towerHeight = 200f; p.dustRing = 56; p.dust = 34; p.dustSize = 34f;
-                    p.dustSpeed = 88f; p.burnSeconds = 40f; p.burnSize = 14f; p.scorchSize = 62f;
+                    p.dustSpeed = 88f; p.burnSeconds = 75f; p.burnSize = 21f; p.scorchSize = 80f; p.damageRadius = 62f; p.smallFires = 12;
                     p.loudness = 0.95f; p.rubble = 0.8f; p.shake = 0.9f;
                     break;
                 case ExplosionKind.Building:
@@ -106,8 +110,8 @@ namespace JetWars.Combat
                     p.sparks = 110; p.drops = 16; p.debris = 28; p.debrisSize = 4.5f;
                     p.fragmentSpeed = 52f; p.smokeSize = 70f; p.smokePuffs = 12; p.smokeLife = 24f;
                     p.smokeColor = new Color(0.28f, 0.26f, 0.24f, 0.95f); p.towerHeight = 200f; p.dustRing = 0; p.dust = 40;
-                    p.dustSize = 46f; p.dustSpeed = 62f; p.dustColor = new Color(0.74f, 0.71f, 0.66f, 0.95f); p.burnSeconds = 45f;
-                    p.burnSize = 12f; p.scorchSize = 44f; p.loudness = 0.95f; p.rubble = 1f;
+                    p.dustSize = 46f; p.dustSpeed = 62f; p.dustColor = new Color(0.74f, 0.71f, 0.66f, 0.95f); p.burnSeconds = 80f;
+                    p.burnSize = 17f; p.scorchSize = 56f; p.damageRadius = 78f; p.smallFires = 11; p.loudness = 0.95f; p.rubble = 1f;
                     p.shake = 0.85f;
                     break;
                 case ExplosionKind.WreckCrash:
@@ -116,7 +120,7 @@ namespace JetWars.Combat
                     p.sparks = 150; p.drops = 70; p.debris = 26; p.debrisSize = 6f;
                     p.fragmentSpeed = 80f; p.smokeSize = 130f; p.smokePuffs = 20; p.smokeLife = 28f;
                     p.towerHeight = 400f; p.dustRing = 60; p.dust = 34; p.dustSize = 48f;
-                    p.dustSpeed = 95f; p.burnSeconds = 60f; p.burnSize = 24f; p.scorchSize = 100f;
+                    p.dustSpeed = 95f; p.burnSeconds = 120f; p.burnSize = 36f; p.scorchSize = 130f; p.damageRadius = 95f; p.smallFires = 20;
                     p.loudness = 1f; p.rubble = 0.9f; p.shake = 1f;
                     break;
                 case ExplosionKind.PlayerJet:
@@ -124,7 +128,7 @@ namespace JetWars.Combat
                     p.fireballSize = 150f; p.fireballs = 7; p.fireballLife = 2.6f; p.spread = 36f;
                     p.sparks = 170; p.drops = 70; p.debris = 24; p.debrisSize = 5f;
                     p.fragmentSpeed = 95f; p.smokeSize = 150f; p.smokePuffs = 30; p.smokeLife = 28f;
-                    p.loudness = 1f; p.rubble = 0.5f; p.shake = 1f;
+                    p.loudness = 1f; p.rubble = 0.5f; p.shake = 1f; p.damageRadius = 85f;
                     break;
                 case ExplosionKind.Water:
                     p.flashSize = 90f; p.flashLight = 12000f; p.lightRange = 500f; p.shockSize = 220f;
@@ -146,7 +150,7 @@ namespace JetWars.Combat
             p.flashSize *= scale; p.lightRange *= scale; p.flashLight *= scale * scale; p.shockSize *= scale;
             p.fireballSize *= scale; p.spread *= scale; p.debrisSize *= scale; p.fragmentSpeed *= Mathf.Sqrt(scale);
             p.smokeSize *= scale; p.towerHeight *= scale; p.dustSize *= scale; p.dustSpeed *= Mathf.Sqrt(scale);
-            p.burnSize *= scale; p.scorchSize *= scale;
+            p.burnSize *= scale; p.scorchSize *= scale; p.damageRadius *= scale;
             return p;
         }
     }
