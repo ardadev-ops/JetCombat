@@ -28,14 +28,15 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 ## Explosionen (läuft)
 - [x] Acht Arten, Schichten, Nachexplosionen, Brände, Rauchsäule, Raketenschweif, Ton, Kamerastoß, Gamepad
 - [x] v0.25: räumliches Feuer, Größe, Druckwelle, Blendung, Zerbrechen, Krater, Testserien
-- [ ] Szene in Unity bauen, Bilder `series_*.png` und `20_` bis `26_` ansehen, **Run Tests** (83 Tests)
+- [ ] Szene in Unity bauen, Bilder `series_*.png` und `20_` bis `26_` ansehen, **Run Tests**
 - [ ] **JetWars → Measure Explosions**: 1 % low über 60 FPS bei 4 Abschüssen in 3 s, Objektzahl bleibt gleich
 - [ ] Im Kampf prüfen: Sind Fadenkreuz und Gegner durch den Rauch noch erkennbar?
 
 ## Sound (läuft)
 - [x] CC0-Aufnahmen in Schichten, Varianten, Mischung nah/mittel/fern, Echo, Druckwelle, Begrenzer
 - [x] Spielszenen offline durchgerechnet: Summe höchstens -1 dBFS, zehn Explosionen in 5 s verdrängen nur fast verklungene Töne
-- [ ] Szene in Unity bauen, **Run Tests** (seit v0.25 zusammen 83 Tests)
+- [x] An die großen Explosionen angepasst: Reichweite nach Feuergröße, Höhepunkt beim Auseinanderbrechen, Aufschlag der Teile, 28 Stimmen für Explosionen und 10 für Echos
+- [ ] Szene in Unity bauen, **Run Tests** (zusammen 86 Tests), Hörliste durchgehen
 - [ ] Im Spiel anhören (Kopfhörer und Laptop), FPS vergleichen: vorher 106 bis 128 im Schnitt, 1 % low 72 bis 84, `render scale` 1,00
 
 ## M1: Eine spielbare Mission

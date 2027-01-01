@@ -19,7 +19,7 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die Partikelsysteme. `FireVolumes` zeichnet die Feuerbälle als Raymarching in Würfeln (höchstens 48), `SmokeTowers`, `BlastLights`, `GroundFires` und `BurnMarks` haben feste Plätze. `BlastWaves` schiebt Rauch im Shader zur Seite. Regeln ohne Darstellung: `BlastRules`, `FireRules`, `ExplosionVariant`, `FlashLimiter`, `KillSequence`, `BurnSlots`.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
 - **Cameras, UI:** Darstellung.
-- **Audio:** `AudioBank` enthält alle Dateien, `SoundMix` die Lautstärken der Gruppen, `VoicePool` die Tonquellen für Einzelgeräusche. `MasterOutput` sitzt am Hörer und begrenzt die Summe. Regeln ohne Darstellung: `EchoRules`, `BlastDuck`, `PeakLimiter`, `MixRules`, dazu `BlastRules` für Explosionen.
+- **Audio:** `AudioBank` enthält alle Dateien, `SoundMix` die Lautstärken der Gruppen, `VoicePool` die Tonquellen für Einzelgeräusche. `MasterOutput` sitzt am Hörer und begrenzt die Summe. Regeln ohne Darstellung: `EchoRules`, `BlastDuck`, `PeakLimiter`, `MixRules`, dazu `BlastRules` für Explosionen (`Reach`: große Feuer klingen weiter weg noch nah).
 - **Editor:** erzeugt Welt, Materialien, Prefabs und Szene aus Code.
 
 ## Wichtig zu wissen

@@ -360,6 +360,9 @@ Gängig ist ein Wert von 0 bis 1, der schnell abklingt und **quadriert** wirkt: 
 ## 6. Aufnahmen und öffentliches Repository
 CC0 erlaubt die Weitergabe als Datei. Sonniss verbietet sie ausdrücklich, auch für bearbeitete Töne. Alle Quellen: `docs/AUDIO_LIZENZEN.md`.
 
+## Nachtrag: viele Explosionen kurz hintereinander (v0.26)
+Keine neuen Quellen, nur eigene Messung mit dem Mischcode des Spiels. Ein Abschuss besteht seit v0.25 aus bis zu neun Explosionen. Weil jede die folgenden leiser machte, lag das Auseinanderbrechen in 250 m Abstand bei -10,8 dB, der erste Treffer bei -8,3 dB. Kleine Explosionen zählen jetzt weniger (Lautheit im Quadrat), danach sind es -8,8 dB. Das folgt der HDR-Idee von oben: Wichtiges schiebt Unwichtiges weg, nicht umgekehrt.
+
 # Gewaltige Explosionen (Fortsetzung, 1. Januar 2027)
 
 Ergänzt den Abschnitt „Raketen und Explosionen“. Schichten, Rauchlicht, weiche Kanten und Brandflecken stehen dort. Hier geht es um die zwei offenen Fragen: das scharfe Feuer und das Spüren.

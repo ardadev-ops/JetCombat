@@ -265,7 +265,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
   `Smoke Life`, `Drops`, `Burn Seconds`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
   **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
-- **ExplosionDirector**: `Explosion Scale` (alle Explosionen größer oder kleiner), `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne).
+- **ExplosionDirector**: `Explosion Scale` (alle Explosionen größer oder kleiner), `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne), `Piece Volume` (aufschlagende Wrackteile).
 - **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Jet Jolt`, `Smoke Tremble`, `Gamepad Rumble`
 - **BlastFlash**: `Explosion Flash` (0 = aus), `Extra Exposure`, `Recover Seconds`
 - **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
@@ -297,7 +297,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – umgesetzt
 20. Flugphysik: Kurvenrate nach Tempo, ehrliche G-Last, Strömungsabriss, Dampf. – umgesetzt (v0.22)
 21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
-22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24)
+22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24, an große Explosionen angepasst in v0.26)
 23. Gewaltige Explosionen: räumliches Feuer, doppelte Größe, Druckwelle, Zerstörung, Blendung. – im Spiel noch zu prüfen (v0.25)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

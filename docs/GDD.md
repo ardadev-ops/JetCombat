@@ -35,7 +35,8 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 - **Rangfolge:** Warnungen, Explosionen, eigene Kanone, Raketen, dann Triebwerk und Wind. Lautes schiebt Leises kurz weg.
 - **Der Ort ist hörbar:** kurzes, hartes Echo in der Stadt, langes Rollen zwischen Bergen, fast nichts in 2000 m Höhe.
 - **Treffer** sind hell und kurz, **Fehlschüsse** dumpf, ein **Abschuss** ist ein schwerer metallischer Schlag, der sofort kommt.
-- **Druckwelle:** Unter 400 m wird das Hören kurz dumpf und kommt zurück. Kein Pfeifen. Knall und Wackeln kommen gleichzeitig.
+- **Ein Abschuss hat einen Höhepunkt:** Kleine Nachexplosionen dürfen das Auseinanderbrechen nicht übertönen. Abgebrochene Teile schlagen hörbar auf.
+- **Druckwelle:** Nah an einer Explosion (Abschuss unter etwa 560 m, kleinere ab 400 m) wird das Hören kurz dumpf und kommt zurück. Kein Pfeifen. Knall und Wackeln kommen gleichzeitig.
 
 ## Explosionen
 Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel größer als in echt.
