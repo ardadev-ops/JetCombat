@@ -9,7 +9,7 @@ namespace JetWars.Combat
     public sealed class FallingWrecks : MonoBehaviour
     {
         private const int PoolSize = 6;
-        private const float MaxTime = 16f, SmokeInterval = 0.05f, Gravity = 14f;
+        private const float MaxTime = 16f, SmokeInterval = 0.08f, Gravity = 14f;
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor"), EmissionId = Shader.PropertyToID("_EmissionColor");
 
         public static FallingWrecks Instance { get; private set; }

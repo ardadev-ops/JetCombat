@@ -58,15 +58,15 @@ namespace JetWars.Combat
                     break;
                 case FxLayer.Trail: // grows from a jet to a solid white rope, then drifts apart
                     s.Max = 2600; s.Drag = 1.5f; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
-                    s.Size = Curve(0f, 0.16f, 0.05f, 0.42f, 0.4f, 0.75f, 1f, 1.3f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
+                    s.Size = Curve(0f, 0.22f, 0.04f, 0.55f, 0.4f, 0.85f, 1f, 1.4f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
                     break;
                 case FxLayer.Column:
-                    s.Max = 700; s.Drag = 0.3f; s.Drift = new Vector3(9f, 9f, 3.8f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Max = 1700; s.Drag = 0.3f; s.Drift = new Vector3(10f, 13f, 4.2f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.22f, 0.25f, 0.55f, 1f, 1.5f); s.Alpha = Curve(0f, 0f, 0.03f, 1f, 0.6f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Smoke:
-                    s.Max = 500; s.Drag = 1.1f; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
-                    s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.05f, 1f, 1.7f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
+                    s.Max = 700; s.Drag = 1.6f; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.2f, 1f, 2f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Dust: // shoots up, stops, sinks back
                     s.Max = 300; s.Gravity = 0.55f; s.Drag = 1.3f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
@@ -245,7 +245,7 @@ namespace JetWars.Combat
                 renderer.renderMode = ParticleSystemRenderMode.Mesh;
                 renderer.alignment = ParticleSystemRenderSpace.World;
                 renderer.mesh = _shard;
-                AddLines(system, renderer, 0.9f, 3.2f, new Color(0.14f, 0.125f, 0.11f, 0.75f), materials.smokeLine);
+                AddLines(system, renderer, 0.8f, 1.7f, new Color(0.14f, 0.125f, 0.11f, 0.75f), materials.smokeLine);
             }
             system.Play();
             return system;

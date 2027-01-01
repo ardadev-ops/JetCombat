@@ -89,15 +89,20 @@ namespace JetWars.Combat
             }
         }
 
-        /// <summary>The cloud that stays: a few large puffs for the shape, smaller ones for the outline.</summary>
+        /// <summary>
+        /// The cloud that stays: large puffs in the middle hold it together, smaller ones sit close
+        /// on top of them and give it a lumpy outline.
+        /// </summary>
         private void Smoke(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity, bool surface)
         {
             for (int i = 0; i < p.smokePuffs; i++)
             {
+                bool core = i % 3 == 0;
                 Vector3 dir = Direction(normal, surface, 1f);
-                float size = p.smokeSize * (i < 3 ? Random.Range(0.85f, 1.1f) : Random.Range(0.4f, 0.75f));
-                _layers.Emit(FxLayer.Smoke, position + dir * (p.smokeSize * 0.12f), velocity * 0.3f + dir * (p.smokeSize * Random.Range(0.3f, 0.95f)),
-                    size * BillowScale, p.smokeLife * Random.Range(0.65f, 1f), Shade(p.smokeColor, 0.3f));
+                float size = p.smokeSize * (core ? Random.Range(0.8f, 1.1f) : Random.Range(0.35f, 0.7f));
+                float reach = core ? Random.Range(0.05f, 0.3f) : Random.Range(0.3f, 0.62f);
+                _layers.Emit(FxLayer.Smoke, position + dir * (p.smokeSize * reach * 0.35f), velocity * 0.3f + dir * (p.smokeSize * reach),
+                    size * BillowScale, p.smokeLife * Random.Range(0.7f, 1f), Shade(p.smokeColor, 0.3f));
             }
         }
 
@@ -107,7 +112,7 @@ namespace JetWars.Combat
         public void WreckFire(Vector3 position, Vector3 velocity, float size)
         {
             _layers.Emit(FxLayer.Flames, position + Random.insideUnitSphere * (size * 0.3f), velocity * 0.8f, size * Random.Range(1.5f, 2.3f), Random.Range(0.25f, 0.5f), Color.white);
-            _layers.Emit(FxLayer.Column, position, velocity * 0.15f + Random.insideUnitSphere * 2f, size * Random.Range(2.4f, 3.4f), Random.Range(7f, 11f), new Color(0.07f, 0.065f, 0.06f, 0.85f));
+            _layers.Emit(FxLayer.Column, position, velocity * 0.15f + Random.insideUnitSphere * 2f, size * Random.Range(3.2f, 4.8f), Random.Range(8f, 12f), new Color(0.05f, 0.045f, 0.042f, 0.85f));
             if (Random.value < 0.5f)
             {
                 _layers.Emit(FxLayer.Drops, position, velocity * 0.6f + Random.insideUnitSphere * 9f, Random.Range(0.3f, 0.7f), Random.Range(0.9f, 2f), Ember);
@@ -125,13 +130,13 @@ namespace JetWars.Combat
         public void ColumnPuff(Vector3 position, float size, float strength)
         {
             _layers.Emit(FxLayer.Column, position + Vector3.up * (size * 0.7f) + Random.insideUnitSphere * (size * 0.4f), Vector3.up * Random.Range(4f, 7f) + Random.insideUnitSphere * 1.2f,
-                size * Random.Range(3.2f, 4.6f), Random.Range(20f, 28f), new Color(0.06f, 0.055f, 0.05f, 0.9f * strength));
+                size * Random.Range(4.6f, 6.6f), Random.Range(24f, 32f), new Color(0.045f, 0.041f, 0.038f, 0.9f * strength));
         }
 
         /// <summary>Rocket smoke along the path, evenly spaced at every speed and frame rate.</summary>
         public void MissileTrail(Vector3 from, Vector3 to, ref float carry)
         {
-            const float spacing = 5.5f;
+            const float spacing = 4.5f;
             Vector3 path = to - from;
             float length = path.magnitude;
             if (length < 0.001f) return;
@@ -141,7 +146,7 @@ namespace JetWars.Combat
             {
                 float white = Random.Range(0.82f, 0.95f);
                 _layers.Emit(FxLayer.Trail, from + direction * at + Random.insideUnitSphere * 0.5f, direction * -6f + Random.insideUnitSphere * 2f,
-                    Random.Range(10f, 14.5f), Random.Range(11f, 15f), new Color(white, white, white, 0.92f));
+                    Random.Range(18f, 26f), Random.Range(12f, 16f), new Color(white, white, white, 0.92f));
             }
             carry = length - (at - spacing);
         }

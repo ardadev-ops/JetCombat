@@ -99,7 +99,7 @@ Shader "JetWars/FxPuff"
             // Glowing soot: white-hot over yellow and orange to dark red.
             float3 Glow(float heat)
             {
-                return float3(1.0, 0.50, 0.17) * heat * heat * 0.55 + float3(1.0, 0.86, 0.62) * pow(heat, 6.0);
+                return float3(1.0, 0.36, 0.07) * heat * heat * 0.6 + float3(1.0, 0.82, 0.52) * pow(heat, 9.0);
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -115,7 +115,7 @@ Shader "JetWars/FxPuff"
                 alpha *= saturate((scene - input.positionCS.w) / (input.fade.x * 0.18 + 0.5));
                 clip(alpha - 0.003);
 
-                float2 side = input.shape.xy;
+                float2 side = input.shape.xy * 0.75; // flatter than a ball, so puffs merge into one cloud
                 float3 normal = mul((float3x3)UNITY_MATRIX_I_V, float3(side, sqrt(saturate(1.0 - dot(side, side)))));
                 float facing = saturate(dot(normal, _JwSunDir) * 0.62 + 0.38);
                 // One look towards the sun: much smoke in the way means shadow.

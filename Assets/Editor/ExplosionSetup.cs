@@ -31,9 +31,9 @@ namespace JetWars.EditorTools
             void Assign(string name, Material material) => materials.FindPropertyRelative(name).objectReferenceValue = material;
             Assign("shock", Create("M_Shockwave", "JetWars/Shockwave", null));
             Assign("billow", Puff("M_FxBillow", "T_Billow", 8, 0f, 0.55f, 0.75f));
-            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 7f, 0.5f, 0.7f));
-            Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 11f, 0.35f, 1.1f));
-            Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 11f, 0.35f, 1.1f));
+            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 5.5f, 0.5f, 0.7f));
+            Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 6f, 0.35f, 1.1f));
+            Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 6f, 0.35f, 1.1f));
             Assign("spark", Glow("M_FxSpark", glow, new Color(9f, 6.3f, 4f), false));
             Assign("flash", Glow("M_FxFlash", glow, new Color(13f, 11f, 8.5f), false));
             Assign("smokeLine", Glow("M_FxSmokeLine", null, Color.white, true));
