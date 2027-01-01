@@ -13,26 +13,29 @@ MonoBehaviour:
   m_Name: Explosion_PlayerJet
   m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
   kind: 6
-  flashSize: 116
-  flashLight: 6000
-  lightRange: 260
-  shockSize: 238
-  fireballSize: 49
-  fireballs: 8
-  fireballLife: 1.7
-  spread: 15
-  sparks: 60
-  drops: 50
-  debris: 20
-  fragmentSpeed: 60
-  smokeSize: 52
-  smokePuffs: 19
-  smokeLife: 22
-  smokeColor: {r: 0.1, g: 0.092, b: 0.085, a: 0.95}
+  flashSize: 300
+  flashLight: 60000
+  lightRange: 900
+  shockSize: 400
+  fireballSize: 150
+  fireballs: 7
+  fireballLife: 2.6
+  spread: 36
+  sparks: 170
+  drops: 70
+  debris: 24
+  debrisSize: 5
+  fragmentSpeed: 95
+  smokeSize: 150
+  smokePuffs: 30
+  smokeLife: 28
+  smokeColor: {r: 0.22, g: 0.2, b: 0.185, a: 0.95}
+  towerHeight: 0
+  dustRing: 0
   dust: 0
   dustSize: 17
   dustSpeed: 48
-  dustColor: {r: 0.17, g: 0.12, b: 0.075, a: 0.95}
+  dustColor: {r: 0.4, g: 0.32, b: 0.22, a: 0.95}
   burnSeconds: 0
   burnSize: 9
   scorchSize: 0

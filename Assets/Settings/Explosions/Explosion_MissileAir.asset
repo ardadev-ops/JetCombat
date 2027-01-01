@@ -13,29 +13,32 @@ MonoBehaviour:
   m_Name: Explosion_MissileAir
   m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
   kind: 0
-  flashSize: 68
-  flashLight: 3500
-  lightRange: 260
-  shockSize: 150
-  fireballSize: 30
+  flashSize: 150
+  flashLight: 25000
+  lightRange: 600
+  shockSize: 200
+  fireballSize: 72
   fireballs: 4
-  fireballLife: 1
-  spread: 8
-  sparks: 55
-  drops: 12
-  debris: 4
-  fragmentSpeed: 85
-  smokeSize: 29
-  smokePuffs: 11
-  smokeLife: 15
-  smokeColor: {r: 0.22, g: 0.21, b: 0.2, a: 0.85}
+  fireballLife: 1.7
+  spread: 19
+  sparks: 110
+  drops: 18
+  debris: 6
+  debrisSize: 2.5
+  fragmentSpeed: 110
+  smokeSize: 66
+  smokePuffs: 14
+  smokeLife: 16
+  smokeColor: {r: 0.36, g: 0.34, b: 0.32, a: 0.9}
+  towerHeight: 0
+  dustRing: 0
   dust: 0
   dustSize: 17
   dustSpeed: 48
-  dustColor: {r: 0.17, g: 0.12, b: 0.075, a: 0.95}
+  dustColor: {r: 0.4, g: 0.32, b: 0.22, a: 0.95}
   burnSeconds: 0
   burnSize: 9
   scorchSize: 0
   loudness: 0.8
   rubble: 0
-  shake: 0.65
+  shake: 0.75

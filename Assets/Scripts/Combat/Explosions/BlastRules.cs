@@ -12,13 +12,31 @@ namespace JetWars.Combat
     public static class BlastRules
     {
         /// <summary>Nothing shakes beyond this distance (metres).</summary>
-        public const float ShakeRange = 400f;
+        public const float ShakeRange = 1500f;
+        /// <summary>Other sounds give way to a blast within this distance (metres).</summary>
+        public const float DeafRange = 400f;
 
-        /// <summary>Shock for the camera, 0..1. Strong close by, falling off fast, exactly 0 at the range.</summary>
+        /// <summary>Shock for the camera, 0..1. Full up to 120 m, still felt at 800 m, exactly 0 at the range.</summary>
         public static float Shake(float power, float distance)
         {
-            float near = Mathf.Clamp01(1f - distance / ShakeRange);
-            return Mathf.Clamp01(power) * near * near;
+            float near = Mathf.Clamp01((ShakeRange - distance) / (ShakeRange - 120f));
+            return Mathf.Clamp01(power) * Mathf.Pow(near, 1.35f);
+        }
+
+        /// <summary>
+        /// How much a blast dazzles, 0..1: the share of the picture the fire takes up, less so when it
+        /// is off to the side. "facing" is the cosine between view and blast.
+        /// </summary>
+        public static float Dazzle(float fireSize, float distance, float facing)
+        {
+            float share = fireSize / Mathf.Max(distance, fireSize * 0.5f);
+            return Mathf.Clamp01(share * 2.2f) * Mathf.Lerp(0.25f, 1f, Mathf.Clamp01(facing * 1.6f - 0.3f));
+        }
+
+        /// <summary>Trembling 0..1 inside hot, torn air; it calms down over eight seconds.</summary>
+        public static float Tremble(float distance, float radius, float age)
+        {
+            return Mathf.Clamp01(1.4f - 1.4f * distance / radius) * Mathf.Clamp01(1f - age / 8f);
         }
 
         /// <summary>
@@ -45,10 +63,10 @@ namespace JetWars.Combat
             };
         }
 
-        /// <summary>How far a blast pushes all other sound away, 0..1. Nothing beyond the shaking range.</summary>
+        /// <summary>How far a blast pushes all other sound away, 0..1. Nothing beyond <see cref="DeafRange"/>.</summary>
         public static float Deafening(float loudness, float distance)
         {
-            return Mathf.Clamp01(loudness) * Mathf.Clamp01(1f - distance / ShakeRange);
+            return Mathf.Clamp01(loudness) * Mathf.Clamp01(1f - distance / DeafRange);
         }
 
         /// <summary>Several blasts at once must not add up to a distorted mess.</summary>

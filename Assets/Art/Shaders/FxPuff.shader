@@ -9,6 +9,7 @@ Shader "JetWars/FxPuff"
         _Tiles ("Frames (x, y)", Vector) = (8, 8, 0, 0)
         _Fire ("Brightness of the fire", Float) = 9
         _Erode ("Tearing apart with age", Range(0, 1)) = 0.5
+        _Ember ("Glow inside young smoke", Float) = 0
         _MaxCover ("Largest share of the picture height", Float) = 1.1
     }
     SubShader
@@ -37,10 +38,13 @@ Shader "JetWars/FxPuff"
                 float _Fire;
                 float _Erode;
                 float _MaxCover;
+                float _Ember;
             CBUFFER_END
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
             float4 _JwBlasts[6]; // position, strength
+            float4 _JwWaves[4];  // centre of a pressure wave, distance it has travelled
+            float4 _JwWavePush[4]; // reach, metres of displacement
 
             struct Attributes
             {
@@ -68,6 +72,18 @@ Shader "JetWars/FxPuff"
                 float3 world = TransformObjectToWorld(input.positionOS.xyz);
                 float3 centre = TransformObjectToWorld(float3(input.data.zw, input.more.x));
                 float size = max(input.more.y, 0.01);
+
+                // Pressure waves shove smoke aside as they pass. The cloud of the blast itself stays.
+                float3 shove = 0.0;
+                for (int w = 0; w < 4; w++)
+                {
+                    float3 off = centre - _JwWaves[w].xyz;
+                    float far = length(off), reach = max(_JwWavePush[w].x, 0.01);
+                    float passed = saturate((_JwWaves[w].w - far) / 25.0);
+                    shove += off / max(far, 0.01) * (_JwWavePush[w].y * passed * smoothstep(0.2, 0.45, far / reach) * (1.0 - smoothstep(0.6, 1.0, far / reach)));
+                }
+                world += shove;
+                centre += shove;
                 output.positionCS = TransformWorldToHClip(world);
                 output.color = input.color;
                 output.uv = input.uv;
@@ -133,6 +149,10 @@ Shader "JetWars/FxPuff"
                     + input.glow * (0.35 + 0.65 * (1.0 - facing));
 
                 float3 color = input.color.rgb * light * detail + Glow(puff.g) * _Fire;
+                // Fire still burning inside young smoke shines through the dark creases.
+                float young = saturate(1.0 - age * 5.0);
+                float crease = saturate(1.5 - puff.r * 2.4) * young;
+                color += float3(1.0, 0.16, 0.012) * crease * crease * _Ember * input.color.a;
                 color = color * input.clear + input.haze;
                 return half4(color * alpha, alpha);
             }

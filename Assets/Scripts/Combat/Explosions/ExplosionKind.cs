@@ -26,14 +26,17 @@ namespace JetWars.Combat
         public readonly float Loudness;
         /// <summary>0..1, share of falling rubble in the sound.</summary>
         public readonly float Rubble;
+        /// <summary>Diameter of the largest fire (metres).</summary>
+        public readonly float FireSize;
 
-        public Blast(ExplosionKind kind, Vector3 position, float shake, float loudness, float rubble)
+        public Blast(ExplosionKind kind, Vector3 position, float shake, float loudness, float rubble, float fireSize)
         {
             Kind = kind;
             Position = position;
             Shake = shake;
             Loudness = loudness;
             Rubble = rubble;
+            FireSize = fireSize;
         }
     }
 }

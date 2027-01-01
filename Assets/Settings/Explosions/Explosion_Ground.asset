@@ -13,29 +13,32 @@ MonoBehaviour:
   m_Name: Explosion_Ground
   m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
   kind: 3
-  flashSize: 77
-  flashLight: 5000
-  lightRange: 260
-  shockSize: 162
-  fireballSize: 36
-  fireballs: 4
-  fireballLife: 1.1
-  spread: 9
-  sparks: 34
-  drops: 14
-  debris: 14
-  fragmentSpeed: 48
-  smokeSize: 38
-  smokePuffs: 11
-  smokeLife: 20
-  smokeColor: {r: 0.1, g: 0.092, b: 0.085, a: 0.95}
-  dust: 32
-  dustSize: 21
-  dustSpeed: 65
-  dustColor: {r: 0.17, g: 0.12, b: 0.075, a: 0.95}
-  burnSeconds: 35
-  burnSize: 9
-  scorchSize: 36
+  flashSize: 170
+  flashLight: 30000
+  lightRange: 700
+  shockSize: 250
+  fireballSize: 95
+  fireballs: 6
+  fireballLife: 2
+  spread: 27
+  sparks: 90
+  drops: 26
+  debris: 18
+  debrisSize: 4
+  fragmentSpeed: 65
+  smokeSize: 75
+  smokePuffs: 12
+  smokeLife: 24
+  smokeColor: {r: 0.22, g: 0.2, b: 0.185, a: 0.95}
+  towerHeight: 200
+  dustRing: 56
+  dust: 34
+  dustSize: 34
+  dustSpeed: 88
+  dustColor: {r: 0.4, g: 0.32, b: 0.22, a: 0.95}
+  burnSeconds: 40
+  burnSize: 14
+  scorchSize: 62
   loudness: 0.95
   rubble: 0.8
-  shake: 0.85
+  shake: 0.9

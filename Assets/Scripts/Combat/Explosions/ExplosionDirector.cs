@@ -5,42 +5,44 @@ namespace JetWars.Combat
 {
     /// <summary>
     /// Entry point for everything that blows up, burns or leaves rocket smoke. Picks the profile,
-    /// runs the single fires one after another and tells sound and camera about the blast.
+    /// starts everything it consists of and tells sound and camera about the blast.
     /// </summary>
     public sealed class ExplosionDirector : MonoBehaviour
     {
-        private const int MaxPending = 64;
+        private const int MaxMarks = 48, MaxSmallFires = 14;
 
         [Tooltip("One profile per kind of explosion (Assets/Settings/Explosions).")]
         [SerializeField] private ExplosionProfile[] profiles;
         [SerializeField] private FxMaterials materials;
         [SerializeField] private Material scorchMaterial;
+        [SerializeField] private Material fireballMaterial;
         [SerializeField] private Mesh scorchBox;
+        [Tooltip("Makes all explosions larger or smaller together. 1 = the sizes in the profiles.")]
+        [SerializeField, Range(0.25f, 2f)] private float explosionScale = 1f;
         [Tooltip("Most fires burning at the same time. The oldest one dies down for a new one.")]
         [SerializeField, Range(2, 16)] private int maxFires = 8;
         [Tooltip("Height of rivers and sea. Hits below it splash instead of burning.")]
         [SerializeField] private float waterHeight = -1.2f;
 
-        private struct Pending
-        {
-            public float At;
-            public ExplosionProfile Profile;
-            public Vector3 Position, Normal, Velocity;
-        }
-
-        private readonly Pending[] _pending = new Pending[MaxPending];
-        private ExplosionProfile[] _byKind;
-        private int _pendingCount;
-        private float _time;
+        private readonly HotAir _hotAir = new HotAir();
+        private ExplosionProfile[] _originals, _byKind;
+        private float _usedScale;
+        private VariantPicker _variants;
         private Transform _root;
         private FxLayers _layers;
         private ExplosionFx _fx;
         private BlastLights _lights;
-        private GroundFires _fires;
+        private GroundFires _fires, _smallFires;
+        private FireVolumes _volumes;
+        private SmokeTowers _towers;
+        private BlastWaves _waves;
+        private BurnMarks _marks;
 
         public event Action<Blast> Exploded;
 
-        public int ParticleCount => _layers != null ? _layers.ParticleCount : 0;
+        /// <summary>Particles and fireballs.</summary>
+        public int ParticleCount => _layers != null ? _layers.ParticleCount + _volumes.Burning : 0;
+        public int MarkCount => _marks != null ? _marks.Visible : 0;
         public int FireCount => _fires != null ? _fires.Slots.Burning : 0;
         /// <summary>Objects created for effects; stays the same however long the fight lasts.</summary>
         public int ObjectCount => _root != null ? _root.GetComponentsInChildren<Transform>(true).Length : 0;
@@ -59,7 +61,10 @@ namespace JetWars.Combat
         public void Release()
         {
             _lights?.Clear();
+            _waves?.Clear();
             _layers?.Dispose();
+            if (_byKind != null) foreach (ExplosionProfile p in _byKind) Discard(p);
+            _byKind = null;
         }
 
         private void Update()
@@ -73,31 +78,64 @@ namespace JetWars.Combat
             if (_root != null) return;
             _root = new GameObject("Effects").transform;
             _root.SetParent(transform, false);
-            _byKind = new ExplosionProfile[Enum.GetValues(typeof(ExplosionKind)).Length];
+            _originals = new ExplosionProfile[Enum.GetValues(typeof(ExplosionKind)).Length];
             if (profiles != null)
             {
-                foreach (ExplosionProfile profile in profiles) if (profile != null) _byKind[(int)profile.kind] = profile;
+                foreach (ExplosionProfile profile in profiles) if (profile != null) _originals[(int)profile.kind] = profile;
             }
-            for (int i = 0; i < _byKind.Length; i++) if (_byKind[i] == null) _byKind[i] = ExplosionProfile.CreateDefault((ExplosionKind)i);
+            for (int i = 0; i < _originals.Length; i++) if (_originals[i] == null) _originals[i] = ExplosionProfile.CreateDefault((ExplosionKind)i);
+            _variants = new VariantPicker(_originals.Length, new System.Random());
+            ApplyScale();
+
             _layers = new FxLayers(_root, materials);
-            _fx = new ExplosionFx(_layers);
+            _volumes = new FireVolumes(_root, scorchBox, fireballMaterial, (int)FxLayer.FireB);
+            _fx = new ExplosionFx(_layers, _volumes);
             _lights = new BlastLights(_root);
-            _fires = new GroundFires(_root, _fx, scorchBox, scorchMaterial, maxFires);
+            _waves = new BlastWaves();
+            _towers = new SmokeTowers(_fx);
+            _fires = new GroundFires(_root, _fx, maxFires, false);
+            _smallFires = new GroundFires(_root, _fx, MaxSmallFires, true);
+            _marks = new BurnMarks(_root, scorchBox, scorchMaterial, MaxMarks);
         }
 
-        /// <summary>Moves lights, fires and delayed fireballs on. Particles move by themselves in Play mode.</summary>
+        /// <summary>Works on copies, so the assets keep their values.</summary>
+        private void ApplyScale()
+        {
+            _usedScale = explosionScale;
+            if (_byKind == null) _byKind = new ExplosionProfile[_originals.Length];
+            for (int i = 0; i < _byKind.Length; i++)
+            {
+                Discard(_byKind[i]);
+                _byKind[i] = _originals[i].Scaled(explosionScale);
+            }
+        }
+
+        private static void Discard(ExplosionProfile profile)
+        {
+            if (profile == null) return;
+            if (Application.isPlaying) Destroy(profile);
+            else DestroyImmediate(profile);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Takes over values changed in the Inspector during Play mode.</summary>
+        private void OnValidate()
+        {
+            _usedScale = -1f;
+        }
+#endif
+
+        /// <summary>Moves everything on except the particles, which move by themselves in Play mode.</summary>
         public void Step(float dt)
         {
-            _time += dt;
-            for (int i = _pendingCount - 1; i >= 0; i--)
-            {
-                if (_pending[i].At > _time) continue;
-                Pending p = _pending[i];
-                _pending[i] = _pending[--_pendingCount];
-                _fx.Fireball(p.Profile, p.Position, p.Normal, p.Velocity, false);
-            }
+            _volumes.Step(dt);
+            _towers.Step(dt);
+            _waves.Step(dt);
+            _hotAir.Step(dt);
             _lights.Step(dt);
             _fires.Step(dt);
+            _smallFires.Step(dt);
+            _marks.Step(dt);
         }
 
         /// <summary>Step for pictures outside Play mode.</summary>
@@ -131,22 +169,64 @@ namespace JetWars.Combat
         public void Explode(ExplosionKind kind, Vector3 position, Vector3 normal, Vector3 velocity)
         {
             if (_fx == null) return;
+            if (!Mathf.Approximately(_usedScale, explosionScale)) ApplyScale();
             ExplosionProfile p = _byKind[(int)kind];
+            ExplosionVariant variant = ExplosionVariant.All[_variants.Next((int)kind)];
+            bool surface = normal != Vector3.zero;
             _fx.Burst(p, position, normal, velocity);
-            for (int i = 0; i < p.fireballs; i++)
+            _fx.Fireballs(p, variant, position, normal, velocity);
+            _lights.Flash(position + normal * (p.fireballSize * 0.5f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife);
+            _waves.Start(position, p.shockSize);
+            _hotAir.Add(position, Mathf.Max(p.smokeSize, p.fireballSize));
+            if (surface)
             {
-                if (i < 2) _fx.Fireball(p, position, normal, velocity, i == 0);
-                else Delay(p, position, normal, velocity, (i - 1) * UnityEngine.Random.Range(0.04f, 0.09f));
+                // Off a wall the tower starts in front of it, on the ground in the crater.
+                if (p.towerHeight > 0f) _towers.Raise(position + normal * (p.fireballSize * 0.3f), p.towerHeight, p.smokeLife, p.smokeColor);
+                _marks.Add(position, normal, p.scorchSize, kind == ExplosionKind.Building);
+                if (p.burnSeconds > 0f)
+                {
+                    _fires.Ignite(position, normal, p.burnSeconds, p.burnSize);
+                    Scatter(p, position, kind == ExplosionKind.WreckCrash ? 5 : 2);
+                }
             }
-            _lights.Flash(position + normal * (p.fireballSize * 0.35f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife);
-            if (p.burnSeconds > 0f) _fires.Ignite(position, normal, p.burnSeconds, p.burnSize, p.scorchSize);
-            Exploded?.Invoke(new Blast(kind, position, p.shake, p.loudness, p.rubble));
+            Exploded?.Invoke(new Blast(kind, position, p.shake, p.loudness, p.rubble, p.fireballSize));
         }
 
-        private void Delay(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity, float seconds)
+        /// <summary>Burning bits all around the impact.</summary>
+        private void Scatter(ExplosionProfile p, Vector3 position, int count)
         {
-            if (_pendingCount >= MaxPending) return;
-            _pending[_pendingCount++] = new Pending { At = _time + seconds, Profile = p, Position = position + velocity * (seconds * 0.4f), Normal = normal, Velocity = velocity };
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 side = UnityEngine.Random.insideUnitCircle.normalized * (p.fireballSize * UnityEngine.Random.Range(0.4f, 1.1f));
+                Vector3 from = position + new Vector3(side.x, p.fireballSize * 0.6f, side.y);
+                if (Physics.Raycast(from, Vector3.down, out RaycastHit hit, p.fireballSize * 2f, ~0, QueryTriggerInteraction.Ignore) && hit.point.y > waterHeight)
+                {
+                    _smallFires.Ignite(hit.point, hit.normal, UnityEngine.Random.Range(0.5f, 1f) * p.burnSeconds, p.burnSize * UnityEngine.Random.Range(0.2f, 0.4f));
+                }
+            }
+        }
+
+        /// <summary>A small burning piece comes down: a puff of dust, a mark and a little fire, no explosion.</summary>
+        public void LandPiece(in RaycastHit hit, float size)
+        {
+            if (_fx == null) return;
+            bool water = hit.point.y < waterHeight;
+            Vector3 position = water ? new Vector3(hit.point.x, waterHeight, hit.point.z) : hit.point;
+            _fx.PieceImpact(position, water ? Vector3.up : hit.normal, size, water);
+            if (water) return;
+            _marks.Add(position, hit.normal, size * 5f, false);
+            _smallFires.Ignite(position, hit.normal, UnityEngine.Random.Range(22f, 45f), size);
+        }
+
+        /// <summary>How torn and hot the air is at a place, 0..1.</summary>
+        public float TrembleAt(Vector3 position)
+        {
+            return _hotAir.At(position);
+        }
+
+        public void SparksAhead(Vector3 position, Vector3 forward, Vector3 away, float amount)
+        {
+            _fx?.SparksAhead(position, forward, away, amount);
         }
 
         // ------------------------------------------------------------------ continuous effects
@@ -165,7 +245,7 @@ namespace JetWars.Combat
         {
             if (_fx == null) return;
             _fx.MissileIgnition(position, forward, velocity);
-            _lights.Flash(position - forward * 3f, velocity, 900f, 70f, 0.35f);
+            _lights.Flash(position - forward * 3f, velocity, 2500f, 90f, 0.35f);
         }
     }
 }

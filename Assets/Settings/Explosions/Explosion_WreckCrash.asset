@@ -13,29 +13,32 @@ MonoBehaviour:
   m_Name: Explosion_WreckCrash
   m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
   kind: 5
-  flashSize: 116
-  flashLight: 6000
-  lightRange: 300
-  shockSize: 212
-  fireballSize: 58
-  fireballs: 8
-  fireballLife: 2.1
-  spread: 20
-  sparks: 40
-  drops: 44
-  debris: 20
-  fragmentSpeed: 56
-  smokeSize: 55
-  smokePuffs: 17
-  smokeLife: 26
-  smokeColor: {r: 0.1, g: 0.092, b: 0.085, a: 0.95}
-  dust: 24
-  dustSize: 25
-  dustSpeed: 55
-  dustColor: {r: 0.17, g: 0.12, b: 0.075, a: 0.95}
+  flashSize: 300
+  flashLight: 55000
+  lightRange: 900
+  shockSize: 400
+  fireballSize: 150
+  fireballs: 9
+  fireballLife: 2.8
+  spread: 42
+  sparks: 150
+  drops: 70
+  debris: 26
+  debrisSize: 6
+  fragmentSpeed: 80
+  smokeSize: 130
+  smokePuffs: 20
+  smokeLife: 28
+  smokeColor: {r: 0.22, g: 0.2, b: 0.185, a: 0.95}
+  towerHeight: 400
+  dustRing: 60
+  dust: 34
+  dustSize: 48
+  dustSpeed: 95
+  dustColor: {r: 0.4, g: 0.32, b: 0.22, a: 0.95}
   burnSeconds: 60
-  burnSize: 16
-  scorchSize: 55
+  burnSize: 24
+  scorchSize: 100
   loudness: 1
   rubble: 0.9
   shake: 1

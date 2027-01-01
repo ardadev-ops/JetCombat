@@ -11,6 +11,7 @@ namespace JetWars.Combat
         Shock,
         Trail,
         Column,
+        Ring,
         Smoke,
         Dust,
         Debris,
@@ -19,6 +20,7 @@ namespace JetWars.Combat
         FireB,
         Sparks,
         Drops,
+        Brands,
         Flash,
     }
 
@@ -26,7 +28,7 @@ namespace JetWars.Combat
     [Serializable]
     public struct FxMaterials
     {
-        public Material shock, billow, flames, fireA, fireB, spark, flash, debris, smokeLine;
+        public Material shock, billow, smoke, flames, fireA, fireB, spark, flash, debris, smokeLine;
     }
 
     /// <summary>How the particles of one layer move and change. Everything else comes with each particle.</summary>
@@ -56,26 +58,30 @@ namespace JetWars.Combat
             switch (layer)
             {
                 case FxLayer.Shock:
-                    s.Max = 24; s.Size = Curve(0f, 0.08f, 0.35f, 0.62f, 1f, 1f);
+                    s.Max = 40; s.Size = Curve(0f, 0.1f, 0.4f, 0.64f, 1f, 1f);
                     break;
                 case FxLayer.Trail: // grows from a jet to a solid white rope, then drifts apart
                     s.Max = 2600; s.Drift = new Vector3(5f, 0.8f, 2f); s.Tiles = 8; s.Cycles = 0.5f;
                     s.Size = Curve(0f, 0.22f, 0.04f, 0.55f, 0.4f, 0.85f, 1f, 1.4f); s.Alpha = Curve(0f, 1f, 0.55f, 0.95f, 0.85f, 0.45f, 1f, 0f);
                     break;
                 case FxLayer.Column:
-                    s.Max = 1700; s.Drag = 0.3f; s.Drift = new Vector3(10f, 13f, 4.2f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Max = 1900; s.Drag = 0.3f; s.Drift = new Vector3(10f, 19f, 4.2f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.22f, 0.25f, 0.55f, 1f, 1.5f); s.Alpha = Curve(0f, 0f, 0.03f, 1f, 0.6f, 0.9f, 1f, 0f);
                     break;
+                case FxLayer.Ring: // dust racing outwards along the ground
+                    s.Max = 420; s.Drag = 90f; s.Drift = new Vector3(4f, 1.5f, 1.6f); s.Tiles = 8; s.Cycles = 0.4f;
+                    s.Size = Curve(0f, 0.25f, 0.25f, 0.8f, 1f, 1.5f); s.Alpha = Curve(0f, 0.9f, 0.3f, 0.75f, 1f, 0f);
+                    break;
                 case FxLayer.Smoke:
-                    s.Max = 700; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
+                    s.Max = 1500; s.Drift = new Vector3(8f, 4f, 3.4f); s.Tiles = 8; s.Cycles = 0.8f;
                     s.Size = Curve(0f, 0.3f, 0.06f, 0.75f, 0.3f, 1.2f, 1f, 2f); s.Alpha = Curve(0f, 0f, 0.025f, 1f, 0.55f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Dust: // shoots up, stops, sinks back
-                    s.Max = 300; s.Gravity = 0.55f; s.Drag = 32f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
+                    s.Max = 420; s.Gravity = 0.55f; s.Drag = 32f; s.Drift = new Vector3(3f, 0f, 1.2f); s.Tiles = 8; s.Cycles = 0.4f;
                     s.Size = Curve(0f, 0.25f, 0.12f, 0.7f, 1f, 1.7f); s.Alpha = Curve(0f, 1f, 0.35f, 0.9f, 1f, 0f);
                     break;
                 case FxLayer.Debris:
-                    s.Max = 160; s.Gravity = 1.6f; s.Alpha = Curve(0f, 1f, 1f, 1f);
+                    s.Max = 320; s.Gravity = 1.6f; s.Alpha = Curve(0f, 1f, 1f, 1f);
                     break;
                 case FxLayer.Flames:
                     s.Max = 260; s.Drift = new Vector3(2f, 5f, 0.8f); s.Tiles = 8; s.Cycles = 1f;
@@ -87,10 +93,13 @@ namespace JetWars.Combat
                     s.Size = Curve(0f, 0.75f, 0.1f, 1.15f, 1f, 1.5f); s.Alpha = Curve(0f, 1f, 0.8f, 1f, 1f, 0f);
                     break;
                 case FxLayer.Sparks:
-                    s.Max = 700; s.Gravity = 0.6f; s.Drag = 1.1f; s.Size = Curve(0f, 1f, 1f, 0.3f); s.Alpha = Curve(0f, 1f, 0.6f, 0.8f, 1f, 0f);
+                    s.Max = 1800; s.Gravity = 0.6f; s.Drag = 1.1f; s.Size = Curve(0f, 1f, 1f, 0.3f); s.Alpha = Curve(0f, 1f, 0.6f, 0.8f, 1f, 0f);
                     break;
                 case FxLayer.Drops: // burning pieces: fall slowly enough to be seen as rain
-                    s.Max = 500; s.Gravity = 1.1f; s.Drag = 0.35f; s.Size = Curve(0f, 1f, 1f, 0.45f); s.Alpha = Curve(0f, 1f, 0.75f, 0.9f, 1f, 0f);
+                    s.Max = 1100; s.Gravity = 1.1f; s.Drag = 0.35f; s.Size = Curve(0f, 1f, 1f, 0.45f); s.Alpha = Curve(0f, 1f, 0.75f, 0.9f, 1f, 0f);
+                    break;
+                case FxLayer.Brands: // the fire on a piece of debris: flies exactly like it
+                    s.Max = 320; s.Gravity = 1.6f; s.Size = Curve(0f, 1f, 1f, 0.35f); s.Alpha = Curve(0f, 1f, 0.7f, 0.85f, 1f, 0f);
                     break;
                 case FxLayer.Flash:
                     s.Max = 60; s.Size = Curve(0f, 0.6f, 0.3f, 1f, 1f, 0.85f); s.Alpha = Curve(0f, 1f, 0.35f, 0.9f, 1f, 0f);
@@ -241,13 +250,17 @@ namespace JetWars.Combat
             {
                 AddLines(system, renderer, 0.55f, 0.8f, new Color(1f, 0.45f, 0.12f, 0.8f), materials.spark);
             }
+            else if (layer == FxLayer.Brands)
+            {
+                AddLines(system, renderer, 0.5f, 0.3f, new Color(1f, 0.42f, 0.1f, 0.7f), materials.spark);
+            }
             else if (layer == FxLayer.Debris)
             {
                 main.startRotation3D = true;
                 renderer.renderMode = ParticleSystemRenderMode.Mesh;
                 renderer.alignment = ParticleSystemRenderSpace.World;
                 renderer.mesh = _shard;
-                AddLines(system, renderer, 0.8f, 1.7f, new Color(0.14f, 0.125f, 0.11f, 0.75f), materials.smokeLine);
+                AddLines(system, renderer, 0.9f, 1.5f, new Color(0.14f, 0.125f, 0.11f, 0.75f), materials.smokeLine);
             }
             system.Play();
             return system;
@@ -263,7 +276,9 @@ namespace JetWars.Combat
                 case FxLayer.FireB: return m.fireB;
                 case FxLayer.Debris: return m.debris;
                 case FxLayer.Sparks:
-                case FxLayer.Drops: return m.spark;
+                case FxLayer.Drops:
+                case FxLayer.Brands: return m.spark;
+                case FxLayer.Smoke: return m.smoke;
                 case FxLayer.Flash: return m.flash;
                 default: return m.billow;
             }

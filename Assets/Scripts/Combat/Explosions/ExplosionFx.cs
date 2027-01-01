@@ -5,48 +5,82 @@ namespace JetWars.Combat
     /// <summary>Turns a profile into particles. Knows nothing about when or why something explodes.</summary>
     public sealed class ExplosionFx
     {
+        /// <summary>Base colour of flames. With a light one the sun turns them into white smoke.</summary>
+        private static readonly Color Soot = new Color(0.2f, 0.17f, 0.15f, 1f);
         // The pictures in the flipbooks do not fill their frames.
         private const float FireAScale = 1.55f, FireBScale = 1.35f, BillowScale = 1.15f;
         private static readonly Color Hot = new Color(1f, 0.9f, 0.72f, 1f), Ember = new Color(1f, 0.55f, 0.2f, 1f);
 
         private readonly FxLayers _layers;
+        private readonly FireVolumes _volumes;
 
-        public ExplosionFx(FxLayers layers)
+        public ExplosionFx(FxLayers layers, FireVolumes volumes)
         {
             _layers = layers;
+            _volumes = volumes;
         }
 
-        /// <summary>Everything of the first instant. Fires that follow a moment later come through <see cref="Fireball"/>.</summary>
+        /// <summary>Everything of the first instant except the fires, see <see cref="Fireballs"/>.</summary>
         public void Burst(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity)
         {
             bool surface = normal != Vector3.zero;
             _layers.Emit(FxLayer.Flash, position, velocity, p.flashSize, 0.09f, Color.white);
             _layers.Emit(FxLayer.Flash, position, velocity, p.flashSize * 0.55f, 0.22f, new Color(1f, 0.72f, 0.4f, 0.8f));
-            if (p.shockSize > 0f) _layers.Emit(FxLayer.Shock, position, Vector3.zero, p.shockSize, 0.42f, Color.white);
+            Shock(position, p.shockSize);
 
             for (int i = 0; i < p.sparks; i++)
             {
                 Vector3 dir = Direction(normal, surface, 0.9f);
-                _layers.Emit(FxLayer.Sparks, position + dir * (p.fireballSize * 0.15f), velocity * 0.5f + dir * (p.fragmentSpeed * Random.Range(0.6f, 2.4f)),
-                    Random.Range(0.3f, 0.8f), Random.Range(0.4f, 1.3f), Hot);
+                _layers.Emit(FxLayer.Sparks, position + dir * (p.fireballSize * 0.3f), velocity * 0.5f + dir * (p.fragmentSpeed * Random.Range(0.8f, 3f)),
+                    Random.Range(0.5f, 1.3f), Random.Range(0.5f, 1.7f), Hot);
             }
             Drops(p, position, normal, velocity, surface);
             Debris(p, position, normal, velocity, surface);
             Dust(p, position, normal);
+            Ring(p, position, normal);
             Smoke(p, position, normal, velocity, surface);
         }
 
-        /// <summary>One of the several fires of an explosion; the first is the largest.</summary>
-        public void Fireball(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity, bool first)
+        public void Shock(Vector3 position, float size)
+        {
+            if (size > 0f) _layers.Emit(FxLayer.Shock, position, Vector3.zero, size, 0.3f + size * 0.0006f, Color.white);
+        }
+
+        /// <summary>
+        /// Several fires of different size that melt into one. In the air they sit around the first
+        /// one, off the ground they stand on top of each other down to the crater.
+        /// </summary>
+        public void Fireballs(ExplosionProfile p, in ExplosionVariant variant, Vector3 position, Vector3 normal, Vector3 velocity)
         {
             bool surface = normal != Vector3.zero;
-            Vector3 offset = first ? Vector3.zero : Random.insideUnitSphere * p.spread;
-            if (surface) offset += normal * Mathf.Max(0f, -Vector3.Dot(offset, normal)) + normal * (p.fireballSize * 0.22f);
-            float size = p.fireballSize * (first ? 1f : Random.Range(0.45f, 0.85f));
-            bool a = Random.value < 0.5f;
-            Vector3 drift = velocity * 0.45f + (offset.normalized + normal * 0.6f) * (size * Random.Range(0.3f, 0.7f));
-            _layers.Emit(a ? FxLayer.FireA : FxLayer.FireB, position + offset, drift, size * (a ? FireAScale : FireBScale),
-                p.fireballLife * Random.Range(0.85f, 1.3f), new Color(0.11f, 0.1f, 0.095f, 1f));
+            Vector3 drift = velocity * 0.45f, axis = Random.onUnitSphere;
+            if (surface) axis = Vector3.ProjectOnPlane(axis, normal).normalized;
+            float main = p.fireballSize * variant.Main;
+            Vector3 centre = position + normal * (main * 0.38f);
+            _volumes.Light(centre, drift + normal * (main * 0.22f), main, p.fireballLife, 0f);
+
+            int others = Mathf.Max(0, p.fireballs - 1 + variant.Extra);
+            if (_volumes.Burning > FireVolumes.Crowded) others = Mathf.Min(others, 2);
+            for (int i = 0; i < others; i++)
+            {
+                Vector3 offset = Random.onUnitSphere * (p.spread * Random.Range(0.75f, 1.2f));
+                offset += axis * (Vector3.Dot(offset, axis) * (variant.Wide - 1f));
+                offset.y *= variant.Tall;
+                // Every second one on the ground is part of the burning stem.
+                if (surface) offset = i % 2 == 0 ? offset * 0.55f + normal * (Mathf.Abs(Vector3.Dot(offset, normal)) + main * 0.1f) : offset + normal * (Mathf.Abs(Vector3.Dot(offset, normal)) + main * 0.35f);
+                float size = p.fireballSize * variant.Others * Random.Range(0.34f, 0.68f);
+                float wait = i == 0 ? 0f : i * variant.Stagger * Random.Range(0.7f, 1.3f);
+                _volumes.Light(position + offset + drift * wait, drift + offset * 0.5f, size, p.fireballLife * Random.Range(0.55f, 0.95f), wait);
+            }
+            // Flat flames around the edge break up the round outline and carry the fire over into smoke.
+            for (int i = 0; i < 3; i++)
+            {
+                bool a = i % 2 == 0;
+                Vector3 dir = Direction(normal, surface, 1f);
+                float size = p.fireballSize * Random.Range(0.3f, 0.5f);
+                _layers.Emit(a ? FxLayer.FireA : FxLayer.FireB, position + dir * (main * 0.36f), drift + dir * (main * 0.35f), size * (a ? FireAScale : FireBScale),
+                    p.fireballLife * Random.Range(1f, 1.3f), new Color(0.2f, 0.185f, 0.17f, 1f));
+            }
         }
 
         private void Drops(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity, bool surface)
@@ -69,9 +103,26 @@ namespace JetWars.Combat
             {
                 Vector3 dir = Direction(normal, surface, 0.7f);
                 // Most pieces are small, a few are large.
-                float size = Mathf.Lerp(0.6f, 3.4f, Mathf.Pow(Random.value, 3f));
-                _layers.Emit(FxLayer.Debris, position + dir * (p.fireballSize * 0.15f), velocity * 0.7f + dir * (p.fragmentSpeed * Random.Range(0.4f, 1.3f)),
-                    size, Random.Range(2f, 4f), Color.white);
+                float size = Mathf.Lerp(0.9f, p.debrisSize, Mathf.Pow(Random.value, 2f)), life = Random.Range(2.2f, 4.2f);
+                Vector3 start = position + dir * (p.fireballSize * 0.3f), speed = velocity * 0.7f + dir * (p.fragmentSpeed * Random.Range(0.5f, 1.5f));
+                _layers.Emit(FxLayer.Debris, start, speed, size, life, Color.white);
+                _layers.Emit(FxLayer.Brands, start, speed, size * 0.7f, life * 0.9f, Color.Lerp(Ember, Hot, Random.value));
+            }
+        }
+
+        /// <summary>The pressure wave sweeps dust or spray outwards in a ring.</summary>
+        private void Ring(ExplosionProfile p, Vector3 position, Vector3 normal)
+        {
+            if (p.dustRing == 0) return;
+            float reach = p.shockSize * 0.5f, speed = Mathf.Sqrt(2f * 90f * reach), turn = Random.Range(0f, 360f);
+            Vector3 first = Vector3.ProjectOnPlane(Mathf.Abs(normal.y) > 0.5f ? Vector3.forward : Vector3.up, normal).normalized;
+            for (int i = 0; i < p.dustRing; i++)
+            {
+                Vector3 dir = Quaternion.AngleAxis(turn + (i + Random.Range(-0.3f, 0.3f)) * 360f / p.dustRing, normal) * first;
+                Color color = Shade(p.dustColor, 0.2f);
+                color.a *= 0.7f;
+                _layers.Emit(FxLayer.Ring, position + dir * (p.fireballSize * 0.2f) + normal * 3f, dir * (speed * Random.Range(0.70f, 1.02f)),
+                    p.shockSize * Random.Range(0.16f, 0.30f), Random.Range(3f, 5.5f), color);
             }
         }
 
@@ -106,16 +157,52 @@ namespace JetWars.Combat
             }
         }
 
+        public void PieceImpact(Vector3 position, Vector3 normal, float size, bool water)
+        {
+            Color color = water ? new Color(0.86f, 0.9f, 0.92f, 0.8f) : new Color(0.4f, 0.32f, 0.22f, 0.9f);
+            for (int i = 0; i < 7; i++)
+            {
+                Vector3 dir = Direction(normal, true, 0.6f);
+                _layers.Emit(FxLayer.Dust, position + dir, dir * Random.Range(12f, 34f), size * Random.Range(1.6f, 3.2f), Random.Range(1.6f, 3.2f), Shade(color, 0.2f));
+                if (!water) _layers.Emit(FxLayer.Drops, position + dir, dir * Random.Range(14f, 38f), Random.Range(0.3f, 0.8f), Random.Range(0.7f, 1.8f), Ember);
+            }
+        }
+
+        /// <summary>One puff of a climbing smoke tower. "glow" keeps the young ones burning inside.</summary>
+        public void TowerPuff(Vector3 position, float size, float life, Color color, float glow)
+        {
+            float spread = size * 0.22f;
+            _layers.Emit(FxLayer.Smoke, position + Random.insideUnitSphere * spread, Vector3.up * (size * 0.05f) + Random.insideUnitSphere * 1.5f,
+                size * Random.Range(0.75f, 1.15f) * BillowScale, life * Random.Range(0.75f, 1f), Shade(color, 0.25f));
+            if (glow > 0.55f && Random.value < 0.7f)
+            {
+                _layers.Emit(FxLayer.Flames, position, Vector3.up * size * 0.2f, size * Random.Range(0.6f, 0.9f), Random.Range(0.5f, 0.9f), Soot);
+            }
+        }
+
+        /// <summary>Sparks and splinters hanging in the air in front of the jet, so it races through them.</summary>
+        public void SparksAhead(Vector3 position, Vector3 forward, Vector3 away, float amount)
+        {
+            int count = Mathf.RoundToInt(22f * amount);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 at = position + forward * Random.Range(40f, 190f) + Random.insideUnitSphere * 22f;
+                _layers.Emit(FxLayer.Sparks, at, away * Random.Range(10f, 40f) + Random.insideUnitSphere * 14f, Random.Range(0.12f, 0.35f), Random.Range(0.4f, 1f), Hot);
+                if (i % 4 == 0) _layers.Emit(FxLayer.Debris, at + Random.insideUnitSphere * 12f, away * 20f, Random.Range(0.15f, 0.6f), Random.Range(0.6f, 1.2f), Color.white);
+            }
+        }
+
         // ------------------------------------------------------------------ continuous effects
 
-        /// <summary>Fire and thick black smoke behind a falling wreck.</summary>
+        /// <summary>Fire and thick black smoke behind a falling piece. Small pieces leave a thinner, shorter line.</summary>
         public void WreckFire(Vector3 position, Vector3 velocity, float size)
         {
-            _layers.Emit(FxLayer.Flames, position + Random.insideUnitSphere * (size * 0.3f), velocity * 0.8f, size * Random.Range(1.5f, 2.3f), Random.Range(0.25f, 0.5f), Color.white);
-            _layers.Emit(FxLayer.Column, position, velocity * 0.15f + Random.insideUnitSphere * 2f, size * Random.Range(3.2f, 4.8f), Random.Range(8f, 12f), new Color(0.09f, 0.082f, 0.075f, 0.85f));
+            bool big = size > 3.5f;
+            _layers.Emit(FxLayer.Flames, position + Random.insideUnitSphere * (size * 0.3f), velocity * 0.8f, size * Random.Range(1.8f, 2.8f), Random.Range(0.25f, 0.5f), Soot);
+            _layers.Emit(FxLayer.Column, position, velocity * 0.15f + Random.insideUnitSphere * 2f, size * Random.Range(3.2f, 4.8f), big ? Random.Range(9f, 13f) : Random.Range(4f, 6f), new Color(0.19f, 0.175f, 0.16f, 0.85f));
             if (Random.value < 0.5f)
             {
-                _layers.Emit(FxLayer.Drops, position, velocity * 0.6f + Random.insideUnitSphere * 9f, Random.Range(0.3f, 0.7f), Random.Range(0.9f, 2f), Ember);
+                _layers.Emit(FxLayer.Drops, position, velocity * 0.6f + Random.insideUnitSphere * 9f, Random.Range(0.4f, 0.9f), Random.Range(0.9f, 2f), Ember);
             }
         }
 
@@ -123,14 +210,14 @@ namespace JetWars.Combat
         {
             Vector3 offset = Random.insideUnitSphere * size;
             offset.y = Mathf.Abs(offset.y) * 0.2f + size * 0.3f;
-            _layers.Emit(FxLayer.Flames, position + offset, Vector3.up * (size * 0.5f), size * Random.Range(0.9f, 1.9f) * Mathf.Lerp(0.5f, 1f, strength), Random.Range(0.5f, 0.95f), Color.white);
+            _layers.Emit(FxLayer.Flames, position + offset, Vector3.up * (size * 0.5f), size * Random.Range(1.5f, 3f) * Mathf.Lerp(0.5f, 1f, strength), Random.Range(0.5f, 0.95f), Soot);
         }
 
         /// <summary>One puff of a smoke column; a row of them climbs a few hundred metres.</summary>
-        public void ColumnPuff(Vector3 position, float size, float strength)
+        public void ColumnPuff(Vector3 position, float size, float strength, float life)
         {
             _layers.Emit(FxLayer.Column, position + Vector3.up * (size * 0.7f) + Random.insideUnitSphere * (size * 0.4f), Vector3.up * Random.Range(4f, 7f) + Random.insideUnitSphere * 1.2f,
-                size * Random.Range(4.6f, 6.6f), Random.Range(24f, 32f), new Color(0.085f, 0.078f, 0.072f, 0.9f * strength));
+                size * Random.Range(2.9f, 4.4f), life * Random.Range(0.85f, 1.15f), new Color(0.19f, 0.175f, 0.16f, 0.92f * strength));
         }
 
         /// <summary>Rocket smoke along the path, evenly spaced at every speed and frame rate.</summary>

@@ -13,29 +13,32 @@ MonoBehaviour:
   m_Name: Explosion_Water
   m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
   kind: 7
-  flashSize: 44
-  flashLight: 2000
-  lightRange: 260
-  shockSize: 112
-  fireballSize: 20
+  flashSize: 90
+  flashLight: 12000
+  lightRange: 500
+  shockSize: 220
+  fireballSize: 42
   fireballs: 2
-  fireballLife: 0.6
-  spread: 4
-  sparks: 0
+  fireballLife: 0.9
+  spread: 10
+  sparks: 20
   drops: 0
-  debris: 6
-  fragmentSpeed: 40
-  smokeSize: 29
-  smokePuffs: 6
-  smokeLife: 9
-  smokeColor: {r: 0.75, g: 0.78, b: 0.8, a: 0.5}
+  debris: 8
+  debrisSize: 3
+  fragmentSpeed: 55
+  smokeSize: 50
+  smokePuffs: 8
+  smokeLife: 11
+  smokeColor: {r: 0.75, g: 0.78, b: 0.8, a: 0.55}
+  towerHeight: 0
+  dustRing: 56
   dust: 40
-  dustSize: 17
-  dustSpeed: 78
+  dustSize: 34
+  dustSpeed: 120
   dustColor: {r: 0.86, g: 0.9, b: 0.92, a: 0.85}
   burnSeconds: 0
   burnSize: 9
   scorchSize: 0
   loudness: 0.8
   rubble: 0.5
-  shake: 0.7
+  shake: 0.8

@@ -64,6 +64,23 @@ Shader "Hidden/JetWars/AtmospherePass"
             #pragma vertex Vert
             #pragma fragment Frag
 
+            float4 _JwBlasts[6]; // position, strength; set by BlastLights
+
+            /// Air, dust and mist around an explosion glow with it: light of a point scattered along the ray.
+            float3 BlastGlow(float3 dir, float distance)
+            {
+                float glow = 0.0;
+                for (int i = 0; i < 6; i++)
+                {
+                    if (_JwBlasts[i].w <= 0.0) continue;
+                    float3 to = _WorldSpaceCameraPos - _JwBlasts[i].xyz;
+                    float along = dot(dir, to);
+                    float beside = 1.0 / sqrt(max(dot(to, to) - along * along, 400.0));
+                    glow += _JwBlasts[i].w * beside * (atan((distance + along) * beside) - atan(along * beside));
+                }
+                return float3(1.0, 0.42, 0.12) * min(glow * 0.55, 3.0);
+            }
+
             float EyeDepth(float2 uv)
             {
                 return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
@@ -97,7 +114,8 @@ Shader "Hidden/JetWars/AtmospherePass"
                 Ray ray = SceneRay(input.texcoord);
                 float3 clear = ray.sky ? float3(1.0, 1.0, 1.0) : JwTransmittance(_WorldSpaceCameraPos.y, ray.dir, ray.distance);
                 float3 haze = ray.sky ? float3(0.0, 0.0, 0.0) : JwInscatter(ray.dir) * (1.0 - clear);
-                return float4(haze * clouds.a + clouds.rgb, dot(clear, float3(0.3333, 0.3334, 0.3333)) * clouds.a);
+                float3 blast = BlastGlow(ray.dir, ray.sky ? 20000.0 : ray.distance);
+                return float4(haze * clouds.a + clouds.rgb + blast, dot(clear, float3(0.3333, 0.3334, 0.3333)) * clouds.a);
             }
             ENDHLSL
         }

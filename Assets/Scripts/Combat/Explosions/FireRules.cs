@@ -1,0 +1,30 @@
+using UnityEngine;
+
+namespace JetWars.Combat
+{
+    /// <summary>How a fireball grows and cools, and how a smoke tower climbs. Pure numbers, no drawing.</summary>
+    public static class FireRules
+    {
+        public const float BurstSeconds = 0.07f, BurstShare = 0.7f;
+
+        /// <summary>Share of the full size: 70 % within a few frames, the rest in a slowing swell.</summary>
+        public static float Growth(float age, float life)
+        {
+            if (age < BurstSeconds) return Mathf.Lerp(0.25f, BurstShare, Mathf.Sqrt(Mathf.Clamp01(age / BurstSeconds)));
+            float swell = Mathf.Clamp01((age - BurstSeconds) / Mathf.Max(0.01f, life * 0.8f - BurstSeconds));
+            return BurstShare + (1f - BurstShare) * (1f - (1f - swell) * (1f - swell));
+        }
+
+        /// <summary>1.7 = blinding white, 1 = yellow, 0.5 = orange, below 0 = soot.</summary>
+        public static float Heat(float share)
+        {
+            return Mathf.Lerp(1.65f, -0.2f, Mathf.Pow(Mathf.Clamp01(share), 0.72f));
+        }
+
+        /// <summary>Height of the climbing head of a smoke tower, fast at first.</summary>
+        public static float TowerHeight(float height, float age)
+        {
+            return height * (1f - Mathf.Exp(-age / 2.6f));
+        }
+    }
+}

@@ -70,7 +70,7 @@ namespace JetWars.Combat
                     light.transform.position += _velocity[i] * (Mathf.Exp(-2f * _age[i]) * dt);
                     Vector3 p = light.transform.position;
                     // Tuned to the eye: real falloff would leave the far side of the cloud black.
-                    _shader[i] = new Vector4(p.x, p.y, p.z, Mathf.Min(14f, strength * 0.004f));
+                    _shader[i] = new Vector4(p.x, p.y, p.z, Mathf.Min(16f, strength * 0.00045f));
                 }
                 _age[i] += dt;
             }
