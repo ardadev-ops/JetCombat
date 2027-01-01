@@ -359,3 +359,35 @@ Gängig ist ein Wert von 0 bis 1, der schnell abklingt und **quadriert** wirkt: 
 
 ## 6. Aufnahmen und öffentliches Repository
 CC0 erlaubt die Weitergabe als Datei. Sonniss verbietet sie ausdrücklich, auch für bearbeitete Töne. Alle Quellen: `docs/AUDIO_LIZENZEN.md`.
+
+# Gewaltige Explosionen (Fortsetzung, 1. Januar 2027)
+
+Ergänzt den Abschnitt „Raketen und Explosionen“. Schichten, Rauchlicht, weiche Kanten und Brandflecken stehen dort. Hier geht es um die zwei offenen Fragen: das scharfe Feuer und das Spüren.
+
+**Gelesen:** [Loronso: Explosionen für Unreal](https://loronsodev.github.io/posts/explosion-fx), [Simon Schreibt: Atompilz in Fallout 4](https://simonschreibt.de/gat/fallout-4-the-mushroom-case), [WebGPU Volumetric Explosion, Quellcode](https://github.com/makieew/webgpu-volumetric-explosion) (`EAMRenderer.wgsl`, `worley.wgsl`), [NVIDIA: Volumetric Explosion Effects (PDF)](https://developer.download.nvidia.com/assets/gamedev/docs/VolumetricExplosionEffects.pdf), [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118), [URP Distortion, Handbuch](https://lukaschod.github.io/urp-distortion-docs/manual/index.html), [Ravenwhisp: Haptik-System](https://ravenwhisp.github.io/Ravenwhisp/blog/haptics-system-deep-dive), dazu der URP-Quellcode im Projekt (`UniversalRendererRenderGraph.cs`).
+
+**Nur Suchtreffer:** [GDC: Juicing Your Cameras With Math](https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing), [Realistic Volumetric Explosions in Games (Dunn)](https://www.taylorfrancis.com/chapters/edit/10.1201/b18805-8/4-realistic-volumetric-explosions-games-alex-dunn), [Fire FX in Unity](https://unity.com/cn/blog/real-time-fluid-simulation-fire-vfx-ignitement-breakdown).
+
+## Blumenkohl-Struktur des Feuers
+
+| Weg | Gut | Schlecht |
+|---|---|---|
+| Flipbook aus einer Simulation | echte Bewegung, billig | ein Blatt mit 2048 px hat nur 256 px je Bild (Loronso). Ein 150 m großer Feuerball wird unscharf. Unsere Flipbooks haben rund 200 px und keine Bewegungsvektoren. |
+| Farbverlauf nach Hitze und Alter | Feuer wird sauber zu Ruß (Fallout 4) | ändert die Form nicht |
+| Simuliertes Volumen plus Rauschen | echte Tiefe (WebGPU-Projekt: Dichte und Hitze mit Worley-Rauschen) | viele feste Schritte, große 3D-Texturen, keine Lizenz im Repo |
+| Kugel, deren Oberfläche Worley-Zellen ausbeulen, per Raymarching | scharf in jeder Größe, von allen Seiten echt, nie zweimal gleich | teuer, wenn sie das Bild füllt |
+
+**Wahl:** der letzte Weg für das Feuer, die vorhandenen Flipbooks für den Rauch danach. Runde Worley-Beulen mit engen Fugen sind genau die Form aus Bild 9. Die Textur dafür gibt es schon (`T_CloudNoise`, drei Zellgrößen in einem Zugriff). Weil das Feuer eine feste Oberfläche hat, springt der Strahl in wenigen Schritten dorthin, statt ein Volumen gleichmäßig abzutasten. Code habe ich nicht übernommen, nur das Prinzip.
+
+## Explosionen körperlich spüren
+
+- **Zusammenspiel:** Kamera, Vibration, Bildeffekte und Ton gehören zusammen (PC Gamer, im Abschnitt oben).
+- **Vibration:** schneller Anschlag, exponentielles Ausklingen mit langem Schwanz. Größere Explosionen klingen länger, nicht nur stärker. Mehrere werden addiert und begrenzt (Ravenwhisp).
+- **Blitze:** Als riskant gelten mehr als drei pro Sekunde auf etwa 20 % des Bildes oder mehr. Gesättigtes Rot ist schon bei kleineren Sprüngen kritisch (Xbox 118). **Wahl:** höchstens drei Blitze pro Sekunde, warmweiß statt rot, abschaltbar.
+- **Zeitpunkt:** Der Blitz kommt sofort. Stoß, Vibration und Knall kommen zusammen, mit der vorhandenen Verzögerung von höchstens 0,6 s. Das ist unsere Entscheidung, Zahlen dazu habe ich nicht gefunden.
+
+## Druckwelle über Wolken und Rauch
+
+`Opaque Texture` enthält nichts Durchsichtiges. Im URP-Quellcode läuft unser Wolken-Pass (`AfterRenderingSkybox`) aber **vor** der Kopie: Die Wolken sind darin enthalten, nur der Rauch fehlt. Ein eigener Verzerrungs-Pass nach allem Durchsichtigen (URP Distortion, ab Unity 6) würde auch Rauch verzerren, braucht aber ein fremdes Paket ohne angegebene Lizenz.
+
+**Wahl:** Die Welle verzerrt Landschaft und Wolken, ein sichtbarer weißer Dunstring liegt darüber, und Rauch in der Nähe wird im Shader wirklich weggedrückt.
