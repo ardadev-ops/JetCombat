@@ -69,6 +69,32 @@ Shader "JetWars/Terrain"
             TEXTURE2D(_GrassMap);    SAMPLER(sampler_GrassMap);
             TEXTURE2D(_GrassNormal); TEXTURE2D(_HillMap); TEXTURE2D(_HillNormal);
             TEXTURE2D(_CliffMap);    TEXTURE2D(_CliffNormal);
+            TEXTURE2D(_JwDamageGrid);
+            #define JW_DAMAGE_CELL(c) LOAD_TEXTURE2D_LOD(_JwDamageGrid, (c), 0)
+            #include "Damage.hlsl"
+            #define JW_LUMA float3(1.9, 2.7, 1.0)
+
+            /// Ash, torn earth and embers where something blew up.
+            void Devastate(float3 p, inout float3 albedo, inout float3 bumped, inout float smoothness, out float3 glow)
+            {
+                glow = float3(0.0, 0.0, 0.0);
+                if (_JwDamageWorld.z < 0.5) return;
+                float coarse = dot(SAMPLE_TEXTURE2D_LOD(_GrassMap, sampler_GrassMap, p.xz / 420.0, 3.0).rgb, JW_LUMA) - 0.68;
+                float middle = dot(SAMPLE_TEXTURE2D_LOD(_HillMap, sampler_GrassMap, p.xz / 130.0, 2.0).rgb, JW_LUMA) - 0.54;
+                JwDamage damage = JwDamageAt(p, clamp(coarse * 0.9 + middle * 0.5, -0.30, 0.30));
+                if (damage.burn < 0.004) return;
+                float lump = dot(SAMPLE_TEXTURE2D_LOD(_HillMap, sampler_GrassMap, p.xz / 52.0, saturate(length(p - _WorldSpaceCameraPos) / 900.0) * 4.0).rgb, JW_LUMA);
+                // Ash with paler streaks; towards the centre fresh earth lies on top, in the middle a black pit.
+                float3 ash = float3(0.014, 0.012, 0.011) * (0.5 + lump * 1.3);
+                float3 earth = float3(0.105, 0.066, 0.038) * (0.25 + lump * 1.3);
+                float fresh = damage.core * smoothstep(0.38, 0.62, lump + middle * 0.8) * smoothstep(0.07, 0.16, damage.reach);
+                albedo = lerp(albedo, lerp(ash, earth, fresh * 0.75), damage.burn * 0.97);
+                float2 relief = UnpackNormal(SAMPLE_TEXTURE2D_LOD(_HillNormal, sampler_GrassMap, p.xz / 52.0, saturate(length(p - _WorldSpaceCameraPos) / 900.0) * 4.0)).xy;
+                bumped.xz += relief * (1.1 * damage.burn + 1.4 * damage.core);
+                smoothness = lerp(smoothness, 0.05, damage.burn);
+                float seam = saturate(1.0 - abs(lump - 0.52) * 7.0);
+                glow = float3(2.6, 0.42, 0.03) * (damage.embers * damage.embers * seam * seam * (0.35 + 0.65 * saturate(middle * 4.0 + 0.5)));
+            }
 
             // Average colours of the photographs (linear); dividing by them leaves only the structure.
             static const float3 GrassMean = float3(0.1717, 0.1240, 0.0296);
@@ -161,24 +187,30 @@ Shader "JetWars/Terrain"
                 float wet = (1.0 - smoothstep(-0.95, -0.12, p.y + (detail.g - 1.0) * 0.18)) * step(_Scale, 2.0);
                 albedo = lerp(albedo, float3(0.085, 0.070, 0.048) * clamp(detail, 0.5, 1.6), wet * 0.85);
 
+                float smoothness = lerp(lerp(0.06, 0.22, max(cliff * 0.6, snow)), 0.55, wet);
+                float3 glow;
+                bumped = lerp(n, bumped, 1.0 - snow * 0.5);
+                Devastate(p, albedo, bumped, smoothness, glow);
+
                 SurfaceData surface = (SurfaceData)0;
                 surface.albedo = saturate(albedo);
                 surface.alpha = 1.0;
                 surface.occlusion = 1.0;
-                surface.smoothness = lerp(lerp(0.06, 0.22, max(cliff * 0.6, snow)), 0.55, wet);
+                surface.smoothness = smoothness;
                 surface.normalTS = half3(0, 0, 1);
 
                 InputData data;
                 ZERO_INITIALIZE(InputData, data);
                 data.positionWS = p;
                 data.positionCS = input.positionCS;
-                data.normalWS = normalize(lerp(n, bumped, 1.0 - snow * 0.5));
+                data.normalWS = normalize(bumped);
                 data.viewDirectionWS = GetWorldSpaceNormalizeViewDir(p);
                 data.shadowCoord = TransformWorldToShadowCoord(p);
                 data.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 data.bakedGI = SampleSH(data.normalWS);
                 data.shadowMask = half4(1, 1, 1, 1);
-                return half4(UniversalFragmentPBR(data, surface).rgb, 1.0);
+                float3 color = UniversalFragmentPBR(data, surface).rgb + glow + surface.albedo * JwFireLight(p, data.normalWS);
+                return half4(color, 1.0);
             }
             ENDHLSL
         }

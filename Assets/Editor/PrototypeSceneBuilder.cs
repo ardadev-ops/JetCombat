@@ -605,6 +605,7 @@ namespace JetWars.EditorTools
             material.SetOverrideTag("RenderType", "TransparentCutout");
             material.renderQueue = (int)RenderQueue.AlphaTest;
             material.doubleSidedGI = true;
+            DamageSetup.MakeTrees(material);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -878,6 +879,8 @@ namespace JetWars.EditorTools
                 volume.sharedProfile = profile;
             }
 
+            DamageSetup.MakeDamageable(palette.Surfaces);
+            DamageSetup.MakeDamageable(palette.Runway, palette.RunwayMark);
             CreateMeshLibrary();
             BuildGround(palette);
             BuildMountains(palette);
