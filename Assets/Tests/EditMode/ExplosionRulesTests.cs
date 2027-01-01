@@ -147,6 +147,27 @@ namespace JetWars.Tests
         }
 
         [Test]
+        public void BreakUp_IsLouderThanTheSmallBlastsBeforeIt()
+        {
+            // First hit, then six small explosions within two seconds; the memory fades by 1.6 a second.
+            float recent = BlastRules.Crowd(1f) + 6f * BlastRules.Crowd(0.6f) - 1.6f * 1.5f;
+            Assert.Greater(BlastRules.Crowding(recent), 0.6f / 0.9f);
+            Assert.Less(BlastRules.Crowd(0.6f), 0.6f);
+        }
+
+        [Test]
+        public void BigFire_CarriesFurther_WithinLimits()
+        {
+            Assert.AreEqual(1f, BlastRules.Reach(75f), 0.001f);
+            Assert.Greater(BlastRules.Reach(150f), 1.3f);
+            Assert.AreEqual(0.7f, BlastRules.Reach(0f), 0.001f);
+            Assert.AreEqual(2f, BlastRules.Reach(5000f), 0.001f);
+            // A kill at 500 m pushes other sounds away, an ordinary blast does not.
+            Assert.Greater(BlastRules.Deafening(1f, 500f / BlastRules.Reach(150f)), 0.05f);
+            Assert.AreEqual(0f, BlastRules.Deafening(1f, 500f), 0f);
+        }
+
+        [Test]
         public void Surface_TellsGroundBuildingAndWaterApart()
         {
             Vector3 wall = Vector3.right, up = Vector3.up;

@@ -66,6 +66,17 @@ namespace JetWars.Tests
         }
 
         [Test]
+        public void FallenPiece_IsReported_ButIsNoExplosion()
+        {
+            int pieces = 0, blasts = 0;
+            _director.PieceLanded += (position, size, water) => pieces++;
+            _director.Exploded += blast => blasts++;
+            _director.LandPiece(new RaycastHit { point = Vector3.zero, normal = Vector3.up }, 3f);
+            Assert.AreEqual(1, pieces);
+            Assert.AreEqual(0, blasts);
+        }
+
+        [Test]
         public void Scaled_ChangesLengths_ButNotCounts()
         {
             ExplosionProfile profile = ExplosionProfile.CreateDefault(ExplosionKind.DroneKill), doubled = profile.Scaled(2f);

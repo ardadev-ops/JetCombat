@@ -34,7 +34,7 @@ namespace JetWars.Audio
 
         private void Awake()
         {
-            _voices = new VoicePool(transform, "Echo", 6, 90, 0f);
+            _voices = new VoicePool(transform, "Echo", 10, 90, 0f);
         }
 
         private void Update()

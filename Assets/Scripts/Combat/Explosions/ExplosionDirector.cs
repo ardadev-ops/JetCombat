@@ -39,6 +39,8 @@ namespace JetWars.Combat
         private BurnMarks _marks;
 
         public event Action<Blast> Exploded;
+        /// <summary>A burning piece came down: place, size in metres, and whether it fell into water.</summary>
+        public event Action<Vector3, float, bool> PieceLanded;
 
         /// <summary>Particles and fireballs.</summary>
         public int ParticleCount => _layers != null ? _layers.ParticleCount + _volumes.Burning : 0;
@@ -213,6 +215,7 @@ namespace JetWars.Combat
             bool water = hit.point.y < waterHeight;
             Vector3 position = water ? new Vector3(hit.point.x, waterHeight, hit.point.z) : hit.point;
             _fx.PieceImpact(position, water ? Vector3.up : hit.normal, size, water);
+            PieceLanded?.Invoke(position, size, water);
             if (water) return;
             _marks.Add(position, hit.normal, size * 5f, false);
             _smallFires.Ignite(position, hit.normal, UnityEngine.Random.Range(22f, 45f), size);

@@ -13,8 +13,10 @@ namespace JetWars.Combat
     {
         /// <summary>Nothing shakes beyond this distance (metres).</summary>
         public const float ShakeRange = 1500f;
-        /// <summary>Other sounds give way to a blast within this distance (metres).</summary>
+        /// <summary>Other sounds give way to an ordinary blast within this distance (metres).</summary>
         public const float DeafRange = 400f;
+        // Fire of the blast the distances of the sound rules were made for (metres).
+        private const float OrdinaryFire = 75f;
 
         /// <summary>Shock for the camera, 0..1. Full up to 120 m, still felt at 800 m, exactly 0 at the range.</summary>
         public static float Shake(float power, float distance)
@@ -46,6 +48,21 @@ namespace JetWars.Combat
         public static float SoundDelay(float distance)
         {
             return Mathf.Clamp(distance / 1000f, 0f, 0.6f);
+        }
+
+        /// <summary>
+        /// How much further a big fire carries than an ordinary one. Divide the distance by it before
+        /// asking for sound or deafening: "close" begins earlier next to a huge fireball.
+        /// </summary>
+        public static float Reach(float fireSize)
+        {
+            return Mathf.Clamp(Mathf.Pow(Mathf.Max(0f, fireSize) / OrdinaryFire, 0.5f), 0.7f, 2f);
+        }
+
+        /// <summary>What a blast leaves behind for <see cref="Crowding"/>. Small ones count little, so the big one that follows still hits.</summary>
+        public static float Crowd(float loudness)
+        {
+            return loudness * loudness;
         }
 
         /// <summary>Three recordings fade into each other with constant power; pressure and debris are only close by.</summary>
