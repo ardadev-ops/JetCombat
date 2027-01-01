@@ -164,7 +164,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Boden, Gebäude, Wrack, eigener Jet, Wasser), jede mit eigenem Profil. Aufbau: Blitz mit Licht,
   räumliche Feuerbälle mit scharfer Oberfläche (`Fireball.shader`), sichtbare Druckwelle, Funken,
   brennende Trümmer und Rauch, in dem es nachglüht. Drohnen zerbrechen in fünf brennende Teile. Am
-  Boden bleiben Krater, Feuer und Rauchsäule, an Gebäuden ein Brandloch. `ExplosionAudio` mischt den
+  Boden bleiben Krater, Feuer und Rauchsäule. Die Schadenskarte (`DamageMap`) merkt sich jeden Ort:
+  verbrannter Boden, umgestürzte und verkohlte Bäume, rußige Häuser mit zerbrochenen Fenstern. `ExplosionAudio` mischt den
   Ton, `BlastFeedback` stößt Kamera, Jetmodell und Gamepad an (unter 1500 m), `BlastFlash` blendet kurz.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
@@ -266,7 +267,7 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **EnvironmentEcho**: `City Volume`, `Hill Volume`. **MissileAudio**: `Volume`
 - **MasterOutput** (an der Kamera): `Drive` (dichter und lauter), `Ceiling` (höchster Pegel), `Dull Hearing` (0 = aus)
 - **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
-  `Smoke Life`, `Drops`, `Burn Seconds`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
+  `Smoke Life`, `Drops`, `Burn Seconds`, `Damage Radius`, `Small Fires`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
   **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
 - **ExplosionDirector**: `Explosion Scale` (alle Explosionen größer oder kleiner), `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne), `Piece Volume` (aufschlagende Wrackteile).
 - **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Jet Jolt`, `Smoke Tremble`, `Gamepad Rumble`
@@ -303,5 +304,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24, an große Explosionen angepasst in v0.26)
 23. Gewaltige Explosionen: räumliches Feuer, doppelte Größe, Druckwelle, Zerstörung, Blendung. – im Spiel noch zu prüfen (v0.25)
 24. Grafik-Stufe 1: weiße Flecken hinter den Düsen behoben, Heck geschlossen, helle Raketenenden, Hilfe verdeckt nichts mehr. – im Spiel noch zu prüfen (v0.27)
+25. Zerstörung, Stufe 1: Feuer mit Tiefe, Feuerschein, Schadenskarte, Wald, Boden und Häuser reagieren. – im Spiel noch zu prüfen (v0.28)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

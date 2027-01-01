@@ -40,6 +40,11 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 - [ ] **JetWars → Measure Explosions**: 1 % low über 60 FPS bei 4 Abschüssen in 3 s, Objektzahl bleibt gleich
 - [ ] Im Kampf prüfen: Sind Fadenkreuz und Gegner durch den Rauch noch erkennbar?
 
+## Zerstörung: drei Stufen, je Durchgang eine
+- [ ] **Stufe 1, Feuer mit Tiefe und reagierende Umgebung (v0.28):** programmiert, offline geprüft. Fertig, sobald die Bilder `27_wood_*`, `25_building_*` und `series_*` aus Unity stimmen und **Measure Explosions** keinen Ruckler über 33 ms zeigt.
+- [ ] Stufe 2, Häuser brechen und stürzen ein
+- [ ] Stufe 3, Kettenreaktion auf dem Fliegerhorst
+
 ## Sound (läuft)
 - [x] CC0-Aufnahmen in Schichten, Varianten, Mischung nah/mittel/fern, Echo, Druckwelle, Begrenzer
 - [x] Spielszenen offline durchgerechnet: Summe höchstens -1 dBFS, zehn Explosionen in 5 s verdrängen nur fast verklungene Töne
@@ -83,6 +88,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | Vor den Explosionen, Editor | 115–134 | 71–76 | 3 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 30 ms |
 | Vor den großen Explosionen (v0.24), Editor | 106–121 | 68–79 | 20-s-Flüge, `render scale` 1,00, schlechtestes Bild 31 ms |
 | Vor Grafik-Stufe 1 (v0.25), Editor | 105–125 | 63–76 | 20-s-Flüge, `render scale` 1,00, zwei Ruckler von 102 und 57 ms |
+| Vor Zerstörung Stufe 1 (v0.27), Editor | 99–115 | 61–77 | 20-s-Flüge, `render scale` 1,00, schlechtestes Bild 39 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 

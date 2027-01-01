@@ -45,8 +45,11 @@ Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel grö
 - **Größe:** Der Feuerball eines Abschusses ist etwa 150 m breit, der Rauch etwa 300 m. Aus 800 m füllt das Feuer rund 15 % der Bildhöhe.
 - **Spüren:** Der Blitz blendet sofort, höchstens dreimal pro Sekunde. Stoß, Vibration und Knall kommen gemeinsam mit der Druckwelle: unter 300 m brutal, bei 800 m spürbar, ab 1500 m nichts mehr. Im Rauch zittert das Bild leicht nach.
 - **Abwechslung:** fünf Anordnungen je Art, nie dieselbe zweimal hintereinander.
-- **Spuren:** Krater, Brandlöcher in Fassaden und kleine brennende Trümmer bleiben zurück. Gebäude stürzen nicht ein.
-- **Brände:** höchstens 8 große und 14 kleine gleichzeitig, der älteste geht weich aus.
+- **Spuren:** Die Welt merkt sich bis zu 128 Einschläge bis zum Ende von Play, auch nach `R`. Ein Absturz verwüstet rund 95 m im Umkreis, eine Rakete am Boden 62 m, am Gebäude 78 m.
+- **Wald:** In der Mitte bleibt nichts stehen, weiter außen liegen verkohlte Stämme, am Rand brennen Bäume. Die Druckwelle biegt alles dahinter.
+- **Stadt:** Fassaden werden schwarz, Fenster zerbrechen, hinter einigen brennt es. Häuser stürzen noch nicht ein (Zerstörung, Stufe 2).
+- **Feuerschein:** färbt Boden, Häuser und Bäume bis etwa 300 m orange und flackert.
+- **Brände:** höchstens 8 große und 48 kleine gleichzeitig, der älteste geht weich aus.
 - **Raketenschweif:** fest und weiß, bleibt mindestens 10 s stehen. Schaden, Lenkung und Trefferradius sind davon unberührt.
 
 ## Drohnen
