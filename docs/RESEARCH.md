@@ -249,3 +249,58 @@ Gerechnet mit den Formeln im Code, Kurve mit `A`/`D`. „Voller Zug“ heißt zu
 
 **Warum 0,35:** Eine halbe Wende bei 340 m/s dauert gut vier Sekunden statt zwei. Das ist schwer genug, um Masse zu spüren, und eng genug für 9 km Welt und Drohnen, die 40°/s drehen. Bei 1 bräuchte eine volle Kurve ein Drittel der Karte. Messwerte aus Ace Combat habe ich nicht, der Wert ist eine Abwägung und mit dem Regler änderbar.
 **G-Anzeige:** Im Arcade-Bereich wird die Kurvenlast durch den Faktor geteilt, um den der Jet enger dreht als ein echter. Ein voller Zug zeigt deshalb 9 g statt 33 g. Bei 1 ist die Anzeige unverändert echt.
+
+---
+
+# Raketen und Explosionen
+
+Recherche vom 1. Januar 2027 für Explosionen, Brände, Raketenrauch, Ton und Kameraerschütterung.
+
+**Gelesen:** [Real Time VFX: Rückmeldung zu einer Explosion](https://realtimevfx.com/t/looking-for-feedback-on-explosion-vfx/29528), [Real Time VFX: Aufbau einer Granatenexplosion](https://realtimevfx.com/t/stylized-frag-launcher-explosion-overwatch-inspiration-breakdown-posted/1894?page=2), [PC Gamer: Explosionen in Spielen](https://www.pcgamer.com/how-great-game-explosions-are-made) (nur der Anfang war lesbar), [Unity: freie Flipbooks](https://unity.com/en/blog/engine-platform/free-vfx-image-sequences-flipbooks), [Unity: Six-Way Lighting im VFX Graph](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.6/manual/six-way-lighting.html), [Unity: Six-Way-Blogartikel](https://unity.com/blog/engine-platform/realistic-smoke-with-6-way-lighting-in-vfx-graph), [Unity: Six Way in URP](https://docs.unity.com/en-us/engine/current/manual/materials-and-shaders/built-in/shaders-in-universalrp/prebuilt-shader-graphs-urp/sixway), [Unity: Decal Renderer Feature](https://docs.unity.com/en-us/engine/current/manual/visual-effects/decals/renderer-feature-decal/reference), [GPU Gems 3, Kapitel 23](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles), [Feuerball-Formeln (AIDIC, PDF)](https://www.aidic.it/cet/20/82/036.pdf), [The War Zone: Su-25-Abschuss](https://www.twz.com/air/ukrainian-su-25-shoot-down-seen-in-harrowing-onboard-video), [Pixflow: Explosionssound](https://pixflow.net/blog/explosion-sound-effects-a-complete-guide).
+**Code gelesen:** `SixWayLighting.hlsl` in URP 17.7 (Unity-Lizenz), [Verzerrungs-Shader von Fewes](https://gist.github.com/Fewes/7d0918c9822bb8e696bb0b1da4b8d3be) (alte Built-in-Pipeline, keine klare Lizenz), Soft-Particle-Code in GPU Gems 3.
+**Nur Suchtreffer:** [GDC-Vortrag „Juicing Your Cameras With Math“](https://gdcvault.com/play/1023146/Math-for-Game-Programmers-Juicing), [Anleitung zu Kamerawackeln](https://gamejuice.pages.dev/articles/screen-shake-guide), [Studie zu Ruß aus Sprengstoff](https://www.osti.gov/pages/servlets/purl/1881828).
+**Nicht lesbar:** ModDB „Kaboom“, GameDev.net zu FMOD-Explosionen (beide gesperrt).
+**Nicht gemacht:** Videos kann ich nicht ansehen. Frage 2 stützt sich auf Texte und Formeln.
+**Übernommen:** nur vier Flipbooks von Unity (CC0, laut Blogartikel). Kein fremder Code.
+
+## 1. Schichten und Timing
+- Blitz 2–3 Bilder, Druckwelle zuerst, Rauch fast sofort und bis zum Ende. Die Schichten starten nur 2–3 Bilder versetzt (Granaten-Aufbau).
+- Schnell starten, dann stark abbremsen. Trümmer in Büscheln statt gleichmäßig in alle Richtungen. Wenige große Rauchballen für die Form, kleine für Details. Das Licht des Blitzes reicht 2–3 Feuerball-Radien weit (Real Time VFX).
+
+**Wahl:** Blitz und Licht 0,09 s, Feuerball 1–1,5 s, Druckwelle 0,4 s, Tropfen 1,5–3,5 s, Trümmer mit Rauch 2–4 s, Wolke 15–30 s.
+
+## 2. Echte Explosionen
+- Treibstoff brennt langsam und lässt dunklen, lange hängenden Rauch zurück, Propan brennt schnell und hell (PC Gamer, Chris Judkins). Die schwarze Farbe ist Ruß aus unvollständiger Verbrennung.
+- Dauer eines Feuerballs: `t = 0,45 · M^(1/3)` Sekunden, M in kg Treibstoff (AIDIC). Für angenommene 200 kg sind das 2,6 s.
+- Abschuss der Su-25: greller Blitz, Funkenregen, Teile brechen ab, der Rumpf brennt heftig, am Ende eine schwarze Rauchsäule. Alles in unter 20 s.
+- Am Boden geht die meiste Kraft in einem 45-Grad-Kegel nach oben. Brauner Staub sinkt ab, grauer heißer Rauch steigt (Real Time VFX).
+
+**Wahl:** Luft: runder Feuerball und Funkenregen. Boden: Erdfontäne, Brand und schwarze Säule. Gebäude: heller Betonstaub und Brocken weg von der Wand.
+
+## 3. Rauch beleuchten
+| Weg | Vorteile | Nachteile |
+|---|---|---|
+| Six-Way Lighting | glaubwürdig aus jeder Richtung | braucht passend gebackene Karten, die freien Flipbooks haben keine; gedacht für VFX Graph |
+| VFX Graph | sehr viele Partikel auf der GPU | neues Paket, Gameplay-Anbindung und Tests aufwendiger |
+| Particle System, Flipbook, Normale aus Form und Helligkeit | nutzt Vorhandenes, im Editor testbar | Licht ist angenähert |
+
+**Wahl:** der dritte Weg. Die Zahl der Partikel bleibt unter 3000, dafür lohnt der VFX Graph nicht. Der Shader überblendet die Einzelbilder, färbt Hitze von Weiß bis Dunkelrot und rechnet Sonne, Himmel und die nächsten Explosionsblitze ein. Bewegungsvektoren enthalten die Flipbooks nicht.
+
+## 4. Weiche Kanten und Overdraw
+Soft Particles blenden nahe am Boden aus (GPU Gems). Halbe Auflösung brachte dort 25 → 46 FPS, lohnt sich aber erst bei bildfüllendem Rauch und verträgt sich schlecht mit MSAA und scharfen Trümmern.
+
+**Wahl:** Soft Particles, Ausblenden nahe der Kamera, wenige große Ballen und feste Obergrenzen. Halbe Auflösung erst, wenn die Messung es verlangt.
+
+## 5. Druckwelle, Brandflecken, lange Feuer
+- Verzerrung: Hintergrundbild versetzt abtasten. `GrabPass` gibt es in URP nicht, dafür die Opaque Texture, die bei uns schon an ist.
+- URP-Decals: `DBuffer` braucht einen zusätzlichen DepthNormal-Durchgang, `Screen Space` rekonstruiert Normalen. Beides kostet immer, auch ohne Brandfleck.
+
+**Wahl:** eigener kleiner Projektions-Shader für höchstens acht Brandflecken. Er liest nur die Tiefentextur und kostet nichts, wenn nichts brennt. Über acht Bränden blendet der älteste weich aus.
+
+## 6. Ton
+Knall 2–5 kHz, Druck 40–120 Hz, danach Trümmer und Nachhall. Fern: weniger Höhen, mehr Tiefen, längerer Ausklang (Pixflow).
+
+**Wahl:** vier Schichten (Knall, Druck, Grollen, Trümmer), deren Anteile sich mit der Entfernung verschieben. Die bewusst kurze Verzögerung (höchstens 0,6 s) bleibt.
+
+## Kamera
+Gängig ist ein Wert von 0 bis 1, der schnell abklingt und **quadriert** wirkt: kleine Treffer kaum, große deutlich (nur Suchtreffer). **Wahl:** genau das. Bewegt werden Position und Rollwinkel, nie die Blickrichtung, damit das Zielen stabil bleibt.
