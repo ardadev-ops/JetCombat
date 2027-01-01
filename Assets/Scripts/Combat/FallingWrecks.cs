@@ -3,8 +3,8 @@ using UnityEngine;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Destroyed drones: after the hit they burn on, explode again a few times, break in two and
-    /// crash. All objects are made up front, so a kill never causes a hitch.
+    /// Destroyed drones: after the hit they burn on, explode again a few times, break into
+    /// burning pieces and crash. All objects are made up front, so a kill never causes a hitch.
     /// </summary>
     public sealed class FallingWrecks : MonoBehaviour
     {
@@ -25,21 +25,25 @@ namespace JetWars.Combat
         private sealed class Piece
         {
             public Transform Body;
+            /// <summary>Place in the unbroken drone, seen from the core.</summary>
+            public Vector3 Offset;
             public Vector3 Velocity, Tumble;
             public float NextSmoke, FireSize;
-            public bool Main;
         }
 
         private sealed class Wreck
         {
-            public readonly Piece Hull = new Piece { FireSize = 4.2f, Main = true }, Wing = new Piece { FireSize = 2.6f };
+            /// <summary>The first is the core; the others hang on to it until the drone breaks apart.</summary>
+            public readonly Piece[] Pieces = new Piece[WreckMesh.Count];
             public readonly KillSequence Sequence = new KillSequence();
             public float Age;
+            public bool Whole, Active;
         }
 
         private readonly Wreck[] _pool = new Wreck[PoolSize];
         private readonly System.Random _random = new System.Random();
-        private Mesh _left, _right;
+        private readonly Mesh[] _meshes = new Mesh[WreckMesh.Count];
+        private Vector3 _core;
         private int _next;
 
         private void Awake()
@@ -50,8 +54,7 @@ namespace JetWars.Combat
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
-            if (_left != null) Destroy(_left);
-            if (_right != null) Destroy(_right);
+            foreach (Mesh mesh in _meshes) if (mesh != null) Destroy(mesh);
         }
 
         private void Start()
@@ -59,8 +62,9 @@ namespace JetWars.Combat
             if (PracticeTarget.All.Count == 0) return;
             MeshFilter source = PracticeTarget.All[0].Visual.GetComponentInChildren<MeshFilter>(true);
             if (source == null) return;
-            _left = WreckMesh.Half(source.sharedMesh, false);
-            _right = WreckMesh.Half(source.sharedMesh, true);
+            Vector3[] centres = new Vector3[WreckMesh.Count];
+            for (int i = 0; i < _meshes.Length; i++) _meshes[i] = WreckMesh.Piece(source.sharedMesh, i, out centres[i]);
+            _core = PracticeTarget.All[0].Visual.InverseTransformPoint(source.transform.TransformPoint(centres[0]));
 
             // Charred metal that still glows a little.
             MaterialPropertyBlock charred = new MaterialPropertyBlock();
@@ -70,8 +74,16 @@ namespace JetWars.Combat
             for (int i = 0; i < PoolSize; i++)
             {
                 _pool[i] = new Wreck();
-                _pool[i].Hull.Body = CreatePiece("Wreck_" + i, _left, materials, charred, source.transform.lossyScale);
-                _pool[i].Wing.Body = CreatePiece("WreckWing_" + i, _right, materials, charred, source.transform.lossyScale);
+                for (int k = 0; k < WreckMesh.Count; k++)
+                {
+                    Vector3 scale = source.transform.lossyScale;
+                    _pool[i].Pieces[k] = new Piece
+                    {
+                        Body = CreatePiece("Wreck_" + i + "_" + k, _meshes[k], materials, charred, scale),
+                        Offset = Vector3.Scale(scale, centres[k] - centres[0]),
+                        FireSize = k == 0 ? 5.5f : 3f,
+                    };
+                }
             }
         }
 
@@ -94,18 +106,18 @@ namespace JetWars.Combat
             _next = (_next + 1) % PoolSize;
             if (wreck == null) return;
             wreck.Age = 0f;
+            wreck.Whole = wreck.Active = true;
             wreck.Sequence.Start(_random);
-            Launch(wreck.Hull, visual, velocity * 0.8f + Random.insideUnitSphere * 10f, Random.onUnitSphere * Random.Range(60f, 150f));
-            Launch(wreck.Wing, visual, wreck.Hull.Velocity, wreck.Hull.Tumble);
-        }
-
-        private static void Launch(Piece piece, Transform at, Vector3 velocity, Vector3 tumble)
-        {
-            piece.Body.SetPositionAndRotation(at.position, at.rotation);
-            piece.Velocity = velocity;
-            piece.Tumble = tumble;
-            piece.NextSmoke = 0f;
-            piece.Body.gameObject.SetActive(true);
+            Piece core = wreck.Pieces[0];
+            core.Body.SetPositionAndRotation(visual.TransformPoint(_core), visual.rotation);
+            core.Velocity = velocity * 0.8f + Random.insideUnitSphere * 10f;
+            core.Tumble = Random.onUnitSphere * Random.Range(60f, 150f);
+            foreach (Piece piece in wreck.Pieces)
+            {
+                piece.NextSmoke = Random.Range(0f, SmokeInterval);
+                piece.Body.gameObject.SetActive(true);
+            }
+            Hold(wreck);
         }
 
         private void Update()
@@ -114,45 +126,64 @@ namespace JetWars.Combat
             for (int i = 0; i < PoolSize; i++)
             {
                 Wreck wreck = _pool[i];
-                if (wreck == null || (!Falling(wreck.Hull) && !Falling(wreck.Wing))) continue;
+                if (wreck == null || !wreck.Active) continue;
                 wreck.Age += dt;
-                if (Falling(wreck.Hull)) Follow(wreck);
-                Move(wreck.Hull, wreck.Age, dt);
-                Move(wreck.Wing, wreck.Age, dt);
+                if (wreck.Whole) Follow(wreck);
+                wreck.Active = false;
+                for (int k = 0; k < wreck.Pieces.Length; k++)
+                {
+                    Piece piece = wreck.Pieces[k];
+                    if (!Falling(piece)) continue;
+                    if (k == 0 || !wreck.Whole) Move(wreck, piece, k == 0, dt);
+                    wreck.Active |= Falling(piece);
+                }
+                if (wreck.Whole) Hold(wreck);
             }
         }
 
         private static bool Falling(Piece piece) => piece.Body.gameObject.activeSelf;
 
+        /// <summary>Keeps the pieces in their place around the core.</summary>
+        private static void Hold(Wreck wreck)
+        {
+            Transform core = wreck.Pieces[0].Body;
+            for (int k = 1; k < wreck.Pieces.Length; k++)
+            {
+                Piece piece = wreck.Pieces[k];
+                piece.Body.SetPositionAndRotation(core.position + core.rotation * piece.Offset, core.rotation);
+            }
+        }
+
         /// <summary>The explosions after the hit, ending with the one that tears the wreck apart.</summary>
         private void Follow(Wreck wreck)
         {
-            Piece hull = wreck.Hull;
+            Piece core = wreck.Pieces[0];
             while (wreck.Sequence.TakeBlast(wreck.Age))
             {
-                if (explosions != null) explosions.ExplodeInAir(ExplosionKind.Secondary, hull.Body.TransformPoint(Random.insideUnitSphere * 4f), hull.Velocity);
+                if (explosions != null) explosions.ExplodeInAir(ExplosionKind.Secondary, core.Body.position + Random.insideUnitSphere * 32f, core.Velocity);
             }
             if (!wreck.Sequence.TakeBreakUp(wreck.Age)) return;
-            if (explosions != null) explosions.ExplodeInAir(ExplosionKind.DroneKill, hull.Body.position, hull.Velocity);
-            Vector3 apart = hull.Body.right * Random.Range(14f, 24f);
-            hull.Velocity -= apart * 0.4f;
-            hull.Tumble *= 1.6f;
-            if (!Falling(wreck.Wing)) return;
-            wreck.Wing.Velocity = hull.Velocity + apart + Vector3.up * Random.Range(4f, 14f);
-            wreck.Wing.Tumble = Random.onUnitSphere * Random.Range(260f, 480f);
+            if (explosions != null) explosions.ExplodeInAir(ExplosionKind.DroneKill, core.Body.position, core.Velocity);
+            wreck.Whole = false;
+            core.Tumble *= 1.6f;
+            for (int k = 1; k < wreck.Pieces.Length; k++)
+            {
+                Piece piece = wreck.Pieces[k];
+                Vector3 apart = (core.Body.rotation * piece.Offset).normalized + Random.insideUnitSphere * 0.5f;
+                piece.Velocity = core.Velocity + apart * Random.Range(22f, 52f) + Vector3.up * Random.Range(4f, 20f);
+                piece.Tumble = Random.onUnitSphere * Random.Range(200f, 480f);
+            }
         }
 
-        private void Move(Piece piece, float age, float dt)
+        private void Move(Wreck wreck, Piece piece, bool core, float dt)
         {
-            if (!Falling(piece)) return;
             Transform t = piece.Body;
             piece.Velocity += Vector3.down * (Gravity * dt);
             Vector3 step = piece.Velocity * dt;
             if (Physics.Raycast(t.position, step.normalized, out RaycastHit hit, step.magnitude + 1f, ~0, QueryTriggerInteraction.Ignore)
                 && hit.collider.GetComponentInParent<PracticeTarget>() == null)
             {
-                if (explosions != null) explosions.ExplodeOnSurface(hit, piece.Main);
-                piece.Body.gameObject.SetActive(false);
+                Land(wreck, piece, core, hit);
                 return;
             }
 
@@ -161,10 +192,25 @@ namespace JetWars.Combat
             piece.NextSmoke -= dt;
             if (piece.NextSmoke <= 0f)
             {
-                piece.NextSmoke = SmokeInterval;
+                piece.NextSmoke = core ? SmokeInterval : SmokeInterval * 1.6f;
                 if (explosions != null) explosions.WreckFire(t.position, piece.Velocity, piece.FireSize);
             }
-            if (age > MaxTime || t.position.y < -60f) piece.Body.gameObject.SetActive(false);
+            if (wreck.Age > MaxTime || t.position.y < -60f) t.gameObject.SetActive(false);
+        }
+
+        /// <summary>The core crashes with a large explosion, the small pieces only burn where they fall.</summary>
+        private void Land(Wreck wreck, Piece piece, bool core, in RaycastHit hit)
+        {
+            if (explosions != null)
+            {
+                if (core) explosions.ExplodeOnSurface(hit, true);
+                else explosions.LandPiece(hit, piece.FireSize);
+            }
+            piece.Body.gameObject.SetActive(false);
+            if (!wreck.Whole) return;
+            // Down before it broke apart: nothing is left of it.
+            foreach (Piece other in wreck.Pieces) other.Body.gameObject.SetActive(false);
+            wreck.Whole = false;
         }
     }
 }
