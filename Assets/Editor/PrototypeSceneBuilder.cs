@@ -316,8 +316,18 @@ namespace JetWars.EditorTools
         private static Material[] CreateJetMaterials()
         {
             Material[] materials = new Material[JetMeshFactory.PartCount];
-            materials[(int)JetMeshFactory.Part.Skin] = CreateDetailedMaterial("JetBody", 2048, SurfacePainter.JetSkin, 0.6f);
+            materials[(int)JetMeshFactory.Part.Skin] = CreateJetPaint();
             materials[(int)JetMeshFactory.Part.Dark] = CreateLitMaterial("M_JetDark", new Color(0.17f, 0.18f, 0.195f), 0.1f, 0.42f);
+        private static Material CreateJetPaint()
+        {
+            Material paint = CreateDetailedMaterial("JetBody", 2048, SurfacePainter.JetSkin, 0.6f);
+            Shader shader = Shader.Find("JetWars/JetPaint");
+            if (shader == null) Debug.LogError("[JetWars] Shader not found: JetWars/JetPaint");
+            else paint.shader = shader; // maps and keywords have the same names as in URP/Lit
+            EditorUtility.SetDirty(paint);
+            return paint;
+        }
+
             materials[(int)JetMeshFactory.Part.Engine] = CreateLitMaterial("M_JetEngine", new Color(0.13f, 0.125f, 0.12f), 0.85f, 0.48f);
             materials[(int)JetMeshFactory.Part.Cockpit] = CreateLitMaterial("M_JetInterior", new Color(0.075f, 0.085f, 0.08f), 0f, 0.25f);
             materials[(int)JetMeshFactory.Part.Missile] = CreateLitMaterial("M_JetMissile", new Color(0.72f, 0.73f, 0.72f), 0.05f, 0.5f);
@@ -1868,6 +1878,7 @@ namespace JetWars.EditorTools
             SetObjectReference(damageFx, "flight", flight);
             SetObjectReference(damageFx, "smokeMaterial", palette.Condensation);
             WarningAudio warning = root.AddComponent<WarningAudio>();
+            foreach (string lamp in new[] { "NavLeft", "NavRight", "NavTail", "Beacon" }) visual.Find(lamp).localScale = Vector3.one * 0.34f;
             SetObjectReference(warning, "flight", flight);
             SetObjectReference(warning, "health", health);
             SetObjectReference(gun, "input", input);

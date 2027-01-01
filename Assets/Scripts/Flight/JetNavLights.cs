@@ -19,6 +19,12 @@ namespace JetWars.Flight
 
         private void Awake()
         {
+            Paint();
+        }
+
+        /// <summary>Gives every lamp its colour; the design screenshots call this outside Play mode.</summary>
+        public void Paint()
+        {
             Paint(left, new Color(1.6f, 0.06f, 0.04f));
             Paint(right, new Color(0.05f, 1.4f, 0.25f));
             Paint(tail, new Color(0.9f, 0.9f, 1f));
