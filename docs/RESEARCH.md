@@ -304,3 +304,58 @@ Knall 2–5 kHz, Druck 40–120 Hz, danach Trümmer und Nachhall. Fern: weniger 
 
 ## Kamera
 Gängig ist ein Wert von 0 bis 1, der schnell abklingt und **quadriert** wirkt: kleine Treffer kaum, große deutlich (nur Suchtreffer). **Wahl:** genau das. Bewegt werden Position und Rollwinkel, nie die Blickrichtung, damit das Zielen stabil bleibt.
+
+---
+
+# Recherche: Sound (1. Januar 2027)
+
+## Wirklich gelesen
+- [Reissad, Pressetext zu „Locked & Loaded“](https://www.gamespress.com/Reissad-Studio-Releases-Locked-and-Loaded-Update-For-Ultra-Realistic-F)
+- [dtgre, Zusammenfassung des Updates](https://www.dtgre.com/2026/09/bodycam-locked-loaded-guide-whats-new-v08-what-changed.html) und [Tech Times zum Entwicklervideo](https://www.techtimes.com/articles/324962/20260819/bodycam-v08-devlog-stress-driven-reloads-lead-locked-loaded-overhaul.htm)
+- [Splice, Waffensounds in Schichten](https://splice.com/blog/design-weapon-sound-video-games/)
+- [Violet Recording, Waffensounds für Spiele](https://violetrecording.com/how-to-design-weapon-sounds/)
+- [Designing Sound, HDR-Audio in Wwise](https://designingsound.org/2013/06/21/finding-your-way-with-high-dynamic-range-audio-in-wwise/)
+- [Maher, AES 2010, Schüsse und Reflexionen](https://nios.montana.edu/rmaher/publications/maher_aes_1011_8494.pdf) (Auszüge)
+- [Meta, Raumklang-Grundlagen](https://developers.meta.com/vr/design/audio-intro-env-modeling/)
+- [Unity 6000.7, Audio Mixer](https://docs.unity.com/en-us/engine/6000.7/manual/audio/mixer/overview)
+- **Mit Code:** [Unity 6000.7, `OnAudioFilterRead`](https://docs.unity.com/en-us/engine/6000.7/script-reference/unityengine/monobehaviour/onaudiofilterread)
+- **Mit Code:** [CPU-Raytracing-Reverb](https://github.com/AlbertMadrenys/CPU-Raytracing-Reverb) (MIT, `AudioRaycasterARF.cs`; als Idee genutzt, kein Code übernommen)
+- [Sonniss, Lizenz des GDC-Pakets](https://sonniss.com/gdc-bundle-license/)
+
+**Nur als Suchtreffer oder nicht lesbar:** DICE-Vortrag zu HDR-Audio (Folien ohne Text, EA-Seite 404), Gun Design Chatlog (Bezahlschranke), Steam-Notizen zu Bodycam. Anhören konnte ich nichts.
+
+## 1. Warum klingt Bodycam so echt?
+- **Aussage des Studios (Pressetext):** neue echte Aufnahmen, verbesserte Mischung, Knalle und Vorbeiflüge von Kugeln, Druckwellen der Umgebung.
+- **Nur aus Berichten:** „Organic Reverb“ wertet die Umgebung in Echtzeit aus; das Team habe untersucht, wie Schüsse durch ein Bodycam-Mikrofon klingen. Wie das technisch geht, sagt keine Quelle.
+- **Meine Vermutung:** Ein kleines Mikrofon übersteuert. Diese Verdichtung klingt für uns nach „laut und echt“.
+- **Wahl:** echte Aufnahmen, leichte Sättigung und eine Umgebung, die antwortet. Das System selbst ist nicht öffentlich.
+
+## 2. Was macht einen Klang knackig?
+- Anschlag ohne Körper klingt dünn, Körper ohne Anschlag dumpf (Violet). Dazu kurzer Bass; bei Schnellfeuer müssen die Schichten kurz sein.
+- Sättigung nach dem Mischen verbindet die Schichten. Starke Kompression der Summe nimmt die Dynamik.
+- **Eigene Messung:** Unsere alte Explosion brauchte 19,5 ms bis zum halben Spitzenpegel, der erste Schuss 3,9 ms. Das erklärt den flachen Eindruck. Neu: 0,1 bis 0,4 ms.
+
+## 3. Schichten und Entfernung
+- Körper, Mechanik, Nachhall, Druck und Bass, je 2 bis 4 Varianten (Splice). Für fern eigene Aufnahmen: wenig Anschlag, weniger Höhen, langer Ausklang (Violet).
+- **Wahl:** drei fertige Mischungen (nah, mittel, fern) weich überblendet, dazu Bass und Trümmer einzeln. Spart Stimmen gegenüber fünf Schichten je Entfernung.
+
+## 4. Knall im Freien
+- Der Mündungsknall selbst dauert meist unter 3 ms. Was danach kommt, ist überwiegend Reflexion und Nachhall (Maher). Der Überschallknall der Kugel kommt vor dem Mündungsknall an.
+- Ein Echo kommt nach 2 × Abstand ÷ 343 m/s zurück. In 500 m Abstand sind das 2,9 s.
+- **Für den Jet:** Hoch oben fehlt fast jede Reflexion. Die Wucht muss dort aus Anschlag und Bass kommen.
+- **Wahl:** echte Laufzeit, aber höchstens 1,1 s, sonst gehört das Echo gefühlt nicht mehr zum Schuss.
+
+## 5. Umsetzung in Unity
+| Weg | Vorteil | Nachteil |
+|---|---|---|
+| Audio Mixer | Ducking, Hall, Kompressor fertig | keine offene Schnittstelle zum Anlegen per Code; müsste von Hand gebaut werden |
+| `AudioReverbFilter` mit Strahlen | günstig | Raumhall, passt schlecht ins Freie |
+| **Echo-Aufnahmen, gesteuert durch Strahlen** | klingt nach Stadt oder Tal, kostet nur Stimmen | Übergänge sind geschätzt |
+| **Eigener Begrenzer auf dem Hörer** (`OnAudioFilterRead`) | Summe übersteuert nie, testbar | eigener Code auf dem Audio-Thread, nicht für Web |
+
+**Wahl:** die beiden fetten Zeilen. Drei Strahlen fünfmal pro Sekunde reichen. HDR-Audio nur als Idee: Lautes schiebt Leises kurz weg, nur wenige Klänge dürfen das.
+
+**Verzögerung:** bleibt bei 1000 m/s und höchstens 0,6 s. Echt wären 340 m/s, dann käme der Knall aus 600 m erst nach 1,8 s, und der Abschuss würde sich nicht mehr verbunden anfühlen.
+
+## 6. Aufnahmen und öffentliches Repository
+CC0 erlaubt die Weitergabe als Datei. Sonniss verbietet sie ausdrücklich, auch für bearbeitete Töne. Alle Quellen: `docs/AUDIO_LIZENZEN.md`.
