@@ -63,6 +63,9 @@ namespace JetWars.Cameras
         [Tooltip("Fine shaking of the jet in the picture while the afterburner is lit (metres).")]
         [SerializeField, Range(0f, 0.1f)] private float burnerVibration = 0.02f;
 
+        [Tooltip("Shaking of the jet in the picture close to a stall or the G limit (metres). Does not move the aim.")]
+        [SerializeField, Range(0f, 0.3f)] private float buffetVibration = 0.07f;
+
         private Camera _camera;
         private JetInputReader _input;
         private JetFlightModel _flight;
@@ -168,6 +171,7 @@ namespace JetWars.Cameras
             Vector3 recoilOffset = (-target.forward * 0.75f + target.up * 0.25f) * recoilKick * punch;
             float shake = gunVibration * Mathf.Clamp01(_recoil);
             if (_flight != null && _flight.AfterburnerActive) shake += burnerVibration;
+            if (_flight != null) shake += buffetVibration * _flight.Buffet;
             float shakeTime = Time.time * 38f;
             Vector3 vibration = target.right * ((Mathf.PerlinNoise(shakeTime, 3.1f) - 0.5f) * 2f * shake)
                 + target.up * ((Mathf.PerlinNoise(7.7f, shakeTime) - 0.5f) * 2f * shake);

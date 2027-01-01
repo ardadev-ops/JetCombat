@@ -315,6 +315,7 @@ namespace JetWars.UI
         {
             Color status = flight.IsStalling ? Danger : (flight.AfterburnerActive ? Warn : Accent);
             DrawTape(x, cy, flight.SpeedKmh, 50f, 100f, 0.5f, true, status);
+            DrawCornerSpeedMark(x, cy);
             Text(new Rect(x - 130f, cy - 204f, 130f, 26f), "KM/H", _tickRight, _tickRightShadow);
         }
 
@@ -323,6 +324,21 @@ namespace JetWars.UI
             Color status = flight.Altitude < 150f ? Danger : Accent;
             DrawTape(x, cy, flight.Altitude, 20f, 100f, 1f, false, status);
             Text(new Rect(x, cy - 204f, 130f, 26f), "HÖHE M", _tick, _tickShadow);
+        }
+
+        /// <summary>Marks the speed at which the jet turns best, so braking before a turn becomes a visible choice.</summary>
+        private void DrawCornerSpeedMark(float x, float cy)
+        {
+            if (flight.Envelope.Physics <= 0f) return;
+            float offset = (flight.Envelope.CornerSpeed * 3.6f - flight.SpeedKmh) * 0.5f;
+            // Slides to the end of the scale instead of leaving it, so the direction stays readable.
+            float y = cy - Mathf.Clamp(offset, -165f, 165f);
+            float alpha = Mathf.Abs(offset) < 30f ? 1f : 0.45f;
+            DrawRect(new Rect(x + 4f, y - 3f, 16f, 6f), new Color(Accent.r, Accent.g, Accent.b, alpha));
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            Text(new Rect(x + 24f, y - 13f, 80f, 26f), "KURVE", _tick, _tickShadow);
+            GUI.color = old;
         }
 
         /// <summary>Vertical scale sliding behind a fixed value box. Labels sit on the outer side.</summary>
@@ -735,10 +751,17 @@ namespace JetWars.UI
                 GUI.color = Color.white;
             }
 
+            if (!flight.IsStalling && flight.StallWarning > 0.05f)
+            {
+                GUI.color = new Color(1f, 1f, 1f, blink);
+                Text(new Rect(cx - 200f, cy + 178f, 400f, 30f), "ZU LANGSAM", _center, _centerShadow);
+                GUI.color = Color.white;
+            }
+
             if (flight.IsStalling)
             {
                 GUI.color = new Color(1f, 1f, 1f, blink);
-                Text(new Rect(cx - 200f, cy + 146f, 400f, 30f), "STRÖMUNGSABRISS - NASE RUNTER", _center, _centerShadow);
+                Text(new Rect(cx - 200f, cy + 146f, 400f, 30f), "STRÖMUNGSABRISS - S UND BREMSE LOSLASSEN", _center, _centerShadow);
                 GUI.color = Color.white;
             }
         }

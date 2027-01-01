@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace JetWars.Audio
 {
-    /// <summary>Air around the jet: rush with speed, buffeting in hard turns, hiss of the airbrake.</summary>
+    /// <summary>Air around the jet: rush with speed, buffeting in hard turns and before a stall, hiss of the airbrake.</summary>
     public sealed class AirflowAudio : MonoBehaviour
     {
         [SerializeField] private JetFlightModel flight;
@@ -40,7 +40,7 @@ namespace JetWars.Audio
             float air = Mathf.Exp(-Mathf.Max(0f, flight.Altitude) / AirScaleHeight);
             // Dynamic pressure: grows with the square of the speed.
             float pressure = alive ? speed * speed * air : 0f;
-            _strain = Mathf.MoveTowards(_strain, alive ? Mathf.Clamp01((flight.GLoad - 3.5f) / 5f) : 0f, dt * 3f);
+            _strain = Mathf.MoveTowards(_strain, alive ? Mathf.Max(Mathf.Clamp01((Mathf.Abs(flight.GLoad) - 3.5f) / 5f), flight.Buffet) : 0f, dt * 3f);
 
             float mix = SoundMix.Master * SoundMix.Background;
             _rush.volume = Mathf.Clamp01(mix * rushVolume * (pressure + _strain * 0.5f));

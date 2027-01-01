@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace JetWars.Audio
 {
-    /// <summary>Cockpit warnings: rising tone when the course hits the ground, horn during a stall.</summary>
+    /// <summary>Cockpit warnings: rising tone when the course hits the ground, horn before and during a stall.</summary>
     public sealed class WarningAudio : MonoBehaviour
     {
         [SerializeField] private JetFlightModel flight;
@@ -31,7 +31,7 @@ namespace JetWars.Audio
             }
             // A warning always finishes its tone, so a flickering condition does not chop it up.
             if (_source.isPlaying) return;
-            AudioClip clip = health != null && health.TerrainAhead ? _pullUp : flight.IsStalling ? _stall : null;
+            AudioClip clip = health != null && health.TerrainAhead ? _pullUp : flight.IsStalling || flight.StallWarning > 0.35f ? _stall : null;
             if (clip == null) return;
             _source.clip = clip;
             _source.volume = volume * SoundMix.Master;
