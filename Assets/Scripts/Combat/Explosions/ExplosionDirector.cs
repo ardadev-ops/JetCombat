@@ -27,6 +27,7 @@ namespace JetWars.Combat
         [SerializeField] private float waterHeight = -1.2f;
 
         private readonly HotAir _hotAir = new HotAir();
+        private readonly SmokeSwirl _swirl = new SmokeSwirl();
         private ExplosionProfile[] _originals, _byKind;
         private float _usedScale;
         private VariantPicker _variants;
@@ -110,6 +111,12 @@ namespace JetWars.Combat
             _smallFires = new GroundFires(_root, _fx, MaxSmallFires, true, _shine);
             _marks = new BurnMarks(_root, scorchBox, scorchMaterial, MaxMarks);
             _devastation = new Devastation(_root, rubbleMaterial);
+            _devastation.Craters.Opened += (centre, radius) =>
+            {
+                _fires.Settle(_devastation.Craters);
+                _smallFires.Settle(_devastation.Craters);
+            };
+            _devastation.Rubble.Landed += (place, size) => _fx.DustPuff(place, size);
         }
 
         /// <summary>Works on copies, so the assets keep their values.</summary>
@@ -147,6 +154,8 @@ namespace JetWars.Combat
             _waves.Step(dt);
             _hotAir.Step(dt);
             _devastation.Step(dt);
+            _swirl.Step(dt);
+            _layers.Stir(_swirl, dt);
             _shine.Begin();
             _lights.Step(dt);
             _fires.Step(dt);
@@ -159,6 +168,7 @@ namespace JetWars.Combat
         public void StepWithParticles(float dt)
         {
             Step(dt);
+            _devastation.Craters.Finish();
             _layers.Simulate(dt);
         }
 
@@ -195,6 +205,7 @@ namespace JetWars.Combat
             _lights.Flash(position + normal * (p.fireballSize * 0.5f), velocity * 0.45f, p.flashLight, p.lightRange, p.fireballLife * 1.5f);
             _waves.Start(position, p.shockSize);
             _hotAir.Add(position, Mathf.Max(p.smokeSize, p.fireballSize));
+            _swirl.Roll(position, p.fireballSize);
             if (surface)
             {
                 // Off a wall the tower starts in front of it, on the ground in the crater.

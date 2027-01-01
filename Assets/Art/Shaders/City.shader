@@ -79,6 +79,7 @@ Shader "JetWars/City"
             )
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                clip(JwStreetOverCrater(input.positionWS) ? -1.0 : 1.0);
                 SurfaceData surface;
                 InitializeStandardLitSurfaceData(input.uv, surface);
                 Devastate(input.positionWS, input.normalWS, surface);
@@ -96,7 +97,44 @@ Shader "JetWars/City"
         }
 
         UsePass "Universal Render Pipeline/Lit/SHADOWCASTER"
-        UsePass "Universal Render Pipeline/Lit/DEPTHONLY"
-        UsePass "Universal Render Pipeline/Lit/DEPTHNORMALS"
+
+        // Own depth passes, so a street leaves no invisible lid over a crater.
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CityDepthVertex
+            #pragma fragment CityDepth
+            #pragma multi_compile_instancing
+            #include "CityDepth.hlsl"
+            half4 CityDepth(CityDepthVaryings input) : SV_Target
+            {
+                clip(JwStreetOverCrater(input.positionWS) ? -1.0 : 1.0);
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CityDepthVertex
+            #pragma fragment CityDepthNormals
+            #pragma multi_compile_instancing
+            #include "CityDepth.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
+            half4 CityDepthNormals(CityDepthVaryings input) : SV_Target
+            {
+                clip(JwStreetOverCrater(input.positionWS) ? -1.0 : 1.0);
+                return half4(PackNormalWSToTexture(half3(normalize(input.normalWS))), 0);
+            }
+            ENDHLSL
+        }
     }
 }

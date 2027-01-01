@@ -10,6 +10,7 @@ float4 _JwDamagePlaces[128]; // place, radius
 float4 _JwDamageHits[128];   // strength, time of the hit, time it last caught fire, first radius
 float4 _JwDamageWorld;       // half size of the world, cells per metre, number of cells (0 = all is well)
 float _JwDamageClock;
+float4 _JwCraters[128];      // one per entry: centre x and z, radius, order (0 = no crater)
 float4 _JwFires[14];         // place, brightness
 float _JwFireCount;
 
@@ -66,6 +67,54 @@ JwDamage JwDamageAt(float3 p, float ragged)
         }
     }
     return sum;
+}
+
+/// True where a crater has taken the ground away. "own" is the entry + 1 of the crater that is being
+/// drawn itself, 0 for everything else: only younger craters cut into it.
+bool JwInCrater(float3 p, float own)
+{
+    if (_JwDamageWorld.z < 0.5) return false;
+    float order = 0.0;
+    if (own > 0.5)
+    {
+        float4 mine = _JwCraters[int(own + 0.5) - 1];
+        // The mesh is square, the hole round; a little overlap closes the seam.
+        if (length(p.xz - mine.xy) > mine.z + 0.25) return true;
+        order = mine.w;
+    }
+    float2 cell = floor((p.xz + _JwDamageWorld.x) * _JwDamageWorld.y);
+    if (min(cell.x, cell.y) < 0.0 || max(cell.x, cell.y) >= _JwDamageWorld.z) return false;
+    for (int block = 0; block < 2; block++)
+    {
+        float4 entries = floor(JW_DAMAGE_CELL(int2(int(cell.x) * 2 + block, int(cell.y))) * 255.0 + 0.5);
+        for (int i = 0; i < 4; i++)
+        {
+            if (entries[i] < 0.5) return false;
+            float4 other = _JwCraters[int(entries[i]) - 1];
+            if (other.w > order + 0.5 && length(p.xz - other.xy) < other.z) return true;
+        }
+    }
+    return false;
+}
+
+/// The same for streets and squares, which are thin sheets just above the ground.
+bool JwStreetOverCrater(float3 p)
+{
+    if (_JwDamageWorld.z < 0.5) return false;
+    float2 cell = floor((p.xz + _JwDamageWorld.x) * _JwDamageWorld.y);
+    if (min(cell.x, cell.y) < 0.0 || max(cell.x, cell.y) >= _JwDamageWorld.z) return false;
+    for (int block = 0; block < 2; block++)
+    {
+        float4 entries = floor(JW_DAMAGE_CELL(int2(int(cell.x) * 2 + block, int(cell.y))) * 255.0 + 0.5);
+        for (int i = 0; i < 4; i++)
+        {
+            if (entries[i] < 0.5) return false;
+            int entry = int(entries[i]) - 1;
+            float4 hole = _JwCraters[entry];
+            if (hole.w > 0.5 && length(p.xz - hole.xy) < hole.z * 0.92 && abs(p.y - _JwDamagePlaces[entry].y - 0.6) < 1.1) return true;
+        }
+    }
+    return false;
 }
 
 /// Orange light of fireballs and fires. Falls off more gently than real light, as the eye sees it:

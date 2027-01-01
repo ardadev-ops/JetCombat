@@ -3,6 +3,7 @@
     "rootNamespace": "JetWars.Tests",
     "references": [
         "JetWars",
+        "JetWars.Ports",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

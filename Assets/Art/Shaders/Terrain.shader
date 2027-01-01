@@ -16,6 +16,7 @@ Shader "JetWars/Terrain"
         _Structure ("Structure strength", Range(0, 1)) = 0.8
         _Relief ("Relief strength", Range(0, 2)) = 1
         _Scale ("Texture size factor", Float) = 1
+        [HideInInspector] _CraterEntry ("Crater (set by Craters)", Float) = 0
     }
     SubShader
     {
@@ -29,7 +30,11 @@ Shader "JetWars/Terrain"
             half _Structure;
             half _Relief;
             float _Scale;
+            float _CraterEntry;
         CBUFFER_END
+        TEXTURE2D(_JwDamageGrid);
+        #define JW_DAMAGE_CELL(c) LOAD_TEXTURE2D_LOD(_JwDamageGrid, (c), 0)
+        #include "Damage.hlsl"
         struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
         struct Varyings
         {
@@ -69,9 +74,7 @@ Shader "JetWars/Terrain"
             TEXTURE2D(_GrassMap);    SAMPLER(sampler_GrassMap);
             TEXTURE2D(_GrassNormal); TEXTURE2D(_HillMap); TEXTURE2D(_HillNormal);
             TEXTURE2D(_CliffMap);    TEXTURE2D(_CliffNormal);
-            TEXTURE2D(_JwDamageGrid);
-            #define JW_DAMAGE_CELL(c) LOAD_TEXTURE2D_LOD(_JwDamageGrid, (c), 0)
-            #include "Damage.hlsl"
+            #include "Assets/ThirdParty/Ports/Terrain3D/Detile.hlsl"
             #define JW_LUMA float3(1.9, 2.7, 1.0)
 
             /// Ash, torn earth and embers where something blew up.
@@ -130,6 +133,7 @@ Shader "JetWars/Terrain"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 p = input.positionWS;
+                clip(JwInCrater(input.positionWS, _CraterEntry) ? -1.0 : 1.0);
                 float3 n = normalize(input.normalWS);
                 float3 painted = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
 
@@ -147,14 +151,26 @@ Shader "JetWars/Terrain"
                 if (cliff < 0.99)
                 {
                     float grassSize = 46.0 * _Scale, hillSize = 95.0 * _Scale;
-                    float3 grass = Structure(Broken(TEXTURE2D_ARGS(_GrassMap, sampler_GrassMap), p.xz, grassSize, patch), GrassMean);
+                    float3 grassPhoto = Broken(TEXTURE2D_ARGS(_GrassMap, sampler_GrassMap), p.xz, grassSize, patch);
                     float3 hillPhoto = Broken(TEXTURE2D_ARGS(_HillMap, sampler_GrassMap), p.xz, hillSize, patch);
+                    float2 grassSlope = Bump(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassMap), p.xz / grassSize);
+                    float2 hillSlope = Bump(TEXTURE2D_ARGS(_HillNormal, sampler_GrassMap), p.xz / hillSize);
+                    // Close by, every patch of ground turns its own way, so low flight shows no tiles either.
+                    float near = 1.0 - smoothstep(700.0, 1300.0, length(p - _WorldSpaceCameraPos) / _Scale);
+                    float3 photo;
+                    float2 photoSlope;
+                    Detile(TEXTURE2D_ARGS(_GrassMap, sampler_GrassMap), _GrassNormal, p.xz / grassSize, near * (1.0 - hill), photo, photoSlope);
+                    grassPhoto = lerp(grassPhoto, photo, near);
+                    grassSlope = lerp(grassSlope, photoSlope, near);
+                    Detile(TEXTURE2D_ARGS(_HillMap, sampler_GrassMap), _HillNormal, p.xz / hillSize, near * hill, photo, photoSlope);
+                    hillPhoto = lerp(hillPhoto, photo, near);
+                    hillSlope = lerp(hillSlope, photoSlope, near);
+                    float3 grass = Structure(grassPhoto, GrassMean);
                     float3 stones = Structure(hillPhoto, HillMean);
                     // Stones in the photo are grey, plants are not: only the plants take the painted green.
                     stone = saturate((hillPhoto.b / max(hillPhoto.g, 0.001) - 0.42) * 3.0) * hill * (1.0 - cliff);
                     detail = lerp(grass, stones, hill);
-                    float2 slope = lerp(Bump(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassMap), p.xz / grassSize) * 0.5,
-                                        Bump(TEXTURE2D_ARGS(_HillNormal, sampler_GrassMap), p.xz / hillSize), hill);
+                    float2 slope = lerp(grassSlope * 0.5, hillSlope, hill);
                     bumped.xz += slope * _Relief;
                 }
                 if (cliff > 0.01)
@@ -184,7 +200,7 @@ Shader "JetWars/Terrain"
                 albedo *= lerp(1.0, clamp(detail, 0.25, 2.4), strength);
 
                 // Banks: wet, dark soil just above the water (-1.2 m), silt below it.
-                float wet = (1.0 - smoothstep(-0.95, -0.12, p.y + (detail.g - 1.0) * 0.18)) * step(_Scale, 2.0);
+                float wet = (1.0 - smoothstep(-0.95, -0.12, p.y + (detail.g - 1.0) * 0.18)) * step(_Scale, 2.0) * step(_CraterEntry, 0.5);
                 albedo = lerp(albedo, float3(0.085, 0.070, 0.048) * clamp(detail, 0.5, 1.6), wet * 0.85);
 
                 float smoothness = lerp(lerp(0.06, 0.22, max(cliff * 0.6, snow)), 0.55, wet);
@@ -225,13 +241,21 @@ Shader "JetWars/Terrain"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             float3 _LightDirection;
-            float4 ShadowVert(Attributes input) : SV_POSITION
+            struct ShadowVaryings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+            ShadowVaryings ShadowVert(Attributes input)
             {
+                ShadowVaryings output;
                 float3 position = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normal = TransformObjectToWorldNormal(input.normalOS);
-                return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(position, normal, _LightDirection)));
+                output.positionWS = position;
+                output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(position, normal, _LightDirection)));
+                return output;
             }
-            half4 Frag() : SV_Target { return 0; }
+            half4 Frag(ShadowVaryings input) : SV_Target
+            {
+                clip(JwInCrater(input.positionWS, _CraterEntry) ? -1.0 : 1.0);
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -243,7 +267,11 @@ Shader "JetWars/Terrain"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            half4 Frag(Varyings input) : SV_Target { return input.positionCS.z; }
+            half4 Frag(Varyings input) : SV_Target
+            {
+                clip(JwInCrater(input.positionWS, _CraterEntry) ? -1.0 : 1.0);
+                return input.positionCS.z;
+            }
             ENDHLSL
         }
 
@@ -255,7 +283,11 @@ Shader "JetWars/Terrain"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/PackNormalsTexture.hlsl"
-            half4 Frag(Varyings input) : SV_Target { return half4(PackNormalWSToTexture(half3(normalize(input.normalWS))), 0); }
+            half4 Frag(Varyings input) : SV_Target
+            {
+                clip(JwInCrater(input.positionWS, _CraterEntry) ? -1.0 : 1.0);
+                return half4(PackNormalWSToTexture(half3(normalize(input.normalWS))), 0);
+            }
             ENDHLSL
         }
     }

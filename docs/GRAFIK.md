@@ -34,6 +34,18 @@ Ziel: moderner Militärflug-Look, lesbar im Kampf, mindestens 60 FPS. Pipeline: 
 | Druckwelle, Trümmer, beleuchteter Rauch | heute `Combat/Explosions/`, `FxPuff.shader` | Treffer wirken stärker | Überzeichnung, im Kampf messen |
 | Jet zieht beim Beschleunigen leicht voraus | `ChaseCamera.cs` | Schub spürbar; Zielen und Zoom unverändert | keine |
 
+## Krater, Trümmer, Wellen (1. Januar 2027)
+
+Was aus welcher Bibliothek kommt, steht in `BIBLIOTHEKEN.md`. **Im Spiel noch nicht geprüft, FPS noch nicht gemessen.**
+
+| Was | Dateien | Kosten |
+|---|---|---|
+| Echte Mulden im Boden | `Craters.cs`, `CraterShape.cs`, `Damage.hlsl` | höchstens 32, je rund 3.200 Dreiecke, Berechnung nebenher |
+| Rollende Brocken mit Textur | `RubbleFlight.cs`, `CraterDebris.cs`, `RubbleTextures.cs` | höchstens 128 in der Luft |
+| Wirbel in Rauch und Feuer | `SmokeSwirl.cs` | gering |
+| Wellen mit Schaum | `OceanSurface.cs`, `Water.shader` | eine Textur 128 × 128, Berechnung nebenher |
+| Boden ohne Kachelmuster | `Terrain.shader` | mehr Texturzugriffe in der Nähe |
+
 ## Bewusst nicht eingeschaltet
 
 - **Tiefenunschärfe:** verwischt Ziele. Bewegungsunschärfe gibt es seit Etappe 4, schwach und abschaltbar.

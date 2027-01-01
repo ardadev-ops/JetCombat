@@ -210,7 +210,7 @@ Assets/
   Editor/SurfacePainter.cs      Texturen für Fassaden, Läden, Jet, Bäume, Wasser
   Editor/CityLandmarks.cs       Hochhaustypen und Wahrzeichen
   Editor/MeshSimplifier.cs      meshoptimizer-Anbindung (vereinfacht die Berge)
-  ThirdParty/                   FastNoiseLite (MIT), meshoptimizer (MIT)
+  ThirdParty/                   FastNoiseLite (MIT), meshoptimizer (MIT), Ports/ (siehe docs/BIBLIOTHEKEN.md)
   Editor/DesignShotTool.cs      Vergleichs-Screenshots nach Logs/DesignShots
   Prefabs/PlayerJet.prefab      Platzhalter-Jet
   Prefabs/PracticeTarget.prefab Übungsdrohne

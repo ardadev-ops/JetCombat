@@ -1,4 +1,4 @@
-// Rivers and harbour: waves at three scales, sky reflection by viewing angle and sun glitter.
+// Rivers and harbour: waves from a wind spectrum (OceanSurface) or, without it, three sheets of a normal map, sky reflection by viewing angle and sun glitter.
 // Opaque on purpose, so the atmosphere pass puts haze and clouds over it like over the ground.
 Shader "JetWars/Water"
 {
@@ -41,6 +41,9 @@ Shader "JetWars/Water"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             TEXTURE2D(_WaveMap);
+            TEXTURE2D(_JwOcean);     // slope x and z, folding (foam), height in metres
+            SAMPLER(sampler_JwOcean);
+            float4 _JwOceanInfo;     // patches per metre, height factor, foam, 1 = there is a spectrum
             SAMPLER(sampler_WaveMap);
             TEXTURE3D(_JwNoise);
             TEXTURE2D(_JwWeather);
@@ -51,6 +54,15 @@ Shader "JetWars/Water"
             float2 Slope(float2 uv)
             {
                 return UnpackNormal(SAMPLE_TEXTURE2D(_WaveMap, sampler_WaveMap, uv)).xy;
+            }
+
+            float4 Waves(float2 p, float2 turn, float size)
+            {
+                float2 uv = float2(p.x * turn.x - p.y * turn.y, p.x * turn.y + p.y * turn.x) * _JwOceanInfo.x / size;
+                float4 w = SAMPLE_TEXTURE2D(_JwOcean, sampler_JwOcean, uv);
+                // The slope turns back with the picture.
+                w.xy = float2(w.x * turn.x + w.y * turn.y, -w.x * turn.y + w.y * turn.x);
+                return w;
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -70,6 +82,18 @@ Shader "JetWars/Water"
                 // Waves too small to see still spread the reflection.
                 float flatten = 1.0 / (1.0 + distance / 1800.0);
                 float3 normal = normalize(float3(-slope.x * rough * flatten, 1.0, -slope.y * rough * flatten));
+                float foam = 0.0;
+                if (_JwOceanInfo.w > 0.5)
+                {
+                    // Three sizes of the same spectrum at different angles; together nothing repeats.
+                    float4 big = Waves(p, float2(1.0, 0.0), 1.0), middle = Waves(p, float2(0.829, 0.559), 0.37), small = Waves(p, float2(0.454, -0.891), 0.11);
+                    float gusty = lerp(0.55, 1.25, gust) * _JwOceanInfo.y;
+                    float2 lean = (big.xy + middle.xy * 0.75 + small.xy * 0.5 * saturate(1.0 - distance / 1500.0)) * gusty * lerp(0.35, 1.0, flatten);
+                    normal = normalize(float3(-lean.x, 1.0, -lean.y));
+                    // Where the surface folds over itself the crest breaks.
+                    float fold = saturate(big.z * 1.1 + middle.z * 0.5 - 0.55) * _JwOceanInfo.z;
+                    foam = saturate(fold * fold * 2.2 * (0.35 + small.z)) * flatten;
+                }
 
                 float facing = saturate(dot(normal, -dir));
                 float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0) * lerp(0.75, 1.0, flatten);
@@ -94,6 +118,7 @@ Shader "JetWars/Water"
                 float sharpness = lerp(90.0, 900.0, flatten);
                 float glitter = pow(saturate(dot(mirrored, _JwSunDir)), sharpness) * sharpness * 0.012;
                 float3 color = lerp(body, reflection, fresnel) + _JwSunColor * glitter * shadow * (0.15 + fresnel);
+                color = lerp(color, light * 0.62, foam);
                 return half4(color, 1.0);
             }
             ENDHLSL

@@ -83,6 +83,7 @@ namespace JetWars.Rendering
 
         private Preset _from, _shown;
         private float _blend = 1f;
+        private OceanSurface _ocean;
 
         public string WeatherName => presets != null && presets.Length > 0 ? presets[current % presets.Length].Name : "";
 
@@ -96,6 +97,7 @@ namespace JetWars.Rendering
         {
             if (presets == null || presets.Length == 0 || cloudNoise == null || weatherMap == null) return;
             IsActive = true;
+            _ocean = new OceanSurface(wind);
             _shown = presets[current % presets.Length];
             _blend = 1f;
             Apply(_shown);
@@ -105,6 +107,8 @@ namespace JetWars.Rendering
         private void OnDisable()
         {
             IsActive = false;
+            _ocean?.Dispose();
+            _ocean = null;
         }
 
         public int Count => presets != null ? presets.Length : 0;
@@ -137,6 +141,7 @@ namespace JetWars.Rendering
             Vector2 drift = Application.isPlaying ? wind * Time.time : Vector2.zero;
             Shader.SetGlobalVector(WindId, drift);
             if (!Application.isPlaying) return;
+            _ocean?.Step(Time.time);
 
             if (Keyboard.current != null && Keyboard.current.f3Key.wasPressedThisFrame) Next();
             if (_blend >= 1f) return;
@@ -171,6 +176,8 @@ namespace JetWars.Rendering
                 sun.intensity = strongest;
             }
             if (flare != null) flare.intensity = p.Flare;
+            // Murky weather is windy weather.
+            _ocean?.Publish(Mathf.InverseLerp(34000f, 10000f, p.Visibility));
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = (p.Zenith * 0.75f + p.Horizon * 0.35f).gamma;
