@@ -23,6 +23,9 @@ namespace JetWars.UI
 
         private GUIStyle _small;
         private GUIStyle _smallShadow;
+        private GUIStyle _help;
+        private GUIStyle _helpShadow;
+        private readonly GUIContent _helpContent = new GUIContent();
         private GUIStyle _medium;
         private GUIStyle _mediumShadow;
         private GUIStyle _center;
@@ -149,6 +152,9 @@ namespace JetWars.UI
 
             _small = MakeStyle(17, FontStyle.Normal, TextAnchor.MiddleLeft, Muted);
             _smallShadow = MakeShadow(_small);
+            _help = MakeStyle(16, FontStyle.Normal, TextAnchor.UpperLeft, Muted);
+            _help.wordWrap = true;
+            _helpShadow = MakeShadow(_help);
             _medium = MakeStyle(24, FontStyle.Bold, TextAnchor.MiddleCenter, Accent);
             _mediumShadow = MakeShadow(_medium);
             _center = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleCenter, Warn);
@@ -419,9 +425,9 @@ namespace JetWars.UI
         /// <summary>Bottom left: hull, throttle and G as bars.</summary>
         private void DrawStatusPanel(float h)
         {
-            const float x = 36f;
+            const float x = HudLayout.Margin;
             float y = h - 218f;
-            DrawRect(new Rect(x, y, 330f, 182f), PanelBack);
+            DrawRect(new Rect(x, y, HudLayout.StatusWidth, 182f), PanelBack);
             DrawRect(new Rect(x, y, 4f, 182f), Accent);
 
             float hull = health != null ? health.Health01 : 1f;
@@ -434,15 +440,15 @@ namespace JetWars.UI
             DrawBar(x + 18f, y + 96f, "G", g / 10f, g <= 5.5f ? Accent : (g <= 7.5f ? Warn : Danger), g.ToString("0.0"));
 
             if (missiles == null) return;
-            Text(new Rect(x + 18f, y + 138f, 80f, 30f), "RAKETEN", _small, _smallShadow);
+            Text(new Rect(x + 18f, y + 138f, 96f, 30f), "RAKETEN", _small, _smallShadow);
             int ready = 0;
             for (int i = 0; i < missiles.RailCount; i++)
             {
                 float reload = missiles.Reload01(i);
                 if (reload >= 1f) ready++;
-                float width = 70f;
-                DrawRect(new Rect(x + 92f + i * 80f, y + 148f, width, 10f), new Color(0f, 0f, 0f, 0.5f));
-                DrawRect(new Rect(x + 92f + i * 80f, y + 148f, width * reload, 10f), reload >= 1f ? Accent : Warn);
+                const float width = 62f;
+                DrawRect(new Rect(x + 112f + i * 68f, y + 148f, width, 10f), new Color(0f, 0f, 0f, 0.5f));
+                DrawRect(new Rect(x + 112f + i * 68f, y + 148f, width * reload, 10f), reload >= 1f ? Accent : Warn);
             }
             Text(new Rect(x + 250f, y + 138f, 80f, 30f), ready.ToString(), _small, _smallShadow);
         }
@@ -480,9 +486,9 @@ namespace JetWars.UI
         /// <summary>Bottom right: drones around the jet, flight direction is up.</summary>
         private void DrawRadar(float w, float h)
         {
-            const float radius = 96f;
-            float cx = w - 36f - radius;
-            float cy = h - 36f - radius;
+            const float radius = HudLayout.RadarRadius;
+            float cx = w - HudLayout.Margin - radius;
+            float cy = h - HudLayout.Margin - radius;
             GUI.DrawTexture(new Rect(cx - radius, cy - radius, radius * 2f, radius * 2f), _disc, ScaleMode.StretchToFill);
             DrawRect(new Rect(cx - 2f, cy - 8f, 4f, 14f), Accent);
             DrawRect(new Rect(cx - 7f, cy - 1f, 14f, 3f), Accent);
@@ -774,18 +780,20 @@ namespace JetWars.UI
                 return;
             }
 
-            float panelWidth = 1300f;
-            float x = (w - panelWidth) * 0.5f;
-            DrawRect(new Rect(x, h - 138f, panelWidth, 114f), PanelBack);
-            DrawRect(new Rect(x, h - 138f, panelWidth, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
-
             const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F4 Wolken  ·  F5 Unschärfe  ·  F1 Hilfe";
             const string line2 = "Q/E = Rolle links / rechts  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  Leertaste Rakete  ·  RMB Zielen  ·  I Pitch umkehren";
             const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer, A Rakete  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
 
-            Text(new Rect(x + 26f, h - 132f, panelWidth - 52f, 30f), line1, _small, _smallShadow);
-            Text(new Rect(x + 26f, h - 100f, panelWidth - 52f, 30f), line2, _small, _smallShadow);
-            Text(new Rect(x + 26f, h - 68f, panelWidth - 52f, 30f), line3, _small, _smallShadow);
+            const string all = line1 + "\n" + line2 + "\n" + line3;
+
+            const float inset = 22f;
+            float textWidth = HudLayout.HelpWidth(w) - inset * 2f;
+            _helpContent.text = all;
+            float textHeight = _help.CalcHeight(_helpContent, textWidth);
+            Rect panel = HudLayout.Help(w, h, textHeight);
+            DrawRect(panel, PanelBack);
+            DrawRect(new Rect(panel.x, panel.y, panel.width, 3f), new Color(0.55f, 0.95f, 0.88f, 0.45f));
+            Text(new Rect(panel.x + inset, panel.y + 13f, textWidth, textHeight), all, _help, _helpShadow);
         }
 
         private float _fps;

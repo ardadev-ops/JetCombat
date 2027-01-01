@@ -1,10 +1,33 @@
 using JetWars.Rendering;
+using JetWars.UI;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace JetWars.Tests
 {
     public sealed class GraphicsRulesTests
     {
+        [Test]
+        public void PixelRules_FindImpossibleColours()
+        {
+            Assert.IsTrue(PixelRules.IsInvalid(float.NaN, 0f, 0f));
+            Assert.IsTrue(PixelRules.IsInvalid(0f, float.PositiveInfinity, 0f));
+            Assert.IsTrue(PixelRules.IsInvalid(0f, 0f, -0.5f));
+            Assert.IsFalse(PixelRules.IsInvalid(0f, 1f, 120f));
+        }
+
+        [Test]
+        public void HudHelp_CoversNeitherStatusNorRadar()
+        {
+            foreach (float width in new[] { 1440f, 1728f, 1920f, 2520f })
+            {
+                Rect help = HudLayout.Help(width, 1080f, 90f);
+                Assert.Greater(help.x, HudLayout.Margin + HudLayout.StatusWidth);
+                Assert.Less(help.x + help.width, width - HudLayout.Margin - HudLayout.RadarRadius * 2f);
+                Assert.Less(help.y + help.height, 1080f);
+            }
+        }
+
         [Test]
         public void CloudQuality_LowerLevels_DoLessWork()
         {
