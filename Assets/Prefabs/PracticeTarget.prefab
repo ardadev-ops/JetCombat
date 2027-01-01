@@ -216,6 +216,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: JetWars::JetWars.Combat.PracticeTarget
   visual: {fileID: 9196538532807088656}
+  explosions: {fileID: 0}
   maxHealth: 100
   respawnDelay: 8
   flashDuration: 0.12
