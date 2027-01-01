@@ -112,3 +112,82 @@ Links stehen bei den Punkten mit eigener Quelle. Der Rest folgt aus den Empfehlu
 - GameSpot, ModDB und das Unreal-Interview zu Ace Combat 7 waren gesperrt und sind nicht als Quelle verwendet.
 - Zu Ace Combat und Project Wingman fand ich Interviews, aber keine technischen Vorträge.
 - Ganz gelesen habe ich Vazgriz, PSU, die beiden Unity-Diskussionen sowie die Unity-Seiten zu größeren Projekten, Profiling, Speicher und UI. Die Valve-Folien habe ich gezielt durchsucht. Die übrigen Links kenne ich nur aus Suchergebnissen.
+
+# Recherche: Realistischere Grafik (1. Januar 2027)
+
+## Wirklich gelesen
+
+| Quelle | Art |
+|---|---|
+| [Automaton: Himmel von Ace Combat 7](https://automaton-media.com/devlog/report/20190910-101532/) | Vortragsbericht (Japanisch) |
+| [GameBusiness: Ace Combat 7](https://www.gamebusiness.jp/article/2019/11/06/16410.html) | Vortragsbericht (Japanisch) |
+| [Bandai Namco: Entwicklertagebuch Ace Combat 8](https://en.bandainamcoent.eu/ace-combat/news/ace-combat-8-wings-of-theve-developer-diary) | Hersteller, wenig Technik |
+| [UnityVolumetricCloudsURP](https://github.com/jiaozi158/UnityVolumetricCloudsURP) | **Code**, MIT; gezielt gelesen: Render-Graph-Teil, Streuung, Parameter |
+| [UnrealEngineSkyAtmosphere](https://github.com/sebh/UnrealEngineSkyAtmosphere) | **Code**, MIT; gezielt gelesen: Atmosphärenwerte |
+| [Inigo Quilez: Fog](https://iquilezles.org/articles/fog/) | **Shadercode** |
+| [Inigo Quilez: Texture Repetition](https://iquilezles.org/articles/texturerepetition/) | **Shadercode** |
+| [Unity 6000.7: Tonemapping-Modi](https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/tonemapping-modes) und [Einstellungen](https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/effect-list/tonemapping) | Doku |
+| [Unity 6000.7: Motion Blur](https://docs.unity.com/en-us/engine/6000.7/manual/post-processing-and-full-screen-effects/urp/effect-list/motion-blur) | Doku |
+| [Google Filament](https://google.github.io/filament/Filament.md.html) | Doku, nur die erste Hälfte (Materialien) |
+| [Flight Simulator SDK: Surface Detail](https://docs.flightsimulator.com/html/mergedProjects/How_To_Make_An_Aircraft/Contents/Modelling/Airframe/Texturing/Surface_Detail.htm) | Doku |
+| [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Lizenz (Kurzfassung) |
+
+**Nur Suchtreffer, nicht als Beleg benutzt:** [Automaton zu Ace Combat 8](https://automaton-media.com/en/news/going-fast-will-feel-realer-than-ever-in-ace-combat-8-thanks-to-new-proprietary-cloud-engine-devs-detail-new-features-and-technology/) (nur die Überschrift war lesbar), [80.lv: Fahrzeuge texturieren](https://80.lv/articles/vehicular-hard-surface-texturing-using-quixel-mixer-part-2), [AgX für ältere Unity-Versionen](https://github.com/unitycoder/AgX-Tonemapping-Unity).
+**Gesperrt oder nicht lesbar:** Epic-Interview zu Ace Combat 7 (403), Flight-Simulator-Seite „Dirt and Grime“.
+
+## 1. Was macht das Bild von Ace Combat aus?
+
+**Sagen die Entwickler (AC7):** räumliche Wolken aus 3D-Rauschen statt Billboards wie in Teil 6; Wolken als Spielraum zum Durchfliegen; blauer Himmel durch Rayleigh-Streuung bleibt physikalisch, die Stimmung kommt über Mie-Streuung (Dunst); Dunst als Höhennebel; Nässe über die Rauheit. Die Wolken brauchten anfangs 60 % der GPU-Zeit, nach Optimierung 30–40 %.
+**Sagt der Hersteller (AC8):** eigene Wolken-Engine „Cloudly“, Beleuchtung mit Lumen. Keine Zahlen.
+**Eigene Einschätzung, kein Beleg:** wenig gesättigter Boden, heller Horizont, dunkler Jet als ruhigster Punkt im Bild, Glanzlicht auf Kanten.
+
+## 2. Volumetrische Wolken für URP
+
+| Weg | Vorteile | Nachteile |
+|---|---|---|
+| UnityVolumetricCloudsURP (MIT) | ausgereift, zeitliche Glättung, Render Graph vorhanden | über 5.000 Zeilen; 6000.7 nicht zugesichert; überschreibt unser Light Cookie; letzter Commit Mai 2025 |
+| Eigener Shader (liegt schon vor) | klein, passt zu Dunst und Wetter, läuft in 6000.7 | keine zeitliche Glättung, feines Korn möglich |
+| Bessere Billboards | billig | AC7 hat sie bewusst aufgegeben; beim Durchfliegen flach |
+| Mischung: nah räumlich, fern Billboards | spart ferne Schritte | sichtbarer Wechsel, zwei Systeme |
+
+**Wahl:** eigener Shader, dazu drei Qualitätsstufen. Ob das stimmt, entscheidet die Messung **JetWars → Measure Graphics**, die alle drei Wege an denselben Punkten vergleicht.
+
+## 3. Luftperspektive
+
+- Ein linearer Nebel mit einer Farbe hat eine sichtbare Kante und keine Höhe.
+- Quilez zeigt Höhennebel mit geschlossener Formel, wärmerer Farbe zur Sonne und getrennter Dämpfung je Farbkanal.
+- Hillaire (Epic) trennt **Luft** (Skalenhöhe 8 km, blau) und **Dunst** (1,2 km, farblos). Auch die URP-Wolken oben rechnen mit 8.000 m und 1.200 m.
+
+**Wahl:** beide Schichten mit der geschlossenen Formel. Vorberechnete Tabellen wie bei Hillaire wären genauer, lohnen sich bei einer 10-km-Karte aber nicht. Unser Dunst hatte bisher nur eine Schicht: In großer Höhe wurde die Luft dadurch zu klar.
+
+## 4. Belichtung, Tonemapping, Bloom, Farbe
+
+- **ACES:** filmisch, aber mehr Kontrast und verschobene Farbtöne.
+- **Neutral:** ändert wenig, wirkt schnell flach.
+- **AgX:** in URP 6000.7 eingebaut. Helle Farben laufen wie auf Film nach Weiß aus; laut Unity gut für starkes Sonnenlicht, ohne Nachbearbeitung etwas matt.
+
+**Wahl:** AgX mit etwas mehr Kontrast und Sättigung. Feste Belichtung statt Automatik, damit Ziele immer gleich hell sind. Zu Bloom fand ich keine belastbaren Zahlen; die Schwelle bleibt so hoch, dass weiße Wände nicht leuchten.
+
+## 5. Jet-Lack
+
+- Filament: Lack ist ein Nichtmetall, Grundfarbe etwa 50–240 sRGB, 4 % Spiegelung, `metallic` nur nahe 0 oder 1.
+- Flight Simulator: Schmutz über Rauheit und Normalen, nicht übertreiben, an Düsen auch bei sauberen Jets. Was die Silhouette ändert, gehört ins Modell.
+
+**Wahl:** eigener Lack-Shader. Ruß an den Düsen, Schlieren in Flugrichtung und blanke Kanten hängen an der Position am Jet; eine gekachelte Textur kann das nicht.
+
+## 6. Boden aus 500–3000 m
+
+Quilez beschreibt drei Wege gegen Kacheln: 4, 9 oder 2 Zugriffe je Textur. **Wahl:** der günstige Weg mit 2 Zugriffen, dazu die gemalte Großkarte und zwei Maßstäbe. Das ist im Geländeshader bereits enthalten. Neu kommt ein feuchter Uferstreifen dazu.
+
+## 7. Jet-Modelle
+
+Lizenzen am 1. Januar 2027 über die Sketchfab-Schnittstelle abgefragt, nichts heruntergeladen.
+
+| Modell | Lizenz | Dreiecke | Texturen |
+|---|---|---|---|
+| [F/A-18E/F Super Hornet, andertan](https://sketchfab.com/3d-models/boeing-fa-18ef-super-hornet-f71e9fea01e24fea9b1b380161d21d38) – **Empfehlung** | CC BY 4.0 | 57.856 | 6, bis 4096 px |
+| [Eurofighter EF-2000, andertan](https://sketchfab.com/3d-models/eurofighter-typhoon-ef-2000-84c33660f1824d14babc9267967af865) | CC BY 4.0 | 47.309 | 6, bis 4096 px |
+| [JAS 39C Gripen, mgg8](https://sketchfab.com/3d-models/saab-jas-39c-gripen-9245-213bfcc4e9434030942ed99acf0cc98c) | CC0 | 122.628 | 8, bis 2048 px |
+
+**CC BY 4.0** erlaubt Ändern und auch Verkaufen. Pflicht sind Name, Link zur Lizenz und Hinweis auf Änderungen. **CC0** verlangt nichts.
+**Grenzen:** Ob die Urheber wirklich alles selbst gebaut haben, kann ich nicht prüfen. Namen, Hoheitszeichen und Staffelabzeichen echter Flugzeuge können eigene Rechte haben; vor einer Veröffentlichung durch unsere Kennung ersetzen.
