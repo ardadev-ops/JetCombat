@@ -1063,6 +1063,13 @@ namespace JetWars.EditorTools
             SetObjectReference(feature, "shader", shader);
             feature.Create();
             EditorUtility.SetDirty(feature);
+            // Older versions of PerformanceGuard could leave ambient occlusion switched off in the asset.
+            foreach (ScriptableRendererFeature other in renderer.rendererFeatures)
+            {
+                if (other == null || other.GetType().Name != "ScreenSpaceAmbientOcclusion") continue;
+                other.SetActive(true);
+                EditorUtility.SetDirty(other);
+            }
             renderer.SetDirty();
             EditorUtility.SetDirty(renderer);
 
