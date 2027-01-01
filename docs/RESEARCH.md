@@ -191,3 +191,61 @@ Lizenzen am 1. Januar 2027 über die Sketchfab-Schnittstelle abgefragt, nichts h
 
 **CC BY 4.0** erlaubt Ändern und auch Verkaufen. Pflicht sind Name, Link zur Lizenz und Hinweis auf Änderungen. **CC0** verlangt nichts.
 **Grenzen:** Ob die Urheber wirklich alles selbst gebaut haben, kann ich nicht prüfen. Namen, Hoheitszeichen und Staffelabzeichen echter Flugzeuge können eigene Rechte haben; vor einer Veröffentlichung durch unsere Kennung ersetzen.
+
+---
+
+# Flugphysik mit Arcade-Steuerung
+
+Recherche vom 1. Januar 2027 für `turnRealism`, G-Last, Energie, Strömungsabriss und Dampf.
+
+**Gelesen:** [Navy-Handbuch: Corner Speed](https://navyflightmanuals.tpub.com/P-821/Corner-Speed-200.htm), [Virginia Tech: Turning Flight](https://archive.aoe.vt.edu/lutze/AOE3104/turningflight.pdf) (die Formeln sind darin Bilder, den Text konnte ich lesen), [Vazgriz, Teil 1](https://vazgriz.com/346/flight-simulator-in-unity3d-part-1/), [MiGFlug: Dampfkegel](https://migflug.com/afterburner/vapor-cone-explained-white-cloud-not-sound-barrier/), [Ace Combat Wiki: High-G Turn](https://acecombat.wiki.gg/wiki/High-G_Turn).
+**Code gelesen:** `Plane.cs` aus Vazgriz' FlightSim (MIT, Unity 2021.3), `AeroSurface.cs` aus [Aircraft-Physics](https://github.com/gasgiant/Aircraft-Physics) (MIT, Unity 2019.4), `JetMovement.cs` aus [ArcadeJetFlightExample](https://github.com/brihernandez/ArcadeJetFlightExample) (MIT, Unity 2017.3), `physics.cpp` aus [Open Horizon](https://github.com/acecombatlover/acecombat), einem Nachbau durch Fans.
+**Nur Suchtreffer:** Steam-Foren und Nexus-Mods zu Ace Combat 7, [PC Gamer zu Ace Combat 8](https://www.pcgamer.com/games/action/ace-combat-director-says-ive-been-doing-this-for-30-years-so-i-know-exactly-how-hard-were-going-and-after-playing-it-i-can-confirm-ace-combat-8-goes-extremely-hard/).
+**Nicht lesbar:** Epic-Interview zu Ace Combat 7, Vazgriz Teil 3, Wiki-Seite „Stall“.
+**Übernommen:** nur Formeln und Ideen, kein Code. Die Physik der Vorbilder läuft über Rigidbody-Kräfte; das hat mit URP nichts zu tun und wäre auch in 6000.7 möglich.
+
+## 1. Tempo, G-Last, Wenderate, Radius
+- Waagerechte Kurve mit Last n: `Wenderate = g · √(n² − 1) / v`, `Radius = v² / (g · √(n² − 1))` (Lehrbuchformel).
+- **Corner Speed** ist das kleinste Tempo, bei dem die größte erlaubte Last erreicht wird. Darunter begrenzt der Auftrieb, darüber die Festigkeit. Schneller heißt dann weiterer Radius und weniger Grad pro Sekunde (Navy).
+- **Momentan** dreht man besser als **dauerhaft**: Die beste Kurve kostet Energie (Navy, Virginia Tech).
+
+**Wahl:** Lastgrenze über dem Tempo als Kurve im Inspector, `(v / 80)²` bis 9 g. Corner Speed ist damit 240 m/s (864 km/h).
+
+## 2. Auftrieb, Anstellwinkel, Widerstand, G-Limiter in Unity
+| Weg | Vorteile | Nachteile |
+|---|---|---|
+| Kräfte je Flügelfläche (Aircraft-Physics) | echter Strömungsabriss | schwer abzustimmen, kann trudeln |
+| Kräfte mit Kurven für den Anstellwinkel (Vazgriz) | gut verständlich, G-Limiter skaliert die Eingabe | Drehmomente, die Steuerung wird indirekter |
+| Lage direkt rechnen, Grenzen aus Formeln | trudelt nie, sofortige Reaktion | Anstellwinkel nur als Nachlauf der Flugbahn |
+
+**Wahl:** der dritte Weg. Von Vazgriz stammen zwei Ideen: Last aus Tempo mal Drehrate und ein Limiter, der den ganzen Zug verkleinert. Der induzierte Widerstand wächst mit n² und fällt mit v².
+
+## 3. Was nutzt Ace Combat?
+- **Belegt (Fan-Wiki, nicht vom Entwickler):** High-G-Turns drehen enger und kosten viel Tempo; zu lange gehalten endet das je nach Flugzeug im Strömungsabriss.
+- **Aus Open Horizon (Nachbau):** Drehrate hängt von einer Tempo-Kurve ab, Bremse macht 1,5-fach enger, im Strömungsabriss sinkt die Nase, die Flugbahn folgt der Nase mit Rate 5 pro Sekunde.
+- **Vermutung:** keine echte Auftriebsrechnung. Eine Aussage der Entwickler dazu fand ich nicht.
+
+## 4. Masse ohne schwammige Steuerung
+Nase sofort, Flugbahn später. Open Horizon nutzt Rate 5, wir hatten 10. **Wahl:** 4,5 pro Sekunde bei Corner Speed, langsamer bei wenig Tempo, schneller bei viel Tempo.
+
+## 5. High-G-Turn, Strömungsabriss, Nachbrenner als Entscheidung
+**Wahl:** Mit Bremse enger drehen, aber stark Tempo verlieren. Nur `A`/`D` und Bremse führt bis zur Warnung, mit vollem Zug (`S`) dazu reißt die Strömung nach einigen Sekunden ab. Rütteln und Warnung ab 108 m/s, unter 80 m/s sinkt die Nase, ab 96 m/s fliegt der Jet wieder. Mit Nachbrenner bleibt man schnell, fliegt aber weite Kurven.
+
+## 6. Sichtbare Physik
+- Der Dampf entsteht, weil die Luft durch Ausdehnung abkühlt. Bei hartem Ziehen beschlägt die ganze Flügeloberseite, an den Spitzen entstehen lange weiße Seile (MiGFlug).
+- Der Kegel kann schon unter Mach 1 entstehen (F-14 bei Mach 0,9) und endet hinten scharf, weil die Stoßwelle die Tropfen trocknet. Er kommt und geht schnell.
+
+**Wahl:** Dampfschichten auf dem Flügel, per Shader zerrissen. Der Kegel erscheint nur beim Beschleunigen durch 325–385 m/s: Unser Jet fliegt mit Vollgas dauerhaft Mach 1, sonst wäre er immer da. Luftfeuchte rechnen wir nicht.
+
+## Welcher Wert für `turnRealism`?
+Gerechnet mit den Formeln im Code, Kurve mit `A`/`D`. „Voller Zug“ heißt zusätzlich `S`.
+
+| Tempo | 0 (vorher) | **0,35 (Standard)** | 1 (echt) | 1, voller Zug |
+|---|---|---|---|---|
+| 120 m/s | 78°/s, 88 m, 16,7 g | **34°/s, 204 m, 7,3 g** | 7°/s, 965 m, 1,8 g | 9°/s, 728 m, 2,2 g |
+| 200 m/s | 83°/s, 138 m, 29,6 g | **44°/s, 264 m, 15,5 g** | 13°/s, 876 m, 4,8 g | 17°/s, 661 m, 6,2 g |
+| 340 m/s | 83°/s, 235 m, 50,2 g | **41°/s, 474 m, 24,9 g** | 11°/s, 1746 m, 6,8 g | 15°/s, 1317 m, 9,0 g |
+| 450 m/s | 83°/s, 311 m, 66,5 g | **37°/s, 692 m, 29,9 g** | 8°/s, 3059 m, 6,8 g | 11°/s, 2308 m, 9,0 g |
+
+**Warum 0,35:** Eine halbe Wende bei 340 m/s dauert gut vier Sekunden statt zwei. Das ist schwer genug, um Masse zu spüren, und eng genug für 9 km Welt und Drohnen, die 40°/s drehen. Bei 1 bräuchte eine volle Kurve ein Drittel der Karte. Messwerte aus Ace Combat habe ich nicht, der Wert ist eine Abwägung und mit dem Regler änderbar.
+**G-Anzeige:** Im Arcade-Bereich wird die Kurvenlast durch den Faktor geteilt, um den der Jet enger dreht als ein echter. Ein voller Zug zeigt deshalb 9 g statt 33 g. Bei 1 ist die Anzeige unverändert echt.
