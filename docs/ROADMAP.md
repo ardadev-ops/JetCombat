@@ -22,7 +22,8 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 ## Flugphysik (läuft)
 - [x] Kurvenrate nach Tempo, Regler `turnRealism`, G-Last aus der Flugbahn, Energie, Masse, Strömungsabriss
 - [x] Bewegte Ruder, Dampf auf den Flügeln, Dampfkegel
-- [ ] In Unity fliegen, Gefühl und FPS prüfen
+- [x] Szene in Unity gebaut, Dampf und Kegel auf Standbildern geprüft, 52 Tests bestanden
+- [ ] Im Spiel fliegen, Gefühl und FPS prüfen
 
 ## M1: Eine spielbare Mission
 Gemeinsame Schnittstelle für Ziele, `MissionDirector`, Bodenziele, Aufprall an Gebäuden.
