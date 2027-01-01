@@ -27,14 +27,15 @@ Jeder Meilenstein endet mit Spieltest, FPS-Messung und Commit.
 
 ## Explosionen (läuft)
 - [x] Acht Arten, Schichten, Nachexplosionen, Brände, Rauchsäule, Raketenschweif, Ton, Kamerastoß, Gamepad
-- [ ] Szene in Unity bauen, Bilder `20_` bis `26_` ansehen, **Run Tests**
+- [x] v0.25: räumliches Feuer, Größe, Druckwelle, Blendung, Zerbrechen, Krater, Testserien
+- [ ] Szene in Unity bauen, Bilder `series_*.png` und `20_` bis `26_` ansehen, **Run Tests** (83 Tests)
 - [ ] **JetWars → Measure Explosions**: 1 % low über 60 FPS bei 4 Abschüssen in 3 s, Objektzahl bleibt gleich
 - [ ] Im Kampf prüfen: Sind Fadenkreuz und Gegner durch den Rauch noch erkennbar?
 
 ## Sound (läuft)
 - [x] CC0-Aufnahmen in Schichten, Varianten, Mischung nah/mittel/fern, Echo, Druckwelle, Begrenzer
 - [x] Spielszenen offline durchgerechnet: Summe höchstens -1 dBFS, zehn Explosionen in 5 s verdrängen nur fast verklungene Töne
-- [ ] Szene in Unity bauen, **Run Tests** (76 Tests)
+- [ ] Szene in Unity bauen, **Run Tests** (seit v0.25 zusammen 83 Tests)
 - [ ] Im Spiel anhören (Kopfhörer und Laptop), FPS vergleichen: vorher 106 bis 128 im Schnitt, 1 % low 72 bis 84, `render scale` 1,00
 
 ## M1: Eine spielbare Mission
@@ -71,6 +72,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | Grafik-Umbau vor Etappe 4, Editor | 119–142 | 75–85 | 6 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 34 ms |
 | Vor der Flugphysik, Editor | 110–121 | 67–74 | 2 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 23 ms |
 | Vor den Explosionen, Editor | 115–134 | 71–76 | 3 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 30 ms |
+| Vor den großen Explosionen (v0.24), Editor | 106–121 | 68–79 | 20-s-Flüge, `render scale` 1,00, schlechtestes Bild 31 ms |
 
 Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
 

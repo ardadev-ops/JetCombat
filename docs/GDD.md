@@ -39,9 +39,13 @@ Frei fliegen und 12 Drohnen jagen. **Es gibt noch kein Ziel, keinen Sieg und kei
 
 ## Explosionen
 Ziel: Jeder Treffer soll gewaltig wirken. Feuer und Rauch sind deshalb viel größer als in echt.
-- **Ein Abschuss dauert 3 bis 5 Sekunden:** Treffer, kurze Pause, 2 bis 4 Nachexplosionen, Auseinanderbrechen, brennender Absturz, Einschlag.
+- **Ein Abschuss dauert 3 bis 5 Sekunden:** Treffer, kurze Pause, 3 bis 6 Nachexplosionen, Auseinanderbrechen in fünf brennende Teile, brennender Absturz, Einschlag.
 - **Auf einen Blick unterscheidbar:** Luft = runder Feuerball, Boden = dunkle Erdfontäne, Gebäude = heller Staub von der Wand weg, Wasser = weiße Gischt ohne Brand.
-- **Brände:** höchstens 8 gleichzeitig, der älteste geht weich aus.
+- **Größe:** Der Feuerball eines Abschusses ist etwa 150 m breit, der Rauch etwa 300 m. Aus 800 m füllt das Feuer rund 15 % der Bildhöhe.
+- **Spüren:** Der Blitz blendet sofort, höchstens dreimal pro Sekunde. Stoß, Vibration und Knall kommen gemeinsam mit der Druckwelle: unter 300 m brutal, bei 800 m spürbar, ab 1500 m nichts mehr. Im Rauch zittert das Bild leicht nach.
+- **Abwechslung:** fünf Anordnungen je Art, nie dieselbe zweimal hintereinander.
+- **Spuren:** Krater, Brandlöcher in Fassaden und kleine brennende Trümmer bleiben zurück. Gebäude stürzen nicht ein.
+- **Brände:** höchstens 8 große und 14 kleine gleichzeitig, der älteste geht weich aus.
 - **Raketenschweif:** fest und weiß, bleibt mindestens 10 s stehen. Schaden, Lenkung und Trefferradius sind davon unberührt.
 
 ## Drohnen
@@ -55,5 +59,5 @@ Vier Wetterlagen mit räumlichen Wolken (`F3`). Wolkenqualität (`F4`) und Beweg
 
 ## Vorlieben (vom Projektinhaber entschieden)
 - Der Zoom beim Zielen bleibt.
-- Nahe Explosionen (unter 400 m) schütteln das Bild kurz durch. Zielen und Blickrichtung bleiben stabil, es gibt keinen Zoom. `Explosion Shake` 0 schaltet es ab.
+- Explosionen schütteln und blenden (unter 1500 m). Nur die Darstellung bewegt sich: Flugbahn und Zielpunkt bleiben stabil, kein Zoom, keine Zeitlupe. `Explosion Shake` und `Explosion Flash` auf 0 schalten es ab.
 - Rollen nur mit `Q` und `E`, kein Doppeltippen.

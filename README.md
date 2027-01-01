@@ -159,9 +159,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
 - **Explosionen** (`Assets/Scripts/Combat/Explosions/`): acht Arten (Luft, Abschuss, Nachexplosion,
   Boden, Gebäude, Wrack, eigener Jet, Wasser), jede mit eigenem Profil. Aufbau: Blitz mit Licht,
-  Feuerbälle, Druckwelle, Funken, glühende Tropfen, Trümmer und stehender Rauch. Am Boden bleiben
-  Feuer, Rauchsäule und Brandfleck. `ExplosionAudio` mischt den Ton, `BlastFeedback` schüttelt
-  Bild und Gamepad bei nahen Explosionen (unter 400 m).
+  räumliche Feuerbälle mit scharfer Oberfläche (`Fireball.shader`), sichtbare Druckwelle, Funken,
+  brennende Trümmer und Rauch, in dem es nachglüht. Drohnen zerbrechen in fünf brennende Teile. Am
+  Boden bleiben Krater, Feuer und Rauchsäule, an Gebäuden ein Brandloch. `ExplosionAudio` mischt den
+  Ton, `BlastFeedback` stößt Kamera, Jetmodell und Gamepad an (unter 1500 m), `BlastFlash` blendet kurz.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
   bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
@@ -264,8 +265,9 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 - **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
   `Smoke Life`, `Drops`, `Burn Seconds`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
   **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
-- **ExplosionDirector**: `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne).
-- **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Gamepad Rumble`
+- **ExplosionDirector**: `Explosion Scale` (alle Explosionen größer oder kleiner), `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne).
+- **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Jet Jolt`, `Smoke Tremble`, `Gamepad Rumble`
+- **BlastFlash**: `Explosion Flash` (0 = aus), `Extra Exposure`, `Recover Seconds`
 - **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
 - **AirflowAudio**: `Rush Volume`, `Buffet Volume`, `Brake Volume`
 - **JetVisual**: `Cruise/Afterburner Flame Length`, `Cruise/Afterburner Emission`,
@@ -296,5 +298,6 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 20. Flugphysik: Kurvenrate nach Tempo, ehrliche G-Last, Strömungsabriss, Dampf. – umgesetzt (v0.22)
 21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
 22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24)
+23. Gewaltige Explosionen: räumliches Feuer, doppelte Größe, Druckwelle, Zerstörung, Blendung. – im Spiel noch zu prüfen (v0.25)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

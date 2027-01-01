@@ -16,7 +16,7 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - **Core:** `HealthPool` (Lebenspunkte, ohne Unity).
 - **Flight:** `JetInputReader` liest Geräte. `JetFlightModel` bekommt nur einen `FlightCommand` und rechnet einen Schritt. Dadurch können auch Tests und später eine KI den Jet fliegen. `FlightEnvelope` enthält die Regeln (Lastgrenze, Wenderate, Widerstand, Strömungsabriss), `PathLoad` misst die G-Last aus der Flugbahn, `VapourRules` entscheidet über Dampf. `JetVapour` und `JetControlSurfaces` zeigen nur an.
 - **Combat:** `JetGun`, `JetMissiles` (Aufschaltung, Start, Effekte), `MissileGuidance` (Lenkregeln), `Ballistics` (Flugbahn der Kugeln), `JetHealth`, `PracticeTarget`, `DroneBrain`, `EnemyFire`, `FallingWrecks`, `CombatFx` (Mündungsfeuer, Einschläge).
-- **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die zwölf Partikelsysteme, `BlastLights` und `GroundFires` haben feste Plätze. Regeln ohne Darstellung: `BlastRules`, `KillSequence`, `BurnSlots`.
+- **Combat/Explosions:** `ExplosionDirector` ist der einzige Eingang und meldet jede Explosion über `Exploded`. Ton und Kamera hören nur darauf. `ExplosionProfile` enthält die Zahlen, `ExplosionFx` macht daraus Partikel, `FxLayers` besitzt die Partikelsysteme. `FireVolumes` zeichnet die Feuerbälle als Raymarching in Würfeln (höchstens 48), `SmokeTowers`, `BlastLights`, `GroundFires` und `BurnMarks` haben feste Plätze. `BlastWaves` schiebt Rauch im Shader zur Seite. Regeln ohne Darstellung: `BlastRules`, `FireRules`, `ExplosionVariant`, `FlashLimiter`, `KillSequence`, `BurnSlots`.
 - **World:** Verkehr, Wetter, Luftverkehr, `PerformanceGuard`.
 - **Cameras, UI:** Darstellung.
 - **Audio:** `AudioBank` enthält alle Dateien, `SoundMix` die Lautstärken der Gruppen, `VoicePool` die Tonquellen für Einzelgeräusche. `MasterOutput` sitzt am Hörer und begrenzt die Summe. Regeln ohne Darstellung: `EchoRules`, `BlastDuck`, `PeakLimiter`, `MixRules`, dazu `BlastRules` für Explosionen.
@@ -29,6 +29,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - Meshes mit mehr als 65.535 Punkten brauchen `IndexFormat.UInt32`.
 - Tonquellen, die bewegt werden, dürfen nicht am Jet hängen, sonst versetzt der Sound den Jet.
 - Explosionen legen während des Spiels keine Objekte an. Mehr Partikel heißt: Obergrenze in `FxLayerSpec` prüfen.
+- Flammen brauchen eine dunkle Partikelfarbe. Mit Weiß beleuchtet die Sonne sie wie weißen Rauch.
+- Die Farbtextur (`Opaque Texture`) enthält Landschaft und Wolken, aber keinen Rauch. Verzerrung liegt deshalb unter dem Rauch.
 - Das Bildschirmfoto-Modul von Unity ist nicht installiert. Bilder im Spiel gehen über `ReadPixels`.
 - Es gibt keinen Audio Mixer: Unity bietet keine offene Schnittstelle, um ihn per Code anzulegen.
 - `MasterOutput.OnAudioFilterRead` läuft auf dem Audio-Thread: keine Unity-Aufrufe, keine neuen Objekte.
