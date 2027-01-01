@@ -37,6 +37,8 @@ Spielcode kann dadurch nie versehentlich Editor-Code benutzen. Feinere Assemblie
 - Werte von Shadern überleben das Ende von Play. `Devastation.Release` setzt die Schadenskarte deshalb zurück.
 - Flammen brauchen eine dunkle Partikelfarbe. Mit Weiß beleuchtet die Sonne sie wie weißen Rauch.
 - Die Farbtextur (`Opaque Texture`) enthält Landschaft und Wolken, aber keinen Rauch. Verzerrung liegt deshalb unter dem Rauch.
+- STP (Hochskalieren) und MSAA schließen sich aus. Mit MSAA schaltet URP STP ab und schreibt nur eine Warnung ins Log.
+- `FrameTiming.gpuFrameTime` ist manchmal 0 oder unsinnig groß. Solche Werte vor dem Mitteln aussortieren.
 - Das Bildschirmfoto-Modul von Unity ist nicht installiert. Bilder im Spiel gehen über `ReadPixels`.
 - Es gibt keinen Audio Mixer: Unity bietet keine offene Schnittstelle, um ihn per Code anzulegen.
 - `MasterOutput.OnAudioFilterRead` läuft auf dem Audio-Thread: keine Unity-Aufrufe, keine neuen Objekte.

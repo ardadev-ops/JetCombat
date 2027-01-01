@@ -77,5 +77,43 @@ namespace JetWars.Tests
             Assert.AreEqual(1, stats.Count);
             Assert.AreEqual(5f, stats.Average, 0.001f);
         }
+
+        [Test]
+        public void QualityLadder_SpendsScaleBeforeVisualDetails()
+        {
+            QualityLadder ladder = new QualityLadder(0.7f);
+            QualityDecision d = ladder.Decide(6f, 6f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+            Assert.AreEqual(0.65f, d.RenderScale, 0.001f);
+            Assert.AreEqual(CloudLevel.High, d.Clouds);
+            Assert.IsTrue(d.Ssao);
+            Assert.IsTrue(d.MotionBlur);
+            Assert.IsTrue(d.Shadows);
+        }
+
+        [Test]
+        public void QualityLadder_KeepsPictureWhenGraphicsCardIsNotTheProblem()
+        {
+            // VSync at 144 Hz or a busy processor: long frames, but little work for the graphics card.
+            QualityLadder ladder = new QualityLadder(0.7f);
+            for (int i = 0; i < 20; i++)
+            {
+                QualityDecision d = ladder.Decide(6.9f, 4.8f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+                Assert.AreEqual(0.7f, d.RenderScale, 0.001f);
+                Assert.IsTrue(d.Shadows);
+            }
+        }
+
+        [Test]
+        public void QualityLadder_WaitsForHeadroomBeforeRestoring()
+        {
+            QualityLadder ladder = new QualityLadder(0.45f);
+            ladder.Decide(8f, 8f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+            Assert.AreEqual(1, ladder.Tier);
+            for (int i = 0; i < 2; i++)
+                ladder.Decide(4f, 4f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+            Assert.AreEqual(1, ladder.Tier);
+            ladder.Decide(4f, 4f, 5f, 0.45f, 0.75f, CloudLevel.High, true);
+            Assert.AreEqual(0, ladder.Tier);
+        }
     }
 }

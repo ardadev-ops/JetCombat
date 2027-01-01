@@ -25,10 +25,26 @@ namespace JetWars.Rendering
 
         private MotionBlur _blur;
 
+        /// <summary>Player's ceiling for the automatic quality governor; F4/F5 can only lower it.</summary>
+        public static CloudLevel CloudCeiling { get; private set; } = CloudQuality.Default;
+        public static bool MotionBlurAllowed { get; private set; } = true;
+        /// <summary>Set by PerformanceGuard when the frame budget cannot pay for motion blur.</summary>
+        public static bool GovernorBlur { get; set; } = true;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            CloudCeiling = CloudQuality.Default;
+            MotionBlurAllowed = true;
+            GovernorBlur = true;
+        }
+
         private void Start()
         {
             cloudQuality = (CloudLevel)Mathf.Clamp(PlayerPrefs.GetInt(CloudKey, (int)cloudQuality), (int)CloudLevel.Low, (int)CloudLevel.High);
             motionBlur = PlayerPrefs.GetInt(BlurKey, motionBlur ? 1 : 0) != 0;
+            CloudCeiling = cloudQuality;
+            MotionBlurAllowed = motionBlur;
             CloudQuality.Level = cloudQuality;
             // "profile" is a copy for this scene, so the asset stays as the builder wrote it.
             if (volume != null) volume.profile.TryGet(out _blur);
@@ -40,6 +56,7 @@ namespace JetWars.Rendering
             if (keyboard != null && keyboard.f4Key.wasPressedThisFrame)
             {
                 cloudQuality = CloudQuality.Next(cloudQuality);
+                CloudCeiling = cloudQuality;
                 CloudQuality.Level = cloudQuality;
                 PlayerPrefs.SetInt(CloudKey, (int)cloudQuality);
                 Debug.Log("[JetWars] Cloud quality: " + cloudQuality);
@@ -47,12 +64,13 @@ namespace JetWars.Rendering
             if (keyboard != null && keyboard.f5Key.wasPressedThisFrame)
             {
                 motionBlur = !motionBlur;
+                MotionBlurAllowed = motionBlur;
                 PlayerPrefs.SetInt(BlurKey, motionBlur ? 1 : 0);
                 Debug.Log("[JetWars] Motion blur: " + (motionBlur ? "on" : "off"));
             }
 
             if (_blur == null) return;
-            float strength = MotionBlurRule.Strength(motionBlur, input != null && input.AimHeld, blurIntensity);
+            float strength = MotionBlurRule.Strength(motionBlur && GovernorBlur, input != null && input.AimHeld, blurIntensity);
             if (!Mathf.Approximately(strength, _blur.intensity.value)) _blur.intensity.value = strength;
         }
     }

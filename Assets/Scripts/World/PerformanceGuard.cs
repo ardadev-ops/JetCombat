@@ -1,32 +1,37 @@
 using System.Collections;
+using JetWars.Rendering;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace JetWars.World
 {
     /// <summary>
-    /// Keeps the game fluid: lowers the render resolution step by step while the frame rate is below
-    /// the target and raises it again when there is headroom. Also writes the measured frame rate to
-    /// the log every 20 seconds, names the likely cause of every hitch, and F12 saves a screenshot including the HUD.
+    /// Holds the 200 FPS budget: adapts render scale (with temporal upscaling) and then quality
+    /// tiers when the frame is too slow, and restores them after sustained headroom. Also writes
+    /// measured frame rates to the log, names the likely cause of hitches, and F12 saves a
+    /// screenshot including the HUD.
     /// </summary>
     public sealed class PerformanceGuard : MonoBehaviour
     {
-        [SerializeField] private float targetFps = 60f;
-        [SerializeField, Range(0.5f, 1f)] private float minScale = 0.7f;
+        [SerializeField] private float targetFps = 200f;
+        [SerializeField, Range(0.35f, 1f)] private float minScale = 0.45f;
+        [SerializeField, Range(0.45f, 1f)] private float maxScale = 0.75f;
 
         private const float LogInterval = 20f;
+        private const float WindowSeconds = 0.75f;
         private const int MaxSamples = 8192;
 
         private readonly float[] _samples = new float[MaxSamples];
-        private UniversalRenderPipelineAsset _pipeline;
-        private float _originalScale = 1f;
+        private readonly FrameTiming[] _timing = new FrameTiming[1];
+        private PipelineSwitches _switches;
+        private QualityLadder _ladder;
         private int _count;
         private float _logTime;
         private float _stepTime;
         private int _stepFrames;
+        private float _gpuMs;
+        private int _timings;
         private float _startTime;
         private int _collections;
         private bool _started;
@@ -43,8 +48,8 @@ namespace JetWars.World
 
         private void OnEnable()
         {
-            _pipeline = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (_pipeline != null) _originalScale = _pipeline.renderScale;
+            _switches = new PipelineSwitches();
+            _ladder = new QualityLadder(_switches.OriginalScale);
             _startTime = Time.unscaledTime;
             _started = false;
             _hitchesLogged = 0;
@@ -58,8 +63,7 @@ namespace JetWars.World
 
         private void OnDisable()
         {
-            // The pipeline is a shared asset; leave it as it was.
-            if (_pipeline != null) _pipeline.renderScale = _originalScale;
+            _switches.Restore(); // the pipeline is a shared asset; leave it as it was
             for (int i = 0; i < _suspects.Length; i++) _suspects[i].Dispose();
             _allocated.Dispose();
         }
@@ -68,6 +72,13 @@ namespace JetWars.World
         {
             float frame = Time.unscaledDeltaTime;
             if (frame <= 0f) return;
+            FrameTimingManager.CaptureFrameTimings();
+            // Zero means the graphics card has not reported back yet. Now and then a driver reports nonsense.
+            if (FrameTimingManager.GetLatestTimings(1, _timing) > 0 && _timing[0].gpuFrameTime > 0.0 && _timing[0].gpuFrameTime < 1000.0)
+            {
+                _gpuMs += (float)_timing[0].gpuFrameTime;
+                _timings++;
+            }
             if (!_started)
             {
                 // Loading the scene is not gameplay; it would hide the real numbers.
@@ -90,15 +101,31 @@ namespace JetWars.World
 
             _stepTime += frame;
             _stepFrames++;
-            if (_stepTime >= 1.5f)
+            // In the Editor its own windows cost most of the time. A worse picture would not buy speed there,
+            // and the changes could end up saved in the pipeline asset.
+            if (!Application.isEditor && _stepTime >= WindowSeconds)
             {
-                Adjust(_stepFrames / _stepTime);
+                float ms = _stepTime * 1000f / _stepFrames;
+                QualityDecision decision = _ladder.Decide(ms, _timings > 0 ? _gpuMs / _timings : 0f, 1000f / targetFps,
+                    minScale, maxScale, GraphicsOptions.CloudCeiling, GraphicsOptions.MotionBlurAllowed);
+                Apply(decision);
                 _stepTime = 0f;
                 _stepFrames = 0;
+                _gpuMs = 0f;
+                _timings = 0;
             }
 
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.f12Key.wasPressedThisFrame) StartCoroutine(SaveScreenshot());
+        }
+
+        private void Apply(QualityDecision decision)
+        {
+            _switches.RenderScale = decision.RenderScale;
+            _switches.Ssao = decision.Ssao;
+            _switches.Shadows = decision.Shadows;
+            CloudQuality.Level = decision.Clouds;
+            GraphicsOptions.GovernorBlur = decision.MotionBlur;
         }
 
         private static IEnumerator SaveScreenshot()
@@ -112,17 +139,6 @@ namespace JetWars.World
             System.IO.File.WriteAllBytes(path, image.EncodeToPNG());
             Destroy(image);
             Debug.Log("[JetWars] Screenshot: " + path);
-        }
-
-        private void Adjust(float fps)
-        {
-            if (_pipeline == null) return;
-            float scale = _pipeline.renderScale;
-            if (fps < targetFps * 0.93f) scale -= 0.1f;
-            else if (fps > targetFps * 1.4f) scale += 0.05f;
-            else return;
-            scale = Mathf.Clamp(scale, Mathf.Min(minScale, _originalScale), _originalScale);
-            if (!Mathf.Approximately(scale, _pipeline.renderScale)) _pipeline.renderScale = scale;
         }
 
         /// <summary>The recorders hold the previous frame, which is the one deltaTime describes.</summary>
@@ -148,7 +164,8 @@ namespace JetWars.World
             Vector3 p = Camera.main != null ? Camera.main.transform.position : Vector3.zero;
             Debug.Log("[JetWars] FPS average " + (_count / sum).ToString("0") + ", 1% low " + (1f / slow).ToString("0")
                 + ", worst frame " + (_samples[_count - 1] * 1000f).ToString("0") + " ms, render scale "
-                + (_pipeline != null ? _pipeline.renderScale : 1f).ToString("0.00") + ", garbage per frame " + (_allocated.Valid ? _allocated.LastValue / 1024 : -1) + " KB, at " + p.ToString("0"));
+                + _switches.RenderScale.ToString("0.00") + ", tier " + _ladder.Tier
+                + ", cloud " + CloudQuality.Level + ", garbage per frame " + (_allocated.Valid ? _allocated.LastValue / 1024 : -1) + " KB, at " + p.ToString("0"));
             _count = 0;
             _logTime = 0f;
         }

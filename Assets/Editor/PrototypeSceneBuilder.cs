@@ -1070,8 +1070,32 @@ namespace JetWars.EditorTools
             if (pipeline != null)
             {
                 pipeline.colorGradingMode = ColorGradingMode.HighDynamicRange;
+                UseTemporalUpscaling(pipeline);
                 EditorUtility.SetDirty(pipeline);
             }
+        }
+
+        /// <summary>
+        /// Draws fewer pixels and lets STP put the full picture together over several frames. STP smooths
+        /// edges as well and refuses to run with MSAA. PerformanceGuard moves the scale while playing.
+        /// </summary>
+        private static void UseTemporalUpscaling(UniversalRenderPipelineAsset pipeline)
+        {
+            pipeline.msaaSampleCount = 1;
+            pipeline.renderScale = 0.6f;
+            SerializedObject data = new SerializedObject(pipeline); // URP offers no public way to choose the upscaler in an asset
+            data.FindProperty("m_ScalingMode").intValue = 1;
+            SerializedProperty list = data.FindProperty("m_UpscalerPriority");
+            list.arraySize = 2;
+            SetUpscaler(list.GetArrayElementAtIndex(0), "unity.stp", "Spatial-Temporal Post-Processing");
+            SetUpscaler(list.GetArrayElementAtIndex(1), "unity.auto", "Auto (Bilinear or Nearest-Neighbor)");
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetUpscaler(SerializedProperty entry, string id, string label)
+        {
+            entry.FindPropertyRelative("upscalerId").stringValue = id;
+            entry.FindPropertyRelative("upscalerName").stringValue = label;
         }
 
         /// <summary>Everything that moves on its own: traffic, boats, air traffic, steam and the wind.</summary>

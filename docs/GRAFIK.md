@@ -1,6 +1,6 @@
 # Grafik-Umbau
 
-Ziel: moderner Militärflug-Look, lesbar im Kampf, mindestens 60 FPS. Pipeline: URP 17.7, Forward+, HDR.
+Ziel: moderner Militärflug-Look, lesbar im Kampf, 200 FPS bei 2560 × 1440 (RTX 4050 Laptop). Pipeline: URP 17.7, Forward+, HDR.
 
 ## Bestandsaufnahme (Bilder vor v0.18)
 
@@ -96,9 +96,34 @@ nachgebessert (Dunst zu dicht, Wasser zu dunkel). Die Nachbesserung ist noch nic
 einmal durch die Wolken. Ergebnis: `Logs/DesignShots/benchmark/messung.csv` und ein Bild je Variante. Verglichen werden auch
 die drei Wolkenwege (räumlich, Billboards, Mischung).
 
-| Ansicht | Variante | Bild ms | GPU ms |
-|---|---|---|---|
-| – | noch nicht gemessen | | |
+Im Editor sind die Zahlen verzerrt. Vergleichbar ist der Test-Player: `BenchmarkPlayerBuilder.Build` (nur in einer Kopie des
+Projekts starten, ändert PlayerSettings), dann `JetWarsBench.x86_64 -force-vulkan -jw-bench -jw-rt-width 2560 -jw-rt-height 1440`.
+`-jw-views 1` misst nur die Stadt und dauert knapp eine Minute.
+
+**Gemessen am 1. Januar 2027**, RTX 4050 Laptop, 2560 × 1440, Linux, Vulkan, Stadtansicht:
+
+| Variante | Bild ms | FPS |
+|---|---|---|
+| vorher: volle Auflösung, 4× MSAA | 8,7 | 115 |
+| ohne MSAA | 7,3 | 136 |
+| ohne Schatten | 7,1 | 141 |
+| ohne Wolken | 7,2 | 138 |
+| ohne SSAO | 8,0 | 126 |
+| STP, 70 % Auflösung | 5,9 | 170 |
+| **STP, 60 % Auflösung (Start im Spiel)** | **5,1** | **195** |
+| STP, 50 % Auflösung | 4,5 | 224 |
+| echter Flug mit Regler (drei Läufe) | 4,9 | 203–205 |
+
+Ein Umbau des Wolkenfilters auf reduzierte Auflösung brachte nichts Messbares und wurde verworfen.
+
+### Auflösung und Regler
+- **STP** (Spatial-Temporal Post-Processing, in Unity enthalten) setzt das Bild aus mehreren kleineren zusammen. Es glättet auch
+  Kanten, läuft nur ohne MSAA und steht in `PC_RPAsset`. Der Szenenbau setzt es.
+- **Regler:** `PerformanceGuard` misst die Arbeit der Grafikkarte, `QualityLadder` entscheidet: erst Auflösung (45–75 %), dann
+  Bewegungsunschärfe, SSAO, Wolken, zuletzt Schatten. Ist der Prozessor oder VSync die Bremse, bleibt das Bild, wie es ist.
+  Im Editor ist der Regler aus (fest 60 %): Dort bremsen die Fenster des Editors, ein schlechteres Bild hilft nicht.
+- **Offen:** Geisterbilder hinter Jet, Drohnen und Rauch im Spiel prüfen. 1 % low liegt bei rund 90 FPS. Explosionen sind nicht
+  neu gemessen.
 
 ### Feintuning im Inspector
 - `SkyWeather`: `Air Scattering` (blaue Ferne), je Wetter `Visibility`, `Haze Height`, `Coverage`

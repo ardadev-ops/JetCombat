@@ -86,6 +86,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | Stand | Ø FPS | 1 % low | Ort |
 |---|---|---|---|
 | v0.18, Editor | 128–139 | 76–88 | verschiedene |
+| STP und Regler, Test-Player 1440p | 203–205 | 85–93 | 3 × 6 s echter Flug, vorher 136 |
 | M0, Editor | 122 | 76 | 20 s Flug, schlechtestes Bild 18 ms |
 | Grafik-Umbau vor Etappe 4, Editor | 119–142 | 75–85 | 6 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 34 ms |
 | Vor der Flugphysik, Editor | 110–121 | 67–74 | 2 × 20 s Flug, `render scale` 1,00, schlechtestes Bild 23 ms |
@@ -94,7 +95,7 @@ Hangar und Jet-Baukasten, Online-Modus, Fraktionen und Eroberung.
 | Vor Grafik-Stufe 1 (v0.25), Editor | 105–125 | 63–76 | 20-s-Flüge, `render scale` 1,00, zwei Ruckler von 102 und 57 ms |
 | Vor Zerstörung Stufe 1 (v0.27), Editor | 99–115 | 61–77 | 20-s-Flüge, `render scale` 1,00, schlechtestes Bild 39 ms |
 
-Ziel: mindestens 60 FPS, also höchstens 16,7 ms pro Bild.
+Ziel: 200 FPS bei 1440p, also höchstens 5 ms pro Bild.
 
 ## Testliste vor jedem Commit
 - [ ] **JetWars → Run Tests** ohne Fehler
