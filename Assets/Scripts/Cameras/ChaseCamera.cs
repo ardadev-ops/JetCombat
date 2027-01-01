@@ -115,6 +115,9 @@ namespace JetWars.Cameras
             _blast.Add(shock, away);
         }
 
+        /// <summary>Metres of trembling in hot, torn air this frame. Does not move the aim.</summary>
+        public float Tremble { get; set; }
+
         /// <summary>Jump straight to the ideal camera pose (after spawn/respawn).</summary>
         public void SnapToTarget()
         {
@@ -180,6 +183,7 @@ namespace JetWars.Cameras
             float shake = gunVibration * Mathf.Clamp01(_recoil);
             if (_flight != null && _flight.AfterburnerActive) shake += burnerVibration;
             if (_flight != null) shake += buffetVibration * _flight.Buffet;
+            shake += Tremble;
             _blast.Step(dt);
             float shakeTime = Time.time * 38f;
             Vector3 vibration = target.right * ((Mathf.PerlinNoise(shakeTime, 3.1f) - 0.5f) * 2f * shake)

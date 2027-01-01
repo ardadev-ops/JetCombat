@@ -29,8 +29,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Ember: 0
     - _Erode: 0.5
-    - _Fire: 5.5
+    - _Fire: 3.6
     - _MaxCover: 0.7
     m_Colors:
     - _Tiles: {r: 8, g: 8, b: 0, a: 0}

@@ -4,6 +4,7 @@ using JetWars.Audio;
 using JetWars.Cameras;
 using JetWars.Combat;
 using JetWars.Flight;
+using JetWars.Rendering;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -31,7 +32,13 @@ namespace JetWars.EditorTools
             void Assign(string name, Material material) => materials.FindPropertyRelative(name).objectReferenceValue = material;
             Assign("shock", Create("M_Shockwave", "JetWars/Shockwave", null));
             Assign("billow", Puff("M_FxBillow", "T_Billow", 8, 0f, 0.55f, 0.75f));
-            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 5.5f, 0.5f, 0.7f));
+            Material smoke = Puff("M_FxSmoke", "T_Billow", 8, 0f, 0.55f, 0.75f);
+            if (smoke != null) smoke.SetFloat("_Ember", 2.2f);
+            Assign("smoke", smoke);
+            Material fireball = Create("M_Fireball", "JetWars/Fireball", null);
+            if (fireball != null) fireball.SetFloat("_Glow", 1.35f);
+            so.FindProperty("fireballMaterial").objectReferenceValue = fireball;
+            Assign("flames", Puff("M_FxFlames", "T_Flames", 8, 3.6f, 0.5f, 0.7f));
             Assign("fireA", Puff("M_FxFireA", "T_FireA", 5, 6f, 0.35f, 1.1f));
             Assign("fireB", Puff("M_FxFireB", "T_FireB", 5, 6f, 0.35f, 1.1f));
             Assign("spark", Glow("M_FxSpark", glow, new Color(9f, 6.3f, 4f), false));
@@ -59,7 +66,13 @@ namespace JetWars.EditorTools
             Connect(jet.GetComponent<JetHealth>(), director);
             Connect(jet.GetComponent<JetMissiles>(), director);
             ChaseCamera chase = Object.FindAnyObjectByType<ChaseCamera>();
-            if (chase != null) Connect(chase.gameObject.AddComponent<BlastFeedback>(), director);
+            if (chase == null) return;
+            BlastFeedback feedback = chase.gameObject.AddComponent<BlastFeedback>();
+            Connect(feedback, director);
+            SerializedObject so = new SerializedObject(feedback);
+            so.FindProperty("jetModel").objectReferenceValue = jet.transform.Find("Visual");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            Connect(new GameObject("BlastFlash").AddComponent<BlastFlash>(), director);
         }
 
         private static void Connect(Object target, ExplosionDirector director)
