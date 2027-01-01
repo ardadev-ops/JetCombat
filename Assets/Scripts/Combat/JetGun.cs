@@ -449,6 +449,7 @@ namespace JetWars.Combat
             if (!destroyed) return;
             LastKillTime = Time.time;
             Kills++;
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayKill();
         }
 
         private void HandleHit(PracticeTarget target, Vector3 point, Vector3 normal)
@@ -458,12 +459,12 @@ namespace JetWars.Combat
                 bool destroyed = target.TakeHit(damagePerRound);
                 RegisterHit(destroyed);
                 if (CombatFx.Instance != null) CombatFx.Instance.PlayImpact(point, normal, destroyed);
-                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(point, destroyed);
+                if (!destroyed && JetAudio.Instance != null) JetAudio.Instance.PlayHit(point);
             }
             else
             {
                 if (CombatFx.Instance != null) CombatFx.Instance.PlayGroundHit(point, normal);
-                if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(point, false);
+                if (JetAudio.Instance != null) JetAudio.Instance.PlayMiss(point);
             }
         }
     }

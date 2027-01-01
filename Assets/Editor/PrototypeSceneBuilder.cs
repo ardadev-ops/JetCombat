@@ -124,6 +124,7 @@ namespace JetWars.EditorTools
             BuildCamera(jet);
             BuildHud(jet);
             ExplosionSetup.ConnectScene(explosions, jet);
+            AudioSetup.ConnectScene(AudioSetup.LoadBank(), jet);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -1900,7 +1901,7 @@ namespace JetWars.EditorTools
             SetObjectReferenceArray(jetVisual, "flamePivots", new Object[] { flameLeft, flameRight });
             SetObjectReferenceArray(jetVisual, "glowQuads", new Object[] { glowLeft, glowRight });
             SetObjectReferenceArray(jetVisual, "engineLights", new Object[] { lightLeft, lightRight });
-            AudioBank bank = LoadAudioBank();
+            AudioBank bank = AudioSetup.LoadBank();
             SetObjectReference(audio, "bank", bank);
             foreach (MonoBehaviour part in new MonoBehaviour[] { root.AddComponent<JetEngineAudio>(), root.AddComponent<AirflowAudio>() })
             {
@@ -2137,45 +2138,12 @@ namespace JetWars.EditorTools
             new GameObject("FallingWrecks").AddComponent<FallingWrecks>();
             new GameObject("PerformanceGuard").AddComponent<PerformanceGuard>();
 
-            SetObjectReference(new GameObject("FlybyAudio").AddComponent<FlybyAudio>(), "bank", LoadAudioBank());
+            SetObjectReference(new GameObject("FlybyAudio").AddComponent<FlybyAudio>(), "bank", AudioSetup.LoadBank());
 
             GameObject fireGo = new GameObject("EnemyFire");
             EnemyFire enemyFire = fireGo.AddComponent<EnemyFire>();
             SetObjectReference(enemyFire, "tracerMaterial", palette.EnemyTracer);
-            return ExplosionSetup.Build(LoadAudioBank(), CityMeshFactory.WaterHeight);
-        }
-
-        /// <summary>One asset with all recordings, so components share a single reference.</summary>
-        private static AudioBank LoadAudioBank()
-        {
-            const string folder = "Assets/Audio/";
-            AudioBank bank = AssetDatabase.LoadAssetAtPath<AudioBank>(folder + "AudioBank.asset");
-            if (bank == null)
-            {
-                bank = ScriptableObject.CreateInstance<AudioBank>();
-                AssetDatabase.CreateAsset(bank, folder + "AudioBank.asset");
-            }
-            AudioClip Load(string name)
-            {
-                AudioClip clip = AssetDatabase.LoadAssetAtPath<AudioClip>(folder + name + ".wav");
-                if (clip == null) Debug.LogError("[JetWars] Missing sound: " + folder + name + ".wav");
-                return clip;
-            }
-            bank.engineIdle = Load("engine_idle");
-            bank.engineMid = Load("engine_mid");
-            bank.engineHigh = Load("engine_high");
-            bank.afterburner = Load("afterburner");
-            bank.burnerIgnite = Load("burner_ignite");
-            bank.airflow = Load("airflow");
-            bank.cannonStart = Load("cannon_start");
-            bank.cannonLoop = Load("cannon_loop");
-            bank.cannonTail = Load("cannon_tail");
-            bank.explosions = new[] { Load("explosion_1"), Load("explosion_2"), Load("explosion_3") };
-            bank.explosionFar = Load("explosion_far");
-            bank.bulletPass = Load("bullet_pass");
-            bank.droneEngine = Load("drone_engine");
-            EditorUtility.SetDirty(bank);
-            return bank;
+            return ExplosionSetup.Build(AudioSetup.LoadBank(), CityMeshFactory.WaterHeight);
         }
 
         private static void BuildPracticeTargets(Palette palette)

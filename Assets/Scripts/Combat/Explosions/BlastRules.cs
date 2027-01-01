@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace JetWars.Combat
 {
-    /// <summary>Volumes of the four sound layers of an explosion.</summary>
+    /// <summary>Volumes of the parts of an explosion sound.</summary>
     public struct BlastLayers
     {
-        public float Crack, Punch, Rumble, Rubble;
+        public float Near, Mid, Far, Pressure, Debris;
     }
 
     /// <summary>Distance rules of explosions: what shakes, what is heard, what kind of hit it was.</summary>
@@ -21,22 +21,46 @@ namespace JetWars.Combat
             return Mathf.Clamp01(power) * near * near;
         }
 
-        /// <summary>Distance eats the high crack first; the deep roll carries for kilometres.</summary>
+        /// <summary>
+        /// Seconds until a blast is heard and felt. Sound reaches the player late, but not as late as in
+        /// reality (340 m/s): the kill must still feel linked to its bang.
+        /// </summary>
+        public static float SoundDelay(float distance)
+        {
+            return Mathf.Clamp(distance / 1000f, 0f, 0.6f);
+        }
+
+        /// <summary>Three recordings fade into each other with constant power; pressure and debris are only close by.</summary>
         public static BlastLayers Sound(float loudness, float rubble, float distance)
         {
+            float toMid = Blend(distance, 90f, 450f), toFar = Blend(distance, 700f, 2000f);
+            float total = loudness / (1f + Mathf.Pow(Mathf.Max(0f, distance) / 1700f, 1.5f));
             return new BlastLayers
             {
-                Crack = loudness * Falloff(distance, 320f),
-                Punch = loudness * 0.85f * Falloff(distance, 520f),
-                Rumble = loudness * Mathf.Lerp(0.45f, 0.8f, Mathf.Clamp01(distance / 900f)) * Falloff(distance, 2600f),
-                Rubble = loudness * rubble * 0.55f * Falloff(distance, 260f),
+                Near = total * Mathf.Cos(toMid),
+                Mid = total * Mathf.Sin(toMid) * Mathf.Cos(toFar),
+                Far = total * Mathf.Sin(toFar),
+                Pressure = loudness * 0.8f * Falloff(distance, 420f),
+                Debris = loudness * rubble * 0.55f * Falloff(distance, 260f),
             };
+        }
+
+        /// <summary>How far a blast pushes all other sound away, 0..1. Nothing beyond the shaking range.</summary>
+        public static float Deafening(float loudness, float distance)
+        {
+            return Mathf.Clamp01(loudness) * Mathf.Clamp01(1f - distance / ShakeRange);
         }
 
         /// <summary>Several blasts at once must not add up to a distorted mess.</summary>
         public static float Crowding(float recentLoudness)
         {
             return 1f / (1f + 0.45f * Mathf.Max(0f, recentLoudness));
+        }
+
+        /// <summary>Angle from 0 to a quarter turn; cosine and sine of it share the power.</summary>
+        private static float Blend(float distance, float from, float to)
+        {
+            return Mathf.Clamp01((distance - from) / (to - from)) * Mathf.PI * 0.5f;
         }
 
         private static float Falloff(float distance, float range)

@@ -38,13 +38,42 @@ namespace JetWars.Tests
         }
 
         [Test]
-        public void Sound_LosesItsCrackFirst_AndRumblesFarAway()
+        public void Sound_FadesFromNearOverMidToFar()
         {
-            BlastLayers near = BlastRules.Sound(1f, 1f, 30f), far = BlastRules.Sound(1f, 1f, 2000f);
-            Assert.Greater(near.Crack, near.Rumble);
-            Assert.Greater(far.Rumble, far.Crack * 5f);
-            Assert.Greater(far.Rumble, far.Rubble * 5f);
-            Assert.Greater(far.Rumble, 0.3f);
+            BlastLayers near = BlastRules.Sound(1f, 1f, 30f), mid = BlastRules.Sound(1f, 1f, 600f), far = BlastRules.Sound(1f, 1f, 2200f);
+            Assert.AreEqual(1f, near.Near, 0.01f);
+            Assert.AreEqual(0f, near.Mid + near.Far, 0.001f);
+            Assert.Greater(mid.Mid, 5f * (mid.Near + mid.Far));
+            Assert.Greater(far.Far, 0.3f);
+            Assert.AreEqual(0f, far.Near + far.Mid, 0.001f);
+            Assert.Less(far.Pressure + far.Debris, 0.1f);
+        }
+
+        [Test]
+        public void Sound_NeverJumps_WithDistance()
+        {
+            float last = Power(0f);
+            for (float d = 10f; d < 4000f; d += 10f)
+            {
+                float power = Power(d);
+                Assert.LessOrEqual(power, last + 0.0001f);
+                Assert.Less(last - power, 0.03f);
+                last = power;
+            }
+        }
+
+        private static float Power(float distance)
+        {
+            BlastLayers s = BlastRules.Sound(1f, 1f, distance);
+            return Mathf.Sqrt(s.Near * s.Near + s.Mid * s.Mid + s.Far * s.Far);
+        }
+
+        [Test]
+        public void Bang_StaysCloseToTheKill()
+        {
+            Assert.AreEqual(0.3f, BlastRules.SoundDelay(300f), 0.001f);
+            Assert.AreEqual(0.6f, BlastRules.SoundDelay(5000f), 0.001f);
+            Assert.AreEqual(0f, BlastRules.Deafening(1f, BlastRules.ShakeRange), 0f);
         }
 
         [Test]

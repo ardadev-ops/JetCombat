@@ -20,6 +20,7 @@ namespace JetWars.Audio
             _stall = ClipSynth.StallHorn();
             _source = SoundMix.CreateLoop(transform, "Warning", null, 0f);
             _source.loop = false;
+            _source.priority = 0; // never dropped, however much is going on
         }
 
         private void Update()

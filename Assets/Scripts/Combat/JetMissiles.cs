@@ -19,6 +19,7 @@ namespace JetWars.Combat
         [SerializeField] private JetGun gun;
         [Tooltip("Set in the scene by the builder; the prefab cannot point into the scene.")]
         [SerializeField] private ExplosionDirector explosions;
+        [SerializeField] private MissileAudio motorSound;
         [SerializeField] private Material bodyMaterial;
         [SerializeField] private Material smokeMaterial;
         [SerializeField] private Material flameMaterial;
@@ -326,6 +327,8 @@ namespace JetWars.Combat
                 missile.Exhaust.SetActive(burning);
                 missile.Trail.emitting = burning;
                 if (burning && JetAudio.Instance != null) JetAudio.Instance.PlayMissileIgnition(position);
+                if (burning && motorSound != null) motorSound.Ignite(missile.Go.transform);
+                if (!burning && motorSound != null) motorSound.Extinguish(missile.Go.transform);
                 if (burning && explosions != null) explosions.MissileIgnition(position, missile.Direction, missile.Direction * missile.Speed);
             }
 
@@ -358,8 +361,9 @@ namespace JetWars.Combat
             Retire(missile);
         }
 
-        private static void Retire(Missile missile)
+        private void Retire(Missile missile)
         {
+            if (motorSound != null) motorSound.Extinguish(missile.Go.transform);
             missile.Flying = false;
             missile.Burning = false;
             missile.Target = null;

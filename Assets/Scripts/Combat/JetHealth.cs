@@ -124,7 +124,7 @@ namespace JetWars.Combat
             bool destroyed = _health.Damage(damage);
             LastHitTime = Time.time;
             LastHitSource = source;
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(transform.position, true);
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayOwnHit();
             if (destroyed) Die();
         }
 

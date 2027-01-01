@@ -14,6 +14,10 @@ namespace JetWars.Cameras
         [SerializeField, Range(0f, 1f)] private float gamepadRumble = 0.8f;
 
         private ChaseCamera _camera;
+        private const int MaxPending = 16;
+        private readonly Vector3[] _shocks = new Vector3[MaxPending]; // direction, length is the strength
+        private readonly float[] _waits = new float[MaxPending];
+        private int _pending;
         private float _rumble;
         private Gamepad _pad;
 
@@ -43,12 +47,25 @@ namespace JetWars.Cameras
             Vector3 away = transform.position - blast.Position;
             float shock = BlastRules.Shake(blast.Shake, away.magnitude) * explosionShake;
             if (shock <= 0.01f) return;
-            _camera.AddBlast(shock, away.normalized);
-            _rumble = Mathf.Min(1f, _rumble + shock);
+            // The jolt arrives together with the bang.
+            if (_pending == MaxPending) return;
+            _shocks[_pending] = away.normalized * shock;
+            _waits[_pending++] = BlastRules.SoundDelay(away.magnitude);
         }
 
         private void Update()
         {
+            for (int i = _pending - 1; i >= 0; i--)
+            {
+                _waits[i] -= Time.deltaTime;
+                if (_waits[i] > 0f) continue;
+                float shock = _shocks[i].magnitude;
+                _camera.AddBlast(shock, _shocks[i] / shock);
+                _rumble = Mathf.Min(1f, _rumble + shock);
+                _pending--;
+                _shocks[i] = _shocks[_pending];
+                _waits[i] = _waits[_pending];
+            }
             if (_rumble <= 0f) return;
             _rumble = Mathf.Max(0f, _rumble - 2f * Time.unscaledDeltaTime);
             if (_rumble <= 0f || gamepadRumble <= 0f || Time.timeScale <= 0f)
