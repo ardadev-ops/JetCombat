@@ -318,7 +318,16 @@ namespace JetWars.EditorTools
             {
                 new Section(-6.12f, 0.01f, 0.01f, 0.01f, 0.02f, 2f),
                 new Section(-6.10f, 0.98f, 0.38f, 0.38f, 0.02f, 3.4f),
-            }, 48, Part.Engine); // bulkhead between the nozzles
+            }, 48, Part.Dark); // bulkhead behind the nozzles
+            // Fairing that fills the valley between the two engines and runs out to an edge.
+            // Never wider than 0.25: further out it would show inside the nozzles.
+            Loft(b, new[]
+            {
+                new Section(-6.86f, 0.003f, 0.003f, 0.003f, 0.02f, 2f),
+                new Section(-6.84f, 0.05f, 0.10f, 0.10f, 0.02f, 2.2f),
+                new Section(-6.50f, 0.17f, 0.27f, 0.27f, 0.02f, 2.8f),
+                new Section(-6.08f, 0.25f, 0.375f, 0.375f, 0.02f, 5f),
+            }, 32, Part.Skin);
             Loft(b, new[]
             {
                 new Section(5.15f, 0.373f, 0.308f, 0.308f, -0.09f, 1.65f),
@@ -559,8 +568,9 @@ namespace JetWars.EditorTools
             float tail = center.z - length * 0.5f, nose = center.z + length * 0.5f;
             Loft(b, new[]
             {
-                Round(tail - 0.01f, 0.004f, center.y, center.x), Round(tail, radius, center.y, center.x),
-            }, 14, Part.Engine);
+                // Light, slightly tapered end: a black disc here looked like a hole in the picture.
+                Round(tail - 0.061f, 0.004f, center.y, center.x), Round(tail - 0.06f, radius * 0.74f, center.y, center.x), Round(tail, radius, center.y, center.x),
+            }, 14, Part.Missile);
             Loft(b, new[] { Round(tail, radius, center.y, center.x), Round(nose - radius * 5f, radius, center.y, center.x) }, 14, Part.Missile);
             Loft(b, new[]
             {

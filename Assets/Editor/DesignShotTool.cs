@@ -70,6 +70,27 @@ namespace JetWars.EditorTools
                     vapour.Preview(0f, 0f);
                 }
 
+                JetVisual flames = jet.GetComponent<JetVisual>();
+                if (flames != null)
+                {
+                    Transform[] parts = jet.GetComponentsInChildren<Transform>(true);
+                    Vector3[] scales = System.Array.ConvertAll(parts, part => part.localScale);
+                    Quaternion[] turns = System.Array.ConvertAll(parts, part => part.localRotation);
+                    Burner("19_burner_rear", new Vector3(3f, 3f, -19f), 50f);
+                    Burner("20_burner_side", new Vector3(13f, 2f, -13f), 50f);
+                    for (int i = 0; i < parts.Length; i++)
+                    {
+                        parts[i].localScale = scales[i];
+                        parts[i].localRotation = turns[i];
+                    }
+
+                    void Burner(string name, Vector3 offset, float fov)
+                    {
+                        flames.PreviewAfterburner(Quaternion.LookRotation(-offset));
+                        Render(cam, name, p + offset, p + Vector3.back * 4f, fov);
+                    }
+                }
+
                 // The same view in every other weather.
                 if (weather != null)
                 {
@@ -105,7 +126,7 @@ namespace JetWars.EditorTools
             cam.transform.SetPositionAndRotation(position, Quaternion.LookRotation(lookAt - position));
             cam.fieldOfView = fov;
 
-            RenderTexture rt = new RenderTexture(Width, Height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            RenderTexture rt = new RenderTexture(Width, Height, 32, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; // as in the game
             Texture2D image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture previous = RenderTexture.active;
             try

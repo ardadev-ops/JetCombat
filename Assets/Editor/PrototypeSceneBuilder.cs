@@ -146,6 +146,7 @@ namespace JetWars.EditorTools
             Debug.Log("[JetWars] Flight prototype scene built: " + ScenePath);
             // Pictures of every build, so changes can be compared without an extra step.
             EditorApplication.delayCall += DesignShotTool.Capture;
+            EditorApplication.delayCall += PictureCheck.Run;
         }
 
         // ------------------------------------------------------------------ palette
@@ -917,6 +918,8 @@ namespace JetWars.EditorTools
                 bloom.threshold.Override(1.6f);
                 bloom.intensity.Override(0.35f);
                 bloom.scatter.Override(0.62f);
+                // Brighter than the sun disc is always a fault; this keeps such a pixel from flooding the picture.
+                bloom.clamp.Override(200f);
                 EditorUtility.SetDirty(bloom);
             }
 
@@ -1852,8 +1855,8 @@ namespace JetWars.EditorTools
             Transform glowLeft = CreateGlowQuad(visual, "ExhaustGlowLeft", new Vector3(-0.55f, 0.02f, -6.8f), palette.Glow);
             Transform glowRight = CreateGlowQuad(visual, "ExhaustGlowRight", new Vector3(0.55f, 0.02f, -6.8f), palette.Glow);
 
-            Light lightLeft = CreateEngineLight(visual, "EngineLightLeft", new Vector3(-0.55f, 0.02f, -7.1f));
-            Light lightRight = CreateEngineLight(visual, "EngineLightRight", new Vector3(0.55f, 0.02f, -7.1f));
+            Light lightLeft = CreateEngineLight(visual, "EngineLightLeft", new Vector3(-0.55f, 0.02f, EngineLightZ));
+            Light lightRight = CreateEngineLight(visual, "EngineLightRight", new Vector3(0.55f, 0.02f, EngineLightZ));
 
             // Cannon muzzles on both sides of the forward fuselage.
             Transform muzzleLeft = CreateMuzzle(visual, "MuzzleLeft", new Vector3(-0.85f, -0.15f, 3.6f));
@@ -1892,7 +1895,7 @@ namespace JetWars.EditorTools
             JetNavLights navLights = root.AddComponent<JetNavLights>();
             SetObjectReference(navLights, "left", CreateGlowQuad(visual, "NavLeft", new Vector3(-5.72f, -0.17f, -1.25f), palette.Glow));
             SetObjectReference(navLights, "right", CreateGlowQuad(visual, "NavRight", new Vector3(5.72f, -0.17f, -1.25f), palette.Glow));
-            SetObjectReference(navLights, "tail", CreateGlowQuad(visual, "NavTail", new Vector3(0f, 0.32f, -6.2f), palette.Glow));
+            SetObjectReference(navLights, "tail", CreateGlowQuad(visual, "NavTail", new Vector3(1.88f, 2.56f, -6.14f), palette.Glow));
             SetObjectReference(navLights, "beacon", CreateGlowQuad(visual, "Beacon", new Vector3(0f, 1.12f, -1.3f), palette.Glow));
             foreach (string lamp in new[] { "NavLeft", "NavRight", "NavTail", "Beacon" }) visual.Find(lamp).localScale = Vector3.one * 0.34f;
 
@@ -2058,6 +2061,9 @@ namespace JetWars.EditorTools
             renderer.receiveShadows = false;
             return quad.transform;
         }
+
+        /// <summary>Well behind the nozzles: close to them the light burned out the tail between the engines.</summary>
+        private const float EngineLightZ = -11f;
 
         private static Light CreateEngineLight(Transform parent, string name, Vector3 localPosition)
         {
