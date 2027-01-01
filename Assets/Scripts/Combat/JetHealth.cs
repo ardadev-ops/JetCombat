@@ -13,6 +13,8 @@ namespace JetWars.Combat
     /// </summary>
     public sealed class JetHealth : MonoBehaviour
     {
+        [Tooltip("Set in the scene by the builder; the prefab cannot point into the scene.")]
+        [SerializeField] private ExplosionDirector explosions;
         [SerializeField] private JetFlightModel flight;
         [SerializeField] private JetRespawn respawn;
         [SerializeField] private JetGun gun;
@@ -45,7 +47,8 @@ namespace JetWars.Combat
         private float _respawnAt;
         private Vector3 _lastPosition;
 
-        private const float WarningTime = 2.6f;
+        // Never shorter than this; wide turns at high speed need an earlier warning.
+        private const float ShortestWarning = 2.6f;
 
         private void Awake()
         {
@@ -97,10 +100,15 @@ namespace JetWars.Combat
                 else
                 {
                     Vector3 velocity = _rb.linearVelocity;
-                    if (velocity.sqrMagnitude > 1f) TerrainAhead = HitsTerrain(position, velocity.normalized, velocity.magnitude * WarningTime);
+                    if (velocity.sqrMagnitude > 1f) TerrainAhead = HitsTerrain(position, velocity.normalized, velocity.magnitude * WarningTime());
                 }
             }
             _lastPosition = position;
+        }
+
+        private float WarningTime()
+        {
+            return flight != null ? Mathf.Max(ShortestWarning, flight.PullUpTime) : ShortestWarning;
         }
 
         private static bool HitsTerrain(Vector3 from, Vector3 direction, float distance)
@@ -116,7 +124,7 @@ namespace JetWars.Combat
             bool destroyed = _health.Damage(damage);
             LastHitTime = Time.time;
             LastHitSource = source;
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayImpact(transform.position, true);
+            if (JetAudio.Instance != null) JetAudio.Instance.PlayOwnHit();
             if (destroyed) Die();
         }
 
@@ -126,8 +134,13 @@ namespace JetWars.Combat
             _health.Kill();
             _respawnAt = Time.time + respawnDelay;
 
-            if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(transform.position, 1f);
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(transform.position);
+            if (explosions != null)
+            {
+                explosions.ExplodeInAir(ExplosionKind.PlayerJet, transform.position, _rb.linearVelocity * 0.3f);
+                // Flown into a hillside: the crash site burns too.
+                if (Physics.Raycast(transform.position + Vector3.up * 25f, Vector3.down, out RaycastHit ground, 50f, ~0, QueryTriggerInteraction.Ignore)
+                    && !ground.collider.transform.IsChildOf(transform)) explosions.ExplodeOnSurface(ground, true);
+            }
 
             SetJetActive(false);
             _rb.linearVelocity = Vector3.zero;

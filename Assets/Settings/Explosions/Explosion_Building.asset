@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11f42bf9722e6cee1a83c52c99017d45, type: 3}
+  m_Name: Explosion_Building
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
+  kind: 4
+  flashSize: 160
+  flashLight: 30000
+  lightRange: 700
+  shockSize: 250
+  fireballSize: 92
+  fireballs: 5
+  fireballLife: 1.8
+  spread: 24
+  sparks: 110
+  drops: 16
+  debris: 28
+  debrisSize: 4.5
+  fragmentSpeed: 52
+  smokeSize: 70
+  smokePuffs: 12
+  smokeLife: 24
+  smokeColor: {r: 0.28, g: 0.26, b: 0.24, a: 0.95}
+  towerHeight: 200
+  dustRing: 0
+  dust: 40
+  dustSize: 46
+  dustSpeed: 62
+  dustColor: {r: 0.74, g: 0.71, b: 0.66, a: 0.95}
+  burnSeconds: 80
+  burnSize: 17
+  scorchSize: 56
+  damageRadius: 78
+  smallFires: 11
+  loudness: 0.95
+  rubble: 1
+  shake: 0.85

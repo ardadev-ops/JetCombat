@@ -17,6 +17,9 @@ namespace JetWars.Combat
     {
         [SerializeField] private JetInputReader input;
         [SerializeField] private JetGun gun;
+        [Tooltip("Set in the scene by the builder; the prefab cannot point into the scene.")]
+        [SerializeField] private ExplosionDirector explosions;
+        [SerializeField] private MissileAudio motorSound;
         [SerializeField] private Material bodyMaterial;
         [SerializeField] private Material smokeMaterial;
         [SerializeField] private Material flameMaterial;
@@ -289,19 +292,21 @@ namespace JetWars.Combat
             float distance = missile.Speed * dt;
             if (target != null && MissileGuidance.PassesWithin(missile.Direction, distance, target.transform.position - position, proximityRadius))
             {
-                Hit(missile, target, position + MissileGuidance.ClosestApproach(missile.Direction, distance, target.transform.position - position));
+                HitDrone(missile, target, position + MissileGuidance.ClosestApproach(missile.Direction, distance, target.transform.position - position));
                 return;
             }
             if (Physics.Raycast(position, missile.Direction, out RaycastHit hit, distance, ~0, QueryTriggerInteraction.Ignore)
                 && !hit.collider.transform.IsChildOf(transform))
             {
-                Hit(missile, hit.collider.GetComponentInParent<PracticeTarget>(), hit.point);
+                PracticeTarget drone = hit.collider.GetComponentInParent<PracticeTarget>();
+                if (drone != null) HitDrone(missile, drone, hit.point);
+                else HitWorld(missile, hit);
                 return;
             }
 
             Vector3 next = position + missile.Direction * distance + missile.Drift * dt;
             missile.Go.transform.SetPositionAndRotation(next, Quaternion.LookRotation(missile.Direction));
-            if (missile.Burning && CombatFx.Instance != null) CombatFx.Instance.PlayMissileSmoke(position, next, ref missile.SmokeCarry);
+            if (missile.Burning && explosions != null) explosions.MissileTrail(position, next, ref missile.SmokeCarry);
             if (missile.Age > lifeTime) Retire(missile);
         }
 
@@ -322,6 +327,9 @@ namespace JetWars.Combat
                 missile.Exhaust.SetActive(burning);
                 missile.Trail.emitting = burning;
                 if (burning && JetAudio.Instance != null) JetAudio.Instance.PlayMissileIgnition(position);
+                if (burning && motorSound != null) motorSound.Ignite(missile.Go.transform);
+                if (!burning && motorSound != null) motorSound.Extinguish(missile.Go.transform);
+                if (burning && explosions != null) explosions.MissileIgnition(position, missile.Direction, missile.Direction * missile.Speed);
             }
 
             if (burning)
@@ -335,22 +343,27 @@ namespace JetWars.Combat
             }
         }
 
-        private void Hit(Missile missile, PracticeTarget target, Vector3 point)
+        private void HitDrone(Missile missile, PracticeTarget target, Vector3 point)
         {
             missile.Go.transform.position = point; // the smoke reaches the explosion
-            bool destroyed = target != null && target.IsAlive && target.TakeHit(damage);
-            if (target != null && gun != null) gun.RegisterHit(destroyed);
-            // The warhead bursts beside the drone; a destroyed drone adds its own explosion and sound.
-            if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(point, destroyed ? 0.45f : 0.7f);
-            if (!destroyed)
-            {
-                if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(point);
-            }
+            Vector3 drift = target.Velocity;
+            bool destroyed = target.IsAlive && target.TakeHit(damage);
+            if (gun != null) gun.RegisterHit(destroyed);
+            // A destroyed drone brings its own, larger explosion.
+            if (!destroyed && explosions != null) explosions.ExplodeInAir(ExplosionKind.MissileAir, point, drift * 0.5f);
             Retire(missile);
         }
 
-        private static void Retire(Missile missile)
+        private void HitWorld(Missile missile, in RaycastHit hit)
         {
+            missile.Go.transform.position = hit.point;
+            if (explosions != null) explosions.ExplodeOnSurface(hit, false);
+            Retire(missile);
+        }
+
+        private void Retire(Missile missile)
+        {
+            if (motorSound != null) motorSound.Extinguish(missile.Go.transform);
             missile.Flying = false;
             missile.Burning = false;
             missile.Target = null;

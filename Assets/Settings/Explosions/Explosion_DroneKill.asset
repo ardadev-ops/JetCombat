@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11f42bf9722e6cee1a83c52c99017d45, type: 3}
+  m_Name: Explosion_DroneKill
+  m_EditorClassIdentifier: JetWars::JetWars.Combat.ExplosionProfile
+  kind: 1
+  flashSize: 300
+  flashLight: 60000
+  lightRange: 900
+  shockSize: 400
+  fireballSize: 150
+  fireballs: 7
+  fireballLife: 2.6
+  spread: 36
+  sparks: 170
+  drops: 70
+  debris: 20
+  debrisSize: 5
+  fragmentSpeed: 95
+  smokeSize: 150
+  smokePuffs: 30
+  smokeLife: 28
+  smokeColor: {r: 0.22, g: 0.2, b: 0.185, a: 0.95}
+  towerHeight: 0
+  dustRing: 0
+  dust: 0
+  dustSize: 17
+  dustSpeed: 48
+  dustColor: {r: 0.4, g: 0.32, b: 0.22, a: 0.95}
+  burnSeconds: 0
+  burnSize: 9
+  scorchSize: 0
+  damageRadius: 85
+  smallFires: 0
+  loudness: 1
+  rubble: 0.25
+  shake: 1

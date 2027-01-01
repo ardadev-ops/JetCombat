@@ -1,0 +1,95 @@
+# Grafik-Umbau
+
+Ziel: moderner Militärflug-Look, lesbar im Kampf, mindestens 60 FPS. Pipeline: URP 17.7, Forward+, HDR.
+
+## Bestandsaufnahme (Bilder vor v0.18)
+
+| Schwäche | Wirkung | Etappe |
+|---|---|---|
+| Himmel ohne Tiefe, Wolken als Sprites, milchiger Dunst | sehr groß | 1 |
+| Jet und Drohnen aus einfachen Körpern, orange Streifen | sehr groß | 2 |
+| Wasser dunkel und flach | mittel | 1 |
+| Flammen, Rauch, Explosionen ohne Licht und Struktur | groß | 2 |
+| Gelände, Dächer und Straßen aus der Nähe einfach | groß | 3 |
+
+## Etappe 1: Himmel, Wolken, Licht, Wasser
+
+| Was | Dateien | Warum | Kosten |
+|---|---|---|---|
+| Himmel, Dunst und räumliche Wolken aus gemeinsamen Farben | `Atmosphere.hlsl`, `Sky.shader`, `AtmospherePass.shader`, `AtmosphereFeature.cs` | Ferne Berge werden blau, Wolken geben Höhe und Größe | Wolken in halber Auflösung; größter neuer GPU-Posten |
+| Vier Wetterlagen, `F3` | `SkyWeather.cs` | Abwechslung; Sonne, Umgebungslicht und Spiegelung passen zusammen | nur beim Wechsel |
+| Rauschtexturen | `CloudNoiseFactory.cs` | Formen der Wolken, werden beim Bauen erzeugt | ca. 1,3 MB |
+| Wasser mit Spiegelung und Glitzern | `Water.shader` | Flüsse wirkten wie schwarze Flächen | gering |
+| ACES-Filmkurve, HDR-Farbkorrektur, Bloom ab 1,6 | `PrototypeSceneBuilder.cs` | helle Wolken behalten Zeichnung, nur Feuer und Sonne strahlen | gering |
+
+## Etappe 2: Jet, Drohnen, Effekte
+
+| Was | Dateien | Warum | Kosten |
+|---|---|---|---|
+| Neues Jetmodell: Klappenspalte, Düsen, Außenlasten, Cockpit mit Pilot, Glaskanzel | `JetMeshFactory.cs` | Material ersetzt keine fehlende Form | 32.000 Dreiecke |
+| Lackierung 2048 px, Kennung | `SurfacePainter.cs` | Platten und Nieten bleiben nah scharf | ca. 15 MB Texturspeicher |
+| Neue Drohne | `JetMeshFactory.cs` | bestand aus Kugeln und Quadern | 6.400 Dreiecke je Drohne |
+| Nachbrenner mit Stoßdiamanten, Hitzeflimmern | `Exhaust.shader`, `HeatHaze.shader`, `JetVisual.cs` | Schub wird sichtbar | klein, nur hinter dem Jet |
+| Kondensation ab 4,5 g, Kondensstreifen ab 1.900 m, Positionslichter | `JetSpeedFx.cs`, `JetNavLights.cs` | Rückmeldung zu G und Höhe | gering |
+| Druckwelle, Trümmer, beleuchteter Rauch | heute `Combat/Explosions/`, `FxPuff.shader` | Treffer wirken stärker | Überzeichnung, im Kampf messen |
+| Jet zieht beim Beschleunigen leicht voraus | `ChaseCamera.cs` | Schub spürbar; Zielen und Zoom unverändert | keine |
+
+## Bewusst nicht eingeschaltet
+
+- **Tiefenunschärfe:** verwischt Ziele. Bewegungsunschärfe gibt es seit Etappe 4, schwach und abschaltbar.
+- **Screen Space Reflections:** teuer; im Flug spiegelt fast nur Himmel, das übernimmt eine Reflection Probe.
+
+## Stand
+
+Shader gegen die URP-Dateien übersetzt, C# kompiliert, Modelle und Himmel in einer Vorschau geprüft.
+**Im Spiel noch nicht geprüft, FPS noch nicht gemessen.**
+
+## Etappe 3 (offen)
+
+Gelände aus der Nähe, Fels und Wald, Dächer, Straßen und Anlagen, Qualitätsstufen nach Messung.
+
+## Etappe 3: Ton und Gelände (1. Januar 2027)
+
+Grundlage: `RESEARCH_AAA.md`. **Stand: kompiliert und getestet, im Spiel noch nicht geprüft.**
+
+| Was | Dateien | Warum | Kosten |
+|---|---|---|---|
+| Ton in Module geteilt, echte Aufnahmen | `Scripts/Audio/*`, `Assets/Audio` | ein Triebwerksklang wurde nur höher und tiefer | höchstens 30 Tonquellen, 12 MB |
+| Geländeshader mit Luftbildern | `Shaders/Terrain.shader`, `Textures/Terrain` | Hänge waren aus der Nähe glatt | mehr Texturzugriffe, noch nicht gemessen; 21 MB |
+| Rauch am beschädigten Jet | `Scripts/Combat/JetDamageFx.cs` | Schaden war nur im HUD sichtbar | höchstens 300 Partikel |
+
+**Messwerte Ton** (nachgerechnete Mischung, nicht angehört): Triebwerk 3 dB lauter als in v0.19 im gut hörbaren Bereich,
+Kanone 1 dB lauter, 0,004 % übersteuerte Abtastwerte im lautesten Moment, keine Sprünge an den Schleifen.
+
+**Offen:** Funkstimmen (Sprecher fehlen), dumpfer Ton in Wolken, Anlassen und Abstellen des Triebwerks, Dächer und
+Straßen aus der Nähe, Belichtungsanpassung, Qualitätsstufen.
+
+## Etappe 4: Licht, Luft, Lack (1. Januar 2027)
+
+Grundlage: Abschnitt „Realistischere Grafik“ in `RESEARCH.md`. **Stand: in Unity auf Standbildern geprüft, einmal
+nachgebessert (Dunst zu dicht, Wasser zu dunkel). Die Nachbesserung ist noch nicht gesehen, FPS sind nicht gemessen.**
+
+| Was | Dateien | Warum | Kosten |
+|---|---|---|---|
+| AgX statt ACES, Kontrast 1,5 | `PrototypeSceneBuilder.cs` | weniger harter Kontrast, helle Farben laufen nach Weiß aus | keine erwartet |
+| Dunst in zwei Schichten: Luft (8 km, blau) und Bodendunst | `Atmosphere.hlsl`, `SkyWeather.cs` | Ferne war aus großer Höhe zu klar | einige Rechenschritte je Pixel |
+| Drei Wolkenstufen, `F4` | `CloudQuality.cs`, `AtmosphereFeature.cs` | größter GPU-Posten wird einstellbar | siehe Messung |
+| Lack mit Ruß, Schlieren, blanken Kanten, hellem Bauch | `JetPaint.shader` | Textur wiederholt sich und kennt keine Düse | nur Pixel des Jets |
+| Helleres Wasser mit kräftigeren Wellen | `Water.shader` | Flüsse wirkten wie schwarze Flächen | keine |
+| Feuchte Ufer | `Terrain.shader` | harte Kante zwischen Wiese und Wasser | sehr gering |
+| Bewegungsunschärfe, `F5`, pausiert beim Zielen | `GraphicsOptions.cs`, `MotionBlurRule.cs` | Tempo spürbar, Ziele bleiben scharf | siehe Messung |
+
+### Messen
+**JetWars → Measure Graphics** startet Play, misst vier Ansichten in neun Varianten bei `render scale` 1,00 und fliegt
+einmal durch die Wolken. Ergebnis: `Logs/DesignShots/benchmark/messung.csv` und ein Bild je Variante. Verglichen werden auch
+die drei Wolkenwege (räumlich, Billboards, Mischung).
+
+| Ansicht | Variante | Bild ms | GPU ms |
+|---|---|---|---|
+| – | noch nicht gemessen | | |
+
+### Feintuning im Inspector
+- `SkyWeather`: `Air Scattering` (blaue Ferne), je Wetter `Visibility`, `Haze Height`, `Coverage`
+- `GraphicsOptions`: `Cloud Quality`, `Motion Blur`, `Blur Intensity`
+- Material `M_JetBody`: `Soot`, `Streaks`, `Wear`
+- Volume-Profil `SampleSceneProfile`: Tonemapping `Contrast`, Color Adjustments. Der nächste Szenenbau setzt diese Werte zurück.

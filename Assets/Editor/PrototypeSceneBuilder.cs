@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using JetWars.Rendering;
 using JetWars.Audio;
 using JetWars.Cameras;
 using JetWars.Combat;
@@ -28,8 +29,6 @@ namespace JetWars.EditorTools
         private const string TargetPrefabPath = "Assets/Prefabs/PracticeTarget.prefab";
         private const float GroundHalfSize = 4500f;
 
-        // Shared by fog and sky, and by ground and foothills, so both transitions stay seamless.
-        private static readonly Color HazeColor = new Color(0.66f, 0.70f, 0.75f, 1f);
         private static readonly Color ValleyColor = new Color(0.34f, 0.39f, 0.25f, 1f);
 
         // Practice drones along the route from the spawn point (0, 650, -2500) heading +Z.
@@ -66,10 +65,12 @@ namespace JetWars.EditorTools
             public Material Skybox;
             public Material Runway;
             public Material RunwayMark;
-            public Material JetBody;
-            public Material JetAccent;
-            public Material JetCockpit;
-            public Material JetEngine;
+            /// <summary>Materials of the jet model, indexed by JetMeshFactory.Part.</summary>
+            public Material[] Jet;
+            public Material HeatHaze;
+            public Material Condensation;
+            public Material WingVapour;
+            public Material VapourCone;
             public Material JetFlame;
             public Material Tracer;
             /// <summary>Building materials, indexed by StructureMeshFactory.Surface.</summary>
@@ -81,7 +82,6 @@ namespace JetWars.EditorTools
             public Material TargetAccent;
             public Material TargetCore;
             public Material Glow;
-            public Material Cloud;
         }
 
         [MenuItem("JetWars/Build Flight Prototype Scene")]
@@ -118,11 +118,13 @@ namespace JetWars.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             ConfigureSceneLighting(palette);
             BuildEnvironment(palette);
-            BuildCombatFx(palette);
+            ExplosionDirector explosions = BuildCombatFx(palette);
             BuildPracticeTargets(palette);
             GameObject jet = InstantiateJet(jetPrefab);
             BuildCamera(jet);
             BuildHud(jet);
+            ExplosionSetup.ConnectScene(explosions, jet);
+            AudioSetup.ConnectScene(AudioSetup.LoadBank(), jet);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
@@ -142,6 +144,9 @@ namespace JetWars.EditorTools
             AssetDatabase.Refresh();
 
             Debug.Log("[JetWars] Flight prototype scene built: " + ScenePath);
+            // Pictures of every build, so changes can be compared without an extra step.
+            EditorApplication.delayCall += DesignShotTool.Capture;
+            EditorApplication.delayCall += PictureCheck.Run;
         }
 
         // ------------------------------------------------------------------ palette
@@ -161,29 +166,26 @@ namespace JetWars.EditorTools
             Texture2D sheetMetal = CreateOrUpdateTexture("T_SheetMetal.png", 128, PaintSheetMetal);
             Texture2D vapour = CreateOrUpdateTexture("T_Vapour.png", 64, PaintVapour, true);
             Texture2D glow = CreateOrUpdateTexture("T_Glow.png", 128, PaintGlow);
-            Texture2D cloud = CreateOrUpdateTexture("T_Cloud.png", 256, PaintCloud, true);
-            Texture2D flame = CreateOrUpdateTexture("T_Flame.png", 64, PaintFlame, true);
 
-            // One landscape texture across the whole 9 km field, plus a tiling detail map:
-            // 60 tiles of 150 m with grass tufts, which also give a sense of speed.
-            Material ground = CreateLitMaterial("M_Ground", Color.white, 0f, 0.08f, null, groundMacro);
-            ground.SetTexture("_DetailAlbedoMap", groundDetail);
-            ground.SetTextureScale("_DetailAlbedoMap", new Vector2(60f, 60f));
-            ground.SetFloat("_DetailAlbedoMapScale", 1f);
-            ground.EnableKeyword("_DETAIL_MULX2");
+            // The painted map gives the colours of the whole 9 km field, photographs the structure.
+            Material ground = CreateTerrainMaterial("M_Terrain", groundMacro, 1f);
 
+            Material[] jet = CreateJetMaterials();
+            Texture2D jetSkin = (Texture2D)jet[(int)JetMeshFactory.Part.Skin].GetTexture("_BaseMap");
             return new Palette
             {
                 Ground = ground,
-                Mountain = CreateLitMaterial("M_Mountain", Color.white, 0f, 0.08f, null, mountain),
+                // Larger pattern: these slopes are seen from kilometres away.
+                Mountain = CreateTerrainMaterial("M_TerrainFar", mountain, 3.5f),
                 Skybox = CreateSkyboxMaterial(),
                 Runway = CreateLitMaterial("M_Runway", new Color(0.055f, 0.06f, 0.065f), 0f, 0.22f, null, concrete, new Vector2(2f, 16f)),
                 RunwayMark = CreateLitMaterial("M_RunwayMark", new Color(0.78f, 0.76f, 0.68f), 0f, 0.25f),
-                JetBody = CreateDetailedMaterial("JetBody", 1024, SurfacePainter.JetSkin, 0.6f),
-                JetAccent = CreateLitMaterial("M_JetAccent", new Color(0.78f, 0.19f, 0.03f), 0.30f, 0.58f),
-                JetCockpit = CreateLitMaterial("M_JetCockpit", new Color(0.02f, 0.045f, 0.07f), 0.45f, 0.96f),
-                JetEngine = CreateLitMaterial("M_JetEngine", new Color(0.035f, 0.038f, 0.045f), 0.85f, 0.55f),
-                JetFlame = CreateParticleMaterial("M_JetFlame", flame, new Color(0.40f, 0.17f, 0.04f, 1f)),
+                Jet = jet,
+                HeatHaze = CreateShaderMaterial("M_HeatHaze", "JetWars/HeatHaze"),
+                Condensation = CreateSmokeMaterial("M_Condensation", glow),
+                WingVapour = CreateVapourMaterial("M_WingVapour", false),
+                VapourCone = CreateVapourMaterial("M_VapourCone", true),
+                JetFlame = CreateShaderMaterial("M_Exhaust", "JetWars/Exhaust"),
                 // HDR colour so the tracer glows through the bloom pass.
                 Tracer = CreateUnlitMaterial("M_Tracer", new Color(6f, 2.6f, 0.55f, 1f)),
                 // Order must match StructureMeshFactory.Surface. Tiling is 1 because the UVs are in metres.
@@ -212,7 +214,7 @@ namespace JetWars.EditorTools
                     swatches, // Yellow
                     swatches, // Copper
                     swatches, // Blue
-                    CreateDetailedMaterial("Water", 512, SurfacePainter.Water, 0.12f),
+                    CreateWaterMaterial(),
                     swatches,
                     CreateDetailedMaterial("Shops", 1024, SurfacePainter.Shops, 0.5f),
                     CreateFoliageMaterial(),
@@ -223,11 +225,10 @@ namespace JetWars.EditorTools
                 // Target materials keep the emission keyword enabled so the hit flash can drive
                 // _EmissionColor through a MaterialPropertyBlock. The idle value must not be pure
                 // black: URP flags black emission as unused and strips the keyword again.
-                TargetBody = CreateLitMaterial("M_TargetBody", new Color(0.15f, 0.16f, 0.18f), 0.5f, 0.6f, IdleEmission),
+                TargetBody = CreateLitMaterial("M_TargetBody", new Color(0.42f, 0.42f, 0.45f), 0.3f, 0.5f, IdleEmission, jetSkin),
                 TargetAccent = CreateLitMaterial("M_TargetAccent", new Color(0.62f, 0.13f, 0.03f), 0.25f, 0.5f, IdleEmission),
                 TargetCore = CreateLitMaterial("M_TargetCore", new Color(0.12f, 0.03f, 0.01f), 0f, 0.3f, new Color(2.2f, 0.5f, 0.08f)),
                 Glow = CreateParticleMaterial("M_Glow", glow, new Color(0.9f, 0.38f, 0.10f, 1f)),
-                Cloud = CreateParticleMaterial("M_Cloud", cloud, Color.white),
             };
         }
 
@@ -236,29 +237,155 @@ namespace JetWars.EditorTools
 
         private static Material CreateSkyboxMaterial()
         {
-            const string path = "Assets/Art/Materials/M_Skybox.mat";
+            return CreateShaderMaterial("M_Sky", "JetWars/Sky");
+        }
+
+        /// <summary>Material with one of the project's own shaders; settings come from the shader's defaults.</summary>
+        private static Material CreateShaderMaterial(string name, string shaderName)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null)
+            {
+                Debug.LogError("[JetWars] Shader not found: " + shaderName);
+                return null;
+            }
+            string path = "Assets/Art/Materials/" + name + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                Shader shader = Shader.Find("Skybox/Procedural");
-                if (shader == null)
-                {
-                    Debug.LogError("[JetWars] Skybox/Procedural shader not found.");
-                    return null;
-                }
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
-
-            material.SetFloat("_SunSize", 0.035f);
-            material.SetFloat("_SunSizeConvergence", 6f);
-            material.SetFloat("_AtmosphereThickness", 0.85f);
-            material.SetFloat("_Exposure", 1.15f);
-            material.SetColor("_SkyTint", new Color(0.46f, 0.50f, 0.56f));
-            // Same tone as the fog so the horizon has no hard seam.
-            material.SetColor("_GroundColor", HazeColor);
+            else if (material.shader != shader)
+            {
+                material.shader = shader;
+                material.renderQueue = -1;
+            }
             EditorUtility.SetDirty(material);
             return material;
+        }
+
+        private static Material CreateTerrainMaterial(string name, Texture2D painted, float scale)
+        {
+            Material material = CreateShaderMaterial(name, "JetWars/Terrain");
+            if (material == null) return null;
+            material.SetTexture("_BaseMap", painted);
+            foreach (string layer in new[] { "Grass", "Hill", "Cliff" })
+            {
+                material.SetTexture("_" + layer + "Map", LoadPhoto("T_" + layer, false));
+                material.SetTexture("_" + layer + "Normal", LoadPhoto("T_" + layer + "_Normal", true));
+            }
+            material.SetFloat("_Scale", scale);
+            return material;
+        }
+
+        private static Texture2D LoadPhoto(string name, bool normalMap)
+        {
+            string path = "Assets/Art/Textures/Terrain/" + name + ".jpg";
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                Debug.LogError("[JetWars] Missing texture: " + path);
+                return null;
+            }
+            TextureImporterType type = normalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (importer.textureType != type || importer.anisoLevel != 8)
+            {
+                importer.textureType = type;
+                importer.sRGBTexture = !normalMap;
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Trilinear;
+                importer.anisoLevel = 8;
+                importer.maxTextureSize = 2048;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material CreateSmokeMaterial(string name, Texture2D texture)
+        {
+            Material material = CreateShaderMaterial(name, "JetWars/Smoke");
+            if (material == null) return null;
+            material.mainTexture = texture;
+            // The condensation hugs the wing; a long soft edge would erase it.
+            material.SetFloat("_SoftDistance", 0.35f);
+            return material;
+        }
+
+        private static Material CreateVapourMaterial(string name, bool cone)
+        {
+            Material material = CreateShaderMaterial(name, "JetWars/Vapour");
+            if (material == null) return null;
+            material.SetFloat("_Cone", cone ? 1f : 0f);
+            material.SetFloat("_Opacity", cone ? 0.26f : 0.30f);
+            material.SetFloat("_Tail", VapourMeshFactory.Tail);
+            return material;
+        }
+
+        private static Material CreateWaterMaterial()
+        {
+            // Painting the old water surface still delivers the wave relief.
+            Material painted = CreateDetailedMaterial("Water", 512, SurfacePainter.Water, 0.12f);
+            Material water = CreateShaderMaterial("M_WaterSurface", "JetWars/Water");
+            if (water == null) return painted;
+            water.SetTexture("_WaveMap", painted.GetTexture("_BumpMap"));
+            // Material colours are gamma values; Unity converts them, so these look brighter than they render.
+            water.SetColor("_Deep", new Color(0.11f, 0.22f, 0.25f));
+            water.SetColor("_Shallow", new Color(0.25f, 0.32f, 0.29f));
+            return water;
+        }
+
+        private static Material CreateJetPaint()
+        {
+            Material paint = CreateDetailedMaterial("JetBody", 2048, SurfacePainter.JetSkin, 0.6f);
+            Shader shader = Shader.Find("JetWars/JetPaint");
+            if (shader == null) Debug.LogError("[JetWars] Shader not found: JetWars/JetPaint");
+            else paint.shader = shader; // maps and keywords have the same names as in URP/Lit
+            EditorUtility.SetDirty(paint);
+            return paint;
+        }
+
+        private static Material[] CreateJetMaterials()
+        {
+            Material[] materials = new Material[JetMeshFactory.PartCount];
+            materials[(int)JetMeshFactory.Part.Skin] = CreateJetPaint();
+            materials[(int)JetMeshFactory.Part.Dark] = CreateLitMaterial("M_JetDark", new Color(0.17f, 0.18f, 0.195f), 0.1f, 0.42f);
+            materials[(int)JetMeshFactory.Part.Engine] = CreateLitMaterial("M_JetEngine", new Color(0.13f, 0.125f, 0.12f), 0.85f, 0.48f);
+            materials[(int)JetMeshFactory.Part.Cockpit] = CreateLitMaterial("M_JetInterior", new Color(0.075f, 0.085f, 0.08f), 0f, 0.25f);
+            materials[(int)JetMeshFactory.Part.Missile] = CreateLitMaterial("M_JetMissile", new Color(0.72f, 0.73f, 0.72f), 0.05f, 0.5f);
+
+            // Lightly smoked glass: nearly clear, but with full reflections of the sky.
+            Material canopy = CreateLitMaterial("M_JetCanopy", new Color(0.10f, 0.105f, 0.085f, 0.30f), 0f, 0.96f);
+            MakeTransparent(canopy, true);
+            materials[(int)JetMeshFactory.Part.Canopy] = canopy;
+
+            Texture2D paint = SaveMap("T_JetMarkings.png", 512, PaintAll(512, SurfacePainter.JetMarkings), MapKind.Cutout);
+            Material marking = CreateLitMaterial("M_JetMarkings", Color.white, 0.1f, 0.45f, null, paint);
+            MakeTransparent(marking, false);
+            materials[(int)JetMeshFactory.Part.Marking] = marking;
+            return materials;
+        }
+
+        /// <summary>Does what choosing "Transparent" in the URP/Lit inspector does.</summary>
+        private static void MakeTransparent(Material material, bool keepReflections)
+        {
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_BlendModePreserveSpecular", keepReflections ? 1f : 0f);
+            float source = (float)(keepReflections ? BlendMode.One : BlendMode.SrcAlpha);
+            material.SetFloat("_SrcBlend", source);
+            material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            if (keepReflections) material.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+            else material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            material.SetShaderPassEnabled("DepthOnly", false);
+            material.SetShaderPassEnabled("SHADOWCASTER", false);
+            material.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(material);
         }
 
         private static Material CreateLitMaterial(string name, Color baseColor, float metallic, float smoothness,
@@ -333,7 +460,6 @@ namespace JetWars.EditorTools
             string path = "Assets/Art/Materials/" + name + ".mat";
             Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
             Shader shader = Shader.Find("Legacy Shaders/Particles/Additive");
-            if (name == "M_Cloud") shader = Shader.Find("JetWars/CloudPuff");
             if (name == "M_Vapour" || name == "M_AirStreak") shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
             if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
@@ -479,6 +605,7 @@ namespace JetWars.EditorTools
             material.SetOverrideTag("RenderType", "TransparentCutout");
             material.renderQueue = (int)RenderQueue.AlphaTest;
             material.doubleSidedGI = true;
+            DamageSetup.MakeTrees(material);
             EditorUtility.SetDirty(material);
             return material;
         }
@@ -669,42 +796,17 @@ namespace JetWars.EditorTools
             return new Color(1f, 1f, 1f, a);
         }
 
-        /// <summary>White puff with a noisy rim. The noise never reaches the texture border.</summary>
-        private static Color PaintCloud(int x, int y, int size)
-        {
-            float dx = (x + 0.5f) / size * 2f - 1f;
-            float dy = (y + 0.5f) / size * 2f - 1f;
-            float d = Mathf.Sqrt(dx * dx + dy * dy);
-            float noise = SmoothNoise(x, y, size / 5, 41) * 0.6f + SmoothNoise(x, y, size / 12, 42) * 0.3f + SmoothNoise(x, y, size / 28, 43) * 0.1f;
-            float a = Mathf.SmoothStep(0f, 1f, (1f - d - noise * 0.45f) * 1.7f);
-            return new Color(1f, 1f, 1f, a);
-        }
-
-        /// <summary>Exhaust plume along v: bright at the nozzle (0), fading out at the tip (1).</summary>
-        private static Color PaintFlame(int x, int y, int size)
-        {
-            float v = (y + 0.5f) / size;
-            float a = Mathf.Pow(1f - v, 1.6f);
-            return new Color(1f, 1f, 1f, a);
-        }
-
         // ------------------------------------------------------------------ scene setup
 
         private static void ConfigureSceneLighting(Palette palette)
         {
             RenderSettings.skybox = palette.Skybox;
-            RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 0.8f;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            // Long, soft haze: landmarks stay readable, the mountains fade into the horizon.
-            RenderSettings.fogStartDistance = 1100f;
-            RenderSettings.fogEndDistance = 18000f;
-            RenderSettings.fogColor = HazeColor;
+            // Ambient light comes from SkyWeather, haze from AtmosphereFeature.
+            RenderSettings.fog = false;
         }
 
         /// <summary>Glare around the sun and faint ghosts across the lens; hidden behind mountains and towers.</summary>
-        private static void AddSunFlare(Light sun)
+        private static LensFlareComponentSRP AddSunFlare(Light sun)
         {
             const string path = "Assets/Art/Materials/SunFlare.asset";
             LensFlareDataSRP data = AssetDatabase.LoadAssetAtPath<LensFlareDataSRP>(path);
@@ -731,6 +833,7 @@ namespace JetWars.EditorTools
             flare.occlusionRadius = 0.15f;
             flare.sampleCount = 16;
             flare.allowOffScreen = false;
+            return flare;
         }
 
         private static LensFlareDataElementSRP FlareElement(float position, float scale, float intensity, Color tint, float softness)
@@ -756,16 +859,13 @@ namespace JetWars.EditorTools
             GameObject sunGo = new GameObject("Sun");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.89f, 0.74f);
-            sun.intensity = 2.3f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.95f;
             // Shadows of the drifting clouds.
             sun.cookie = SaveMap("T_CloudShadow.png", 512, PaintAll(512, SurfacePainter.CloudShadow), MapKind.Mask);
             sun.GetUniversalAdditionalLightData().lightCookieSize = new Vector2(5200f, 5200f);
-            sunGo.transform.rotation = Quaternion.Euler(27f, -52f, 0f);
             RenderSettings.sun = sun;
-            AddSunFlare(sun);
+            BuildWeather(sun, AddSunFlare(sun));
 
             // Post processing (bloom, tonemapping, ...) from the template profile
             VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/SampleSceneProfile.asset");
@@ -779,6 +879,8 @@ namespace JetWars.EditorTools
                 volume.sharedProfile = profile;
             }
 
+            DamageSetup.MakeDamageable(palette.Surfaces);
+            DamageSetup.MakeDamageable(palette.Runway, palette.RunwayMark);
             CreateMeshLibrary();
             BuildGround(palette);
             BuildMountains(palette);
@@ -787,8 +889,7 @@ namespace JetWars.EditorTools
             BuildCountryside(palette);
             BuildAirBase(palette);
             if (TrainingGates) BuildGates(palette);
-            Transform clouds = BuildClouds(palette);
-            BuildLife(palette, sun, clouds);
+            BuildLife(palette, sun);
         }
 
         /// <summary>Brighter, clearer picture so targets stand out against ground and sky.</summary>
@@ -800,10 +901,44 @@ namespace JetWars.EditorTools
                 grading.name = nameof(ColorAdjustments);
                 AssetDatabase.AddObjectToAsset(grading, profile);
             }
-            grading.postExposure.Override(0.35f);
-            grading.contrast.Override(20f);
+            // AgX is neutral by itself, so a little contrast and colour comes back here.
+            grading.postExposure.Override(0.3f);
+            grading.contrast.Override(10f);
             grading.saturation.Override(8f);
             EditorUtility.SetDirty(grading);
+
+            if (profile.TryGet(out Tonemapping tonemapping))
+            {
+                // Bright colours fade to white as on film instead of turning neon.
+                tonemapping.mode.Override(TonemappingMode.AgX);
+                tonemapping.agxContrast.Override(1.5f);
+                tonemapping.agxMidGrey.Override(0.18f);
+                EditorUtility.SetDirty(tonemapping);
+            }
+            if (profile.TryGet(out Bloom bloom))
+            {
+                // Sunlit clouds and white walls must not glow, flames and the sun should.
+                bloom.threshold.Override(1.6f);
+                bloom.intensity.Override(0.35f);
+                bloom.scatter.Override(0.62f);
+                // Brighter than the sun disc is always a fault; this keeps such a pixel from flooding the picture.
+                bloom.clamp.Override(200f);
+                EditorUtility.SetDirty(bloom);
+            }
+
+            if (!profile.TryGet(out MotionBlur blur))
+            {
+                blur = profile.Add<MotionBlur>();
+                blur.name = nameof(MotionBlur);
+                AssetDatabase.AddObjectToAsset(blur, profile);
+            }
+            // With the motion of objects: otherwise the jet, which flies along with the camera, would smear.
+            blur.active = true;
+            blur.mode.Override(MotionBlurMode.CameraAndObjects);
+            blur.quality.Override(MotionBlurQuality.Medium);
+            blur.intensity.Override(0.22f);
+            blur.clamp.Override(0.03f);
+            EditorUtility.SetDirty(blur);
 
             if (profile.TryGet(out Vignette vignette))
             {
@@ -867,20 +1002,80 @@ namespace JetWars.EditorTools
             }
         }
 
-        private static Transform BuildClouds(Palette palette)
+        private static void BuildWeather(Light sun, LensFlareComponentSRP flare)
         {
-            GameObject clouds = new GameObject("Clouds");
-            clouds.AddComponent<MeshFilter>().sharedMesh =
-                ReplaceMeshAsset("Assets/Art/Meshes/SM_Clouds.asset", WorldMeshFactory.CreateCloudMesh());
-            MeshRenderer renderer = clouds.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = palette.Cloud;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            return clouds.transform;
+            GameObject go = new GameObject("SkyWeather");
+            // Shows only the sky, so metal and glass reflect the current weather.
+            ReflectionProbe probe = go.AddComponent<ReflectionProbe>();
+            probe.mode = ReflectionProbeMode.Realtime;
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.NoTimeSlicing;
+            probe.clearFlags = ReflectionProbeClearFlags.Skybox;
+            probe.cullingMask = 0;
+            probe.resolution = 128;
+            probe.hdr = true;
+            probe.size = new Vector3(90000f, 20000f, 90000f);
+
+            SkyWeather weather = go.AddComponent<SkyWeather>();
+            SetObjectReference(weather, "sun", sun);
+            SetObjectReference(weather, "flare", flare);
+            SetObjectReference(weather, "skyProbe", probe);
+            SetObjectReference(weather, "cloudNoise", CloudNoiseFactory.CreateVolume("Assets/Art/Textures/T_CloudNoise.asset"));
+            SetObjectReference(weather, "weatherMap", CloudNoiseFactory.CreateWeatherMap("Assets/Art/Textures/T_CloudWeather.asset"));
+            // Applies the weather now that everything is assigned.
+            weather.enabled = false;
+            weather.enabled = true;
+
+            RegisterAtmosphere();
+        }
+
+        /// <summary>Adds the haze and cloud pass to the renderer once and switches the pipeline to HDR grading.</summary>
+        private static void RegisterAtmosphere()
+        {
+            Shader shader = Shader.Find("Hidden/JetWars/AtmospherePass");
+            ScriptableRendererData renderer = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>("Assets/Settings/PC_Renderer.asset");
+            if (renderer == null || shader == null)
+            {
+                Debug.LogError("[JetWars] Atmosphere not registered: renderer or shader missing.");
+                return;
+            }
+
+            AtmosphereFeature feature = null;
+            foreach (ScriptableRendererFeature existing in renderer.rendererFeatures)
+            {
+                if (existing is AtmosphereFeature found) feature = found;
+            }
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<AtmosphereFeature>();
+                feature.name = "Atmosphere";
+                AssetDatabase.AddObjectToAsset(feature, renderer);
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out string _, out long localId);
+
+                SerializedObject data = new SerializedObject(renderer);
+                SerializedProperty features = data.FindProperty("m_RendererFeatures"), map = data.FindProperty("m_RendererFeatureMap");
+                features.arraySize++;
+                features.GetArrayElementAtIndex(features.arraySize - 1).objectReferenceValue = feature;
+                map.arraySize = features.arraySize;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            }
+            SetObjectReference(feature, "shader", shader);
+            feature.Create();
+            EditorUtility.SetDirty(feature);
+            renderer.SetDirty();
+            EditorUtility.SetDirty(renderer);
+
+            UniversalRenderPipelineAsset pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            if (pipeline != null)
+            {
+                pipeline.colorGradingMode = ColorGradingMode.HighDynamicRange;
+                EditorUtility.SetDirty(pipeline);
+            }
         }
 
         /// <summary>Everything that moves on its own: traffic, boats, air traffic, steam and the wind.</summary>
-        private static void BuildLife(Palette palette, Light sun, Transform clouds)
+        private static void BuildLife(Palette palette, Light sun)
         {
             Transform root = new GameObject("Life").transform;
             Material swatches = palette.Surfaces[(int)StructureMeshFactory.Surface.Swatches];
@@ -888,9 +1083,7 @@ namespace JetWars.EditorTools
             EditorUtility.SetDirty(swatches);
 
             WeatherMotion weather = root.gameObject.AddComponent<WeatherMotion>();
-            SetObjectReference(weather, "clouds", clouds);
             SetObjectReference(weather, "sun", sun);
-            SetObjectReference(weather, "water", palette.Surfaces[(int)StructureMeshFactory.Surface.Water]);
 
             // --- vehicles; taxis and buses only where they belong
             List<Object> meshes = new List<Object>();
@@ -1578,7 +1771,7 @@ namespace JetWars.EditorTools
                 parked.transform.SetParent(parent, false);
                 parked.transform.SetPositionAndRotation(new Vector3(150f, 2f, -2160f + i * 58f), Quaternion.Euler(0f, -65f, 0f));
                 parked.AddComponent<MeshFilter>().sharedMesh = jet;
-                parked.AddComponent<MeshRenderer>().sharedMaterials = new[] { palette.JetBody, palette.JetAccent, palette.JetCockpit, palette.JetEngine };
+                parked.AddComponent<MeshRenderer>().sharedMaterials = palette.Jet;
             }
         }
 
@@ -1643,34 +1836,30 @@ namespace JetWars.EditorTools
             Transform visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
 
-            // One procedural low-poly fighter hull with four material slots:
-            // paneled metal, red trim, glossy canopy and dark engine/inlets.
+            // The whole model is one mesh with one material slot per JetMeshFactory.Part.
             GameObject hullGo = new GameObject("Hull");
             hullGo.transform.SetParent(visual, false);
             MeshFilter filter = hullGo.AddComponent<MeshFilter>();
             filter.sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/SM_PlayerJet.asset", JetMeshFactory.CreateJetMesh());
             MeshRenderer hullRenderer = hullGo.AddComponent<MeshRenderer>();
-            hullRenderer.sharedMaterials = new[] { palette.JetBody, palette.JetAccent, palette.JetCockpit, palette.JetEngine };
+            hullRenderer.sharedMaterials = palette.Jet;
             hullRenderer.shadowCastingMode = ShadowCastingMode.On;
             hullRenderer.receiveShadows = true;
-
-            // Cannon barrels and afterburner flames; the nozzles are part of the hull.
-            for (int side = -1; side <= 1; side += 2)
-            {
-                string suffix = side < 0 ? "Left" : "Right";
-                CreatePrimitivePart(visual, "Cannon" + suffix, PrimitiveType.Cylinder,
-                    new Vector3(side * 0.85f, -0.15f, 3.05f), new Vector3(90f, 0f, 0f),
-                    new Vector3(0.14f, 0.95f, 0.14f), palette.JetEngine);
-            }
 
             Mesh flameMesh = ReplaceMeshAsset("Assets/Art/Meshes/SM_JetFlame.asset", JetMeshFactory.CreateFlameMesh());
             Transform flameLeft = CreateFlamePivot(visual, "FlamePivotLeft", new Vector3(-0.55f, 0.02f, -6.78f), flameMesh, palette.JetFlame);
             Transform flameRight = CreateFlamePivot(visual, "FlamePivotRight", new Vector3(0.55f, 0.02f, -6.78f), flameMesh, palette.JetFlame);
+            // The same shape, wider and longer, bends the view through the hot air.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Transform haze = CreateFlamePivot(visual, side < 0 ? "HeatHazeLeft" : "HeatHazeRight", new Vector3(side * 0.6f, 0.02f, -6.6f), flameMesh, palette.HeatHaze);
+                haze.localScale = new Vector3(2.6f, 2.6f, 9f);
+            }
             Transform glowLeft = CreateGlowQuad(visual, "ExhaustGlowLeft", new Vector3(-0.55f, 0.02f, -6.8f), palette.Glow);
             Transform glowRight = CreateGlowQuad(visual, "ExhaustGlowRight", new Vector3(0.55f, 0.02f, -6.8f), palette.Glow);
 
-            Light lightLeft = CreateEngineLight(visual, "EngineLightLeft", new Vector3(-0.55f, 0.02f, -7.1f));
-            Light lightRight = CreateEngineLight(visual, "EngineLightRight", new Vector3(0.55f, 0.02f, -7.1f));
+            Light lightLeft = CreateEngineLight(visual, "EngineLightLeft", new Vector3(-0.55f, 0.02f, EngineLightZ));
+            Light lightRight = CreateEngineLight(visual, "EngineLightRight", new Vector3(0.55f, 0.02f, EngineLightZ));
 
             // Cannon muzzles on both sides of the forward fuselage.
             Transform muzzleLeft = CreateMuzzle(visual, "MuzzleLeft", new Vector3(-0.85f, -0.15f, 3.6f));
@@ -1695,16 +1884,44 @@ namespace JetWars.EditorTools
             JetAudio audio = root.AddComponent<JetAudio>();
             JetHealth health = root.AddComponent<JetHealth>();
             JetSpeedFx speedFx = root.AddComponent<JetSpeedFx>();
-            TrailRenderer vapourLeft = CreateTrail(visual, "VapourLeft", new Vector3(-5.75f, -0.26f, -2.7f), palette.Vapour, 1.1f, 0.35f);
-            TrailRenderer vapourRight = CreateTrail(visual, "VapourRight", new Vector3(5.75f, -0.26f, -2.7f), palette.Vapour, 1.1f, 0.35f);
+            TrailRenderer vapourLeft = CreateTrail(visual, "VapourLeft", new Vector3(-5.84f, -0.24f, -3.3f), palette.Vapour, 3.2f, 0.26f);
+            TrailRenderer vapourRight = CreateTrail(visual, "VapourRight", new Vector3(5.84f, -0.24f, -3.3f), palette.Vapour, 3.2f, 0.26f);
+
+            TrailRenderer contrailLeft = CreateTrail(visual, "ContrailLeft", new Vector3(-0.55f, 0.02f, -14f), palette.Vapour, 7f, 1.1f);
+            TrailRenderer contrailRight = CreateTrail(visual, "ContrailRight", new Vector3(0.55f, 0.02f, -14f), palette.Vapour, 7f, 1.1f);
+            foreach (TrailRenderer contrail in new[] { contrailLeft, contrailRight })
+            {
+                contrail.endWidth = 9f;
+                contrail.minVertexDistance = 12f;
+            }
+
+            JetNavLights navLights = root.AddComponent<JetNavLights>();
+            SetObjectReference(navLights, "left", CreateGlowQuad(visual, "NavLeft", new Vector3(-5.72f, -0.17f, -1.25f), palette.Glow));
+            SetObjectReference(navLights, "right", CreateGlowQuad(visual, "NavRight", new Vector3(5.72f, -0.17f, -1.25f), palette.Glow));
+            SetObjectReference(navLights, "tail", CreateGlowQuad(visual, "NavTail", new Vector3(1.88f, 2.56f, -6.14f), palette.Glow));
+            SetObjectReference(navLights, "beacon", CreateGlowQuad(visual, "Beacon", new Vector3(0f, 1.12f, -1.3f), palette.Glow));
+            foreach (string lamp in new[] { "NavLeft", "NavRight", "NavTail", "Beacon" }) visual.Find(lamp).localScale = Vector3.one * 0.34f;
 
             SetObjectReference(flight, "input", input);
             SetObjectReference(jetVisual, "flight", flight);
             SetObjectReferenceArray(jetVisual, "flamePivots", new Object[] { flameLeft, flameRight });
             SetObjectReferenceArray(jetVisual, "glowQuads", new Object[] { glowLeft, glowRight });
             SetObjectReferenceArray(jetVisual, "engineLights", new Object[] { lightLeft, lightRight });
-            SetObjectReference(audio, "flight", flight);
-            SetObjectReference(audio, "input", input);
+            AudioBank bank = AudioSetup.LoadBank();
+            SetObjectReference(audio, "bank", bank);
+            foreach (MonoBehaviour part in new MonoBehaviour[] { root.AddComponent<JetEngineAudio>(), root.AddComponent<AirflowAudio>() })
+            {
+                SetObjectReference(part, "flight", flight);
+                SetObjectReference(part, "health", health);
+                SetObjectReference(part, "bank", bank);
+            }
+            JetDamageFx damageFx = root.AddComponent<JetDamageFx>();
+            SetObjectReference(damageFx, "health", health);
+            SetObjectReference(damageFx, "flight", flight);
+            SetObjectReference(damageFx, "smokeMaterial", palette.Condensation);
+            WarningAudio warning = root.AddComponent<WarningAudio>();
+            SetObjectReference(warning, "flight", flight);
+            SetObjectReference(warning, "health", health);
             SetObjectReference(gun, "input", input);
             SetObjectReference(gun, "flight", flight);
             SetObjectReferenceArray(gun, "muzzles", new Object[] { muzzleLeft, muzzleRight });
@@ -1724,6 +1941,19 @@ namespace JetWars.EditorTools
             SetObjectReference(speedFx, "respawn", respawn);
             SetObjectReferenceArray(speedFx, "wingTrails", new Object[] { vapourLeft, vapourRight });
             SetObjectReference(speedFx, "streakMaterial", palette.AirStreak);
+            SetObjectReferenceArray(speedFx, "contrails", new Object[] { contrailLeft, contrailRight });
+            JetVapour vapour = root.AddComponent<JetVapour>();
+            SetObjectReference(vapour, "flight", flight);
+            SetObjectReference(vapour, "wing", CreateVapour(visual, "WingVapour", VapourMeshFactory.CreateWingVapour(), palette.WingVapour));
+            SetObjectReference(vapour, "cone", CreateVapour(visual, "VapourCone", VapourMeshFactory.CreateCone(), palette.VapourCone));
+
+            JetControlSurfaces surfaces = root.AddComponent<JetControlSurfaces>();
+            SetObjectReference(surfaces, "flight", flight);
+            Material skin = palette.Jet[(int)JetMeshFactory.Part.Skin];
+            SetObjectReferenceArray(surfaces, "ailerons", CreateControlPair(visual, JetMeshFactory.ControlSurface.Aileron, skin));
+            SetObjectReferenceArray(surfaces, "tailplanes", CreateControlPair(visual, JetMeshFactory.ControlSurface.Tailplane, skin));
+            SetObjectReferenceArray(surfaces, "rudders", CreateControlPair(visual, JetMeshFactory.ControlSurface.Rudder, skin));
+
             SetFloat(respawn, "spawnSpeed", 230f);
             SetFloat(respawn, "minAltitude", 2f);
             SetFloat(respawn, "maxAltitude", 3500f);
@@ -1756,6 +1986,48 @@ namespace JetWars.EditorTools
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return pivot;
+        }
+
+        /// <summary>Starts switched off; JetVapour shows it when the air condenses.</summary>
+        private static Renderer CreateVapour(Transform parent, string name, Mesh mesh, Material material)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.AddComponent<MeshFilter>().sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/" + mesh.name + ".asset", mesh);
+            MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.enabled = false;
+            return renderer;
+        }
+
+        /// <summary>Left and right surface, each under a pivot on its hinge line.</summary>
+        private static Object[] CreateControlPair(Transform parent, JetMeshFactory.ControlSurface surface, Material skin)
+        {
+            Object[] pivots = new Object[2];
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                JetMeshFactory.GetHinge(surface, side, out Vector3 position, out Vector3 axis);
+                Transform pivot = new GameObject(surface + (side < 0 ? "Left" : "Right")).transform;
+                pivot.SetParent(parent, false);
+                pivot.localPosition = position;
+                pivot.localRotation = Quaternion.FromToRotation(Vector3.right, axis);
+                pivots[i] = pivot;
+
+                Mesh mesh = JetMeshFactory.CreateControlSurface(surface, side);
+                GameObject go = new GameObject("Mesh");
+                go.transform.SetParent(pivot, false);
+                // Undo the pivot, so the vertices keep their place on the hull.
+                go.transform.localRotation = Quaternion.Inverse(pivot.localRotation);
+                go.transform.localPosition = go.transform.localRotation * -position;
+                go.AddComponent<MeshFilter>().sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/" + mesh.name + ".asset", mesh);
+                MeshRenderer renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = skin;
+                renderer.shadowCastingMode = ShadowCastingMode.On;
+            }
+            return pivots;
         }
 
         private static TrailRenderer CreateTrail(Transform parent, string name, Vector3 localPosition, Material material, float seconds, float width)
@@ -1793,6 +2065,9 @@ namespace JetWars.EditorTools
             return quad.transform;
         }
 
+        /// <summary>Well behind the nozzles: close to them the light burned out the tail between the engines.</summary>
+        private const float EngineLightZ = -11f;
+
         private static Light CreateEngineLight(Transform parent, string name, Vector3 localPosition)
         {
             GameObject lightGo = new GameObject(name);
@@ -1813,20 +2088,6 @@ namespace JetWars.EditorTools
             muzzle.SetParent(parent, false);
             muzzle.localPosition = localPosition;
             return muzzle;
-        }
-
-        private static GameObject CreatePrimitivePart(Transform parent, string name, PrimitiveType type, Vector3 localPosition,
-            Vector3 localEuler, Vector3 localScale, Material material)
-        {
-            GameObject part = GameObject.CreatePrimitive(type);
-            Object.DestroyImmediate(part.GetComponent<Collider>());
-            part.name = name;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localEulerAngles = localEuler;
-            part.transform.localScale = localScale;
-            part.GetComponent<Renderer>().sharedMaterial = material;
-            return part;
         }
 
         // ------------------------------------------------------------------ scene objects
@@ -1871,20 +2132,27 @@ namespace JetWars.EditorTools
             SetObjectReference(hud, "gun", jet.GetComponent<JetGun>());
             SetObjectReference(hud, "missiles", jet.GetComponent<JetMissiles>());
             SetObjectReference(hud, "health", jet.GetComponent<JetHealth>());
+
+            GraphicsOptions options = new GameObject("GraphicsOptions").AddComponent<GraphicsOptions>();
+            SetObjectReference(options, "volume", Object.FindAnyObjectByType<Volume>());
+            SetObjectReference(options, "input", jet.GetComponent<JetInputReader>());
         }
 
         // ------------------------------------------------------------------ combat range
 
-        private static void BuildCombatFx(Palette palette)
+        private static ExplosionDirector BuildCombatFx(Palette palette)
         {
             GameObject fxGo = new GameObject("CombatFx");
-            fxGo.AddComponent<CombatFx>();
+            SetObjectReference(fxGo.AddComponent<CombatFx>(), "smokeShader", Shader.Find("JetWars/Smoke"));
             new GameObject("FallingWrecks").AddComponent<FallingWrecks>();
             new GameObject("PerformanceGuard").AddComponent<PerformanceGuard>();
+
+            SetObjectReference(new GameObject("FlybyAudio").AddComponent<FlybyAudio>(), "bank", AudioSetup.LoadBank());
 
             GameObject fireGo = new GameObject("EnemyFire");
             EnemyFire enemyFire = fireGo.AddComponent<EnemyFire>();
             SetObjectReference(enemyFire, "tracerMaterial", palette.EnemyTracer);
+            return ExplosionSetup.Build(AudioSetup.LoadBank(), CityMeshFactory.WaterHeight);
         }
 
         private static void BuildPracticeTargets(Palette palette)
@@ -1927,14 +2195,11 @@ namespace JetWars.EditorTools
             Transform visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
 
-            // Dark hull with a glowing core visible from front and back, red wings and fin.
-            CreatePrimitivePart(visual, "Hull", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(5.6f, 4.4f, 5.0f), palette.TargetBody);
-            CreatePrimitivePart(visual, "Core", PrimitiveType.Sphere, Vector3.zero, Vector3.zero, new Vector3(2.8f, 2.8f, 6.2f), palette.TargetCore);
-            CreatePrimitivePart(visual, "WingLeft", PrimitiveType.Cube, new Vector3(-6.2f, 0f, -0.7f), Vector3.zero, new Vector3(6.4f, 0.45f, 2.8f), palette.TargetBody);
-            CreatePrimitivePart(visual, "WingRight", PrimitiveType.Cube, new Vector3(6.2f, 0f, -0.7f), Vector3.zero, new Vector3(6.4f, 0.45f, 2.8f), palette.TargetBody);
-            CreatePrimitivePart(visual, "WingTipLeft", PrimitiveType.Cube, new Vector3(-9.2f, 0.15f, -1.1f), Vector3.zero, new Vector3(1.4f, 0.55f, 3.0f), palette.TargetAccent);
-            CreatePrimitivePart(visual, "WingTipRight", PrimitiveType.Cube, new Vector3(9.2f, 0.15f, -1.1f), Vector3.zero, new Vector3(1.4f, 0.55f, 3.0f), palette.TargetAccent);
-            CreatePrimitivePart(visual, "Fin", PrimitiveType.Cube, new Vector3(0f, 2.6f, -1.5f), new Vector3(-15f, 0f, 0f), new Vector3(0.4f, 2.6f, 2.2f), palette.TargetAccent);
+            // Hull, coloured parts and glowing sensor are the three submeshes of one model.
+            GameObject model = new GameObject("Model");
+            model.transform.SetParent(visual, false);
+            model.AddComponent<MeshFilter>().sharedMesh = ReplaceMeshAsset("Assets/Art/Meshes/SM_Drone.asset", JetMeshFactory.CreateDroneMesh());
+            model.AddComponent<MeshRenderer>().sharedMaterials = new[] { palette.TargetBody, palette.TargetAccent, palette.TargetCore };
 
             PracticeTarget target = root.AddComponent<PracticeTarget>();
             SetObjectReference(target, "visual", visual);
@@ -1944,7 +2209,7 @@ namespace JetWars.EditorTools
             root.transform.localScale = Vector3.one * 1.5f; // readable from further away
 
             // Thin exhaust trail: makes the drone's course readable from afar.
-            TrailRenderer trail = CreateTrail(visual, "Exhaust", new Vector3(0f, 0f, -3.2f), palette.Vapour, 1.4f, 0.5f);
+            TrailRenderer trail = CreateTrail(visual, "Exhaust", new Vector3(0f, 0f, -5.4f), palette.Vapour, 1.4f, 0.5f);
             trail.startColor = new Color(1f, 0.75f, 0.6f, 0.55f);
             trail.endColor = new Color(1f, 1f, 1f, 0f);
             trail.emitting = true;

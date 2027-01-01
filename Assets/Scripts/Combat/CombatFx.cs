@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 namespace JetWars.Combat
 {
     /// <summary>
-    /// Pooled particle effects for bullet impacts and drone explosions (fireball, sparks, smoke).
+    /// Pooled particle effects for muzzle flashes and bullet impacts. Explosions: <see cref="ExplosionDirector"/>.
     /// The particle systems and their materials are created at runtime, so the scene only needs
     /// one empty GameObject with this component on it.
     /// </summary>
@@ -18,10 +18,12 @@ namespace JetWars.Combat
             Instance = null;
         }
 
+        [Tooltip("Lit smoke; without it the smoke falls back to a flat colour.")]
+        [SerializeField] private Shader smokeShader;
+
         private ParticleSystem _fire;
         private ParticleSystem _sparks;
         private ParticleSystem _smoke;
-        private ParticleSystem _exhaust;
         private float _flashScale = 0.9f;
         private float _flashRoll;
         private Material _fireMaterial;
@@ -56,6 +58,7 @@ namespace JetWars.Combat
             _sparkMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Additive", new Color(2.4f, 1.5f, 0.75f, 1f), _sparkTexture);
             // 0.5 alpha because the legacy particle shader doubles the tint (2 * tint * vertex).
             _smokeMaterial = CreateParticleMaterial("Legacy Shaders/Particles/Alpha Blended", new Color(0.5f, 0.5f, 0.5f, 0.5f), _puffTexture);
+            if (smokeShader != null && _smokeMaterial != null) _smokeMaterial.shader = smokeShader;
             _flashMaterial = CreateFlashMaterial();
             BuildMuzzleFlash();
 
@@ -76,14 +79,6 @@ namespace JetWars.Combat
                 new GradientKey(Color.white, 0f),
                 new GradientKey(new Color(0.8f, 0.78f, 0.75f), 1f),
             }, new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.3f)));
-            // Rocket smoke starts as a thin jet and keeps billowing out.
-            _exhaust = CreateSystem("RocketSmoke", _smokeMaterial, 0f, new GradientKey[]
-            {
-                new GradientKey(Color.white, 0f),
-                new GradientKey(new Color(0.86f, 0.88f, 0.92f), 1f),
-            }, new AnimationCurve(new Keyframe(0f, 0.18f), new Keyframe(0.15f, 0.5f), new Keyframe(1f, 1f)));
-            ParticleSystem.MainModule exhaustMain = _exhaust.main;
-            exhaustMain.maxParticles = 2500;
         }
 
         private void OnDestroy()
@@ -155,75 +150,6 @@ namespace JetWars.Combat
                 Emit(_smoke, position + forward * 0.5f, dir * Random.Range(6f, 14f), Random.Range(0.5f, 0.9f),
                     Random.Range(0.22f, 0.42f), new Color(0.55f, 0.52f, 0.48f, 0.4f));
             }
-        }
-
-        /// <summary>Fireball, sparks and smoke for a destroyed drone.</summary>
-        public void PlayExplosion(Vector3 position, float scale)
-        {
-            if (_fire == null) return;
-
-            for (int i = 0; i < 18; i++)
-            {
-                Vector3 dir = Random.onUnitSphere;
-                dir.y = dir.y * 0.4f + 0.35f;
-                Emit(_fire, position + Random.insideUnitSphere * 2.2f * scale, dir * Random.Range(3f, 12f) * scale,
-                    Random.Range(4f, 9f) * scale, Random.Range(0.35f, 0.65f), new Color(1f, 0.85f, 0.65f, 1f));
-            }
-
-            if (_sparks != null)
-            {
-                for (int i = 0; i < 34; i++)
-                {
-                    Vector3 dir = Random.onUnitSphere;
-                    Emit(_sparks, position + dir * 2f * scale, dir * Random.Range(22f, 75f) * scale,
-                        Random.Range(0.25f, 0.55f) * scale, Random.Range(0.35f, 0.95f), new Color(1f, 0.85f, 0.6f, 1f));
-                }
-            }
-
-            if (_smoke != null)
-            {
-                for (int i = 0; i < 12; i++)
-                {
-                    Vector3 dir = Random.insideUnitSphere;
-                    Vector3 velocity = dir * Random.Range(2f, 9f) * scale + Vector3.up * Random.Range(1f, 4f);
-                    Emit(_smoke, position + dir * 2f * scale, velocity, Random.Range(6f, 11f) * scale,
-                        Random.Range(0.9f, 1.6f), new Color(0.2f, 0.19f, 0.18f, 0.55f));
-                }
-                // A dark cloud stays behind for a few seconds and marks where the drone went down.
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 dir = Random.insideUnitSphere;
-                    Emit(_smoke, position + dir * 5f * scale, dir * 3f + Vector3.up * 2.5f, Random.Range(11f, 19f) * scale,
-                        Random.Range(3f, 5.5f), new Color(0.13f, 0.125f, 0.12f, 0.5f));
-                }
-            }
-        }
-
-        /// <summary>One puff of fire and black smoke behind a falling wreck.</summary>
-        public void PlayWreckSmoke(Vector3 position, Vector3 velocity)
-        {
-            if (_fire == null || _smoke == null) return;
-            Emit(_fire, position, velocity * 0.7f + Random.insideUnitSphere * 3f, Random.Range(3f, 5.5f), Random.Range(0.2f, 0.4f), new Color(1f, 0.8f, 0.55f, 1f));
-            Emit(_smoke, position, velocity * 0.12f + Random.insideUnitSphere * 2f, Random.Range(5f, 9f), Random.Range(2.2f, 3.6f), new Color(0.1f, 0.095f, 0.09f, 0.6f));
-        }
-
-        /// <summary>Rocket smoke along a missile's path, evenly spaced at every speed and frame rate.</summary>
-        public void PlayMissileSmoke(Vector3 from, Vector3 to, ref float carry)
-        {
-            const float spacing = 6f;
-            if (_exhaust == null) return;
-            Vector3 path = to - from;
-            float length = path.magnitude;
-            if (length < 0.001f) return;
-            Vector3 direction = path / length;
-            float at = spacing - carry;
-            for (; at <= length; at += spacing)
-            {
-                // Pushed back by the motor, then left hanging and drifting apart.
-                Emit(_exhaust, from + direction * at + Random.insideUnitSphere * 0.4f, direction * -4f + Random.insideUnitSphere * 1.6f + Vector3.up * 0.4f,
-                    Random.Range(6f, 10f), Random.Range(3.2f, 5.5f), new Color(0.93f, 0.94f, 0.96f, 0.42f));
-            }
-            carry = length - (at - spacing);
         }
 
         /// <summary>A round striking the ground or a building: a spray of dust and a few sparks.</summary>

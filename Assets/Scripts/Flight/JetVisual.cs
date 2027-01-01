@@ -18,20 +18,20 @@ namespace JetWars.Flight
         [SerializeField] private Light[] engineLights;
 
         [Header("Look")]
-        [SerializeField] private float cruiseFlameLength = 0.65f;
-        [SerializeField] private float afterburnerFlameLength = 2.6f;
+        [SerializeField] private float cruiseFlameLength = 1.1f;
+        [SerializeField] private float afterburnerFlameLength = 5.2f;
         [SerializeField] private float flickerAmount = 0.12f;
         [SerializeField] private float lengthSharpness = 10f;
         [SerializeField] private Color cruiseFlameColor = new Color(1f, 0.42f, 0.10f);
-        [SerializeField] private Color afterburnerFlameColor = new Color(0.45f, 0.70f, 1f);
-        [SerializeField] private float cruiseEmission = 4f;
+        [SerializeField] private Color afterburnerFlameColor = new Color(1f, 0.46f, 0.16f);
+        [SerializeField] private float cruiseEmission = 1.6f;
         [SerializeField] private float afterburnerEmission = 9f;
         [SerializeField] private float cruiseLightIntensity = 2f;
         [SerializeField] private float afterburnerLightIntensity = 9f;
 
         private static readonly int TintColorId = Shader.PropertyToID("_TintColor");
+        private static readonly int BurnId = Shader.PropertyToID("_Burn");
 
-        // The additive shader doubles the tint and the plume overlaps itself up to four times.
         private const float FlameTintScale = 0.1f;
         private const float GlowTintScale = 0.22f;
 
@@ -40,11 +40,18 @@ namespace JetWars.Flight
         private Renderer[] _glowRenderers;
         private MaterialPropertyBlock[] _glowBlocks;
         private float _visibleLength;
+        private float _burn;
+        private Camera _camera;
 
         private void Awake()
         {
             if (flight == null) flight = GetComponent<JetFlightModel>();
+            Prepare();
+            _visibleLength = cruiseFlameLength * 0.45f;
+        }
 
+        private void Prepare()
+        {
             if (flamePivots != null)
             {
                 _flameRenderers = new Renderer[flamePivots.Length];
@@ -66,8 +73,15 @@ namespace JetWars.Flight
                     _glowBlocks[i] = new MaterialPropertyBlock();
                 }
             }
+        }
 
-            _visibleLength = cruiseFlameLength * 0.45f;
+        /// <summary>Full afterburner for editor tools outside Play mode. The caller restores the transforms.</summary>
+        public void PreviewAfterburner(Quaternion facing)
+        {
+            if (_flameRenderers == null) Prepare();
+            _visibleLength = afterburnerFlameLength;
+            _burn = 1f;
+            Show(true, 1f, 1f, facing);
         }
 
         /// <summary>Colour scaling also scales alpha, which would dim the additive blend twice.</summary>
@@ -92,8 +106,16 @@ namespace JetWars.Flight
             float blend = 1f - Mathf.Exp(-lengthSharpness * dt);
             _visibleLength = Mathf.Lerp(_visibleLength, targetLength, blend);
 
+            _burn = Mathf.MoveTowards(_burn, afterburner ? 1f : 0f, dt * 5f);
+
             float flicker = 1f + Mathf.Sin(Time.time * 43f) * flickerAmount * (afterburner ? 1.6f : 1f);
 
+            if (_camera == null) _camera = Camera.main;
+            Show(afterburner, throttle, flicker, _camera != null ? _camera.transform.rotation : transform.rotation);
+        }
+
+        private void Show(bool afterburner, float throttle, float flicker, Quaternion facing)
+        {
             Color color = afterburner
                 ? Color.Lerp(afterburnerFlameColor, cruiseFlameColor, 0.25f)
                 : cruiseFlameColor;
@@ -112,19 +134,19 @@ namespace JetWars.Flight
                     Renderer r = _flameRenderers[i];
                     if (r == null) continue;
                     _propertyBlocks[i].SetColor(TintColorId, Opaque(hdr * FlameTintScale));
+                    _propertyBlocks[i].SetFloat(BurnId, _burn);
                     r.SetPropertyBlock(_propertyBlocks[i]);
                 }
             }
 
             if (glowQuads != null)
             {
-                Camera cam = Camera.main;
                 for (int i = 0; i < glowQuads.Length; i++)
                 {
                     Transform glow = glowQuads[i];
                     if (glow == null) continue;
-                    if (cam != null) glow.rotation = cam.transform.rotation;
-                    float size = (afterburner ? 2.2f : 1.15f) * Mathf.Lerp(0.5f, 1f, throttle) * flicker;
+                    glow.rotation = facing;
+                    float size = (afterburner ? 1.7f : 1.1f) * Mathf.Lerp(0.5f, 1f, throttle) * flicker;
                     glow.localScale = Vector3.one * size;
                     Renderer r = _glowRenderers[i];
                     if (r == null) continue;

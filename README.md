@@ -23,7 +23,11 @@ Mehr dazu: [Spieldesign](docs/GDD.md) · [Technik](docs/TECHNIK.md) ·
 Die Szene wird per Menü **JetWars → Build Flight Prototype Scene** komplett aus Code neu
 erzeugt (Materialien, Platzhalter-Jet-Prefab, Welt). Alles Generierte kann jederzeit
 gefahrlos gelöscht und neu gebaut werden. Für Vorher/Nachher-Vergleiche rendert
-**JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD).
+**JetWars → Capture Design Screenshots** die Szene aus festen Blickwinkeln (ohne HUD). Nach jedem Szenenbau geschieht das
+automatisch. **JetWars → Measure Graphics** misst, was die einzelnen Grafikeffekte kosten.
+
+**JetWars → Check For Invalid Pixels** sucht bei vollem Nachbrenner in jedem Wetter nach ungültigen Farben (NaN, unendlich,
+negativ), aus denen Bloom weiße Flecken macht. Auch das läuft nach jedem Szenenbau, das Ergebnis steht in der Console.
 
 ## Steuerung
 
@@ -47,6 +51,9 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 | Reset (Spawn) | `R` | Start |
 | Pitch umkehren (`W` = Nase hoch) | `I` | – |
 | Hilfe ein/aus | `F1` | – |
+| Wetter wechseln (klar, Abendrot, bedeckt, Sturm) | `F3` | – |
+| Wolkenqualität (niedrig, mittel, hoch) | `F4` | – |
+| Bewegungsunschärfe an/aus | `F5` | – |
 | Bildschirmfoto nach `Logs/DesignShots` | `F12` | – |
 
 - **Schub ist automatisch**: Der Schub läuft von allein auf 100 %, `Shift` schaltet den
@@ -54,6 +61,11 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **A/D kurvt, nicht nur rollt**: Der Jet legt sich in die Kurve (bis 68° Schräglage) und
   dreht sich von selbst in die Richtung; lässt du `A`/`D` los, richtet er sich wieder gerade.
   Mit `S` ziehst du die Kurve enger.
+- **Tempo und Kurve**: Bei 864 km/h dreht der Jet am besten, das HUD markiert die Stelle mit
+  `KURVE`. Darüber werden die Kurven weiter, darunter dreht er schlechter. Harte Kurven kosten
+  Fahrt, ein Sturzflug bringt sie zurück.
+- **Strömungsabriss**: Erst rüttelt der Jet und das HUD zeigt `ZU LANGSAM`, dann sinkt die Nase.
+  `S` und Bremse loslassen genügt, er fängt sich selbst.
 - **Rolle / Barrel Roll**: `Q` (links) oder `E` (rechts) drücken
   rollt den Jet einmal komplett um die Längsachse (360° in ca. 1,3 s) und fängt ihn exakt
   waagerecht wieder ab. Während der Rolle kurvt der Jet nicht mit; `S` oder `W` gedrückt
@@ -111,10 +123,10 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   über Physik-Drehmomente, dadurch bleiben Rollen, Kurven und Loops sauber getrennt und der
   Jet kann nicht ins Trudeln geraten.
   **G-Last & Energie:** Harte Kurven und enge Loops erzeugen eine G-Last (HUD-Leiste `G`,
-  bis ca. 9 g bei voller Fahrt und vollem Ziehen) und kosten zusätzlich Fahrt
+  9 g bei vollem Zug ab 864 km/h, gemessen an der Flugbahn) und kosten zusätzlich Fahrt
   (induzierter Widerstand). Reine Rollen bleiben bei 1 g und kosten keine Energie;
-  Nachbrenner gleicht den Verlust in Kurven wieder aus. Wer zu langsam wird, verliert
-  Kurvenleistung wie gehabt über die Geschwindigkeits-Autorität.
+  Nachbrenner gleicht den Verlust aus, macht die Kurve aber weiter. Die Regeln dazu stehen in
+  `FlightEnvelope.cs`.
   **Luftbremse & G-Blackout:** `X`/`B` bremst aktiv und erhöht gleichzeitig die
   Kurvenleistung (wendiger Eindreh-Modus, Nachbrenner gesperrt). Anhaltend hohe G-Last
   baut einen Tunnelblick mit leichtem Autoritätsverlust auf, der sich nach dem Nachlassen
@@ -133,8 +145,8 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   Dauerfeuer erhitzt den Lauf: bei 100 % `OVERHEAT` (Zwangspause, bis die Hitze unter
   25 % gefallen ist). **Waffen-Feel (v0.9):** Jeder Schuss erzeugt ein kurzes HDR-
   Mündungsfeuer mit Punktlicht, Funken und Rauch, einen leichten Kamerarückstoß
-  (`ChaseCamera`) und einen prozedural erzeugten Kanonenknall; Treffer und Abschüsse
-  haben eigene Sounds mit Entfernungsdämpfung.
+  (`ChaseCamera`) und einen harten Knall; Treffer, Fehlschüsse und Abschüsse klingen
+  verschieden.
 - **Drohnen** (`Assets/Scripts/Combat/PracticeTarget.cs`, `DroneBrain.cs`): 12 Drohnen mit
   100 LP (22 Treffer), Respawn nach 8 s. Sie patrouillieren, greifen an (höchstens zwei
   gleichzeitig, kurze Feuerstöße mit Vorhalt) und schlagen nach einem Treffer Haken. Wer
@@ -145,17 +157,26 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
   5 s Schutz.
 - **Tempogefühl** (`Assets/Scripts/Flight/JetSpeedFx.cs`, `JetAudio`): Kondensstreifen an den
   Flügelspitzen ab etwa 3 g, Luftschlieren ab 800 km/h, Windrauschen, Nachbrenner-Grollen.
-- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer,
-  Partikel-Explosionen und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
+- **Effekte & Trefferfeedback** (`Assets/Scripts/Combat/CombatFx.cs`, HUD): Mündungsfeuer
+  und Einschlagfunken; im HUD blitzen Trefferpfeile um das Fadenkreuz
   (weiß = Treffer, orange = Abschuss) und oben rechts wird die Abschusszahl gezählt.
+- **Explosionen** (`Assets/Scripts/Combat/Explosions/`): acht Arten (Luft, Abschuss, Nachexplosion,
+  Boden, Gebäude, Wrack, eigener Jet, Wasser), jede mit eigenem Profil. Aufbau: Blitz mit Licht,
+  räumliche Feuerbälle mit scharfer Oberfläche (`Fireball.shader`), sichtbare Druckwelle, Funken,
+  brennende Trümmer und Rauch, in dem es nachglüht. Drohnen zerbrechen in fünf brennende Teile. Am
+  Boden bleiben Krater, Feuer und Rauchsäule. Die Schadenskarte (`DamageMap`) merkt sich jeden Ort:
+  verbrannter Boden, umgestürzte und verkohlte Bäume, rußige Häuser mit zerbrochenen Fenstern. `ExplosionAudio` mischt den
+  Ton, `BlastFeedback` stößt Kamera, Jetmodell und Gamepad an (unter 1500 m), `BlastFlash` blendet kurz.
 - **Kamera** (`Assets/Scripts/Cameras/ChaseCamera.cs`): Verfolgerkamera mit Trägheit,
   kurzem Rückstoß-Kick bei jedem Schuss, teilweisem Mitrollen, Sichtfeld-Erweiterung
   bei Speed und Zoom beim Zielen. Hohe G-Last zoomt nicht; der G-Blackout
   dunkelt nur den Bildrand ab.
-- **Sound** (`Assets/Scripts/Audio/JetAudio.cs`): komplett prozedural erzeugte Audio-Clips
-  (keine externen Dateien nötig): Turbinen-Dröhnen mit Schub- und Nachbrenner-Pitch,
-  Luftbremse-Rauschen, Kanonenschuss, Treffer-Ping und Explosionsrumble. Das Paket
-  `com.unity.modules.audio` ist aktiviert; Lautstärken sind im Inspector mischbar.
+- **Sound** (`Assets/Scripts/Audio/`): CC0-Aufnahmen, geschichtet und mit berechnetem Bass ergänzt
+  (Herkunft: `docs/AUDIO_LIZENZEN.md`). `JetAudio` Kanone, Treffer, Raketenstart; `MissileAudio` das
+  Fauchen fliegender Raketen; `ExplosionAudio` Explosionen mit eigener Mischung für nah, mittel und fern;
+  `EnvironmentEcho` misst mit wenigen Strahlen die Umgebung und lässt Stadt oder Berge antworten;
+  `JetEngineAudio`, `AirflowAudio`, `FlybyAudio`, `WarningAudio` wie bisher. `MasterOutput` begrenzt die
+  Summe und macht das Hören nach nahen Explosionen kurz dumpf.
 - **HUD** (`Assets/Scripts/UI/FlightHud.cs`): Tempo- und Höhenskala neben dem Fadenkreuz,
   Kompassband oben, künstlicher Horizont mit Nicklinien, Rohrhitze unter dem Fadenkreuz,
   Rumpf/Schub/G unten links, Radar (3 km) unten rechts. Angreifer sind rot und größer
@@ -166,7 +187,7 @@ Fliegen geht nur mit **WASD**, die Maus ist für Schießen und Zielen reserviert
 - **Szene**: 9 km × 9 km Landschaftsboden (Wiesen und Felder), Bergkulisse im Dunst außerhalb des Spielgebiets, 4,4 km Landebahn mit Markierungen,
   drei Großstädte im Stil von New York, Berlin und London mit Wahrzeichen, Flüssen und Verkehr,
   vier Vororte, 15 Dörfer, Höfe, Hügel und Berge (Aufprall zerstört den Jet), Wälder,
-  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, Wolkenbänke, Sonne, Nebel, Bloom.
+  Windräder, eine Burg, Fliegerhorst mit Hangars, Tower und Radar, räumliche Wolken, vier Wetterlagen, Dunst, Bloom.
 - **Jet** (`Assets/Editor/JetMeshFactory.cs`, `Assets/Prefabs/PlayerJet.prefab`):
   prozedurales Low-Poly-Jagdflugzeug mit Rumpf, Bubble-Canopy, gepfeilten Flügeln,
   Höhen- und Seitenleitwerken, seitlichen Lufteinläufen, Zwillingsdüsen und Kanonenrohren.
@@ -181,7 +202,7 @@ Assets/
   Art/Meshes/SM_PlayerJet.asset generiertes Jet-Mesh
   Editor/PrototypeSceneBuilder.cs  baut Materialien, Mesh, Prefabs und Szene
   Editor/JetMeshFactory.cs      Low-Poly-Jet- und Flammen-Geometrie
-  Editor/WorldMeshFactory.cs    Bergkulisse und Wolken
+  Editor/WorldMeshFactory.cs    Bergkulisse
   Editor/StructureMeshFactory.cs Fliegerhorst, Tore, Bausteine für Gebäude
   Editor/CityMeshFactory.cs     Straßenraster, Häuserblöcke je Stadtstil, Verkehr, Wälder
   Editor/Landscape.cs           Geländehöhen, Flussbetten, Waldverteilung
@@ -196,10 +217,10 @@ Assets/
   Scenes/FlightPrototype.unity  Spielbare Szene
   Scripts/
     Core/     HealthPool (Lebenspunkte)
-    Audio/    JetAudio (prozedurale Sounds)
-    Flight/   JetInputReader, JetFlightModel, JetRespawn, JetVisual, JetSpeedFx
-    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx
-    Cameras/  ChaseCamera
+    Audio/    Triebwerk, Luftstrom, Vorbeiflüge, Warnung, Kampfgeräusche, Echo, Begrenzer
+    Flight/   JetInputReader, JetFlightModel, FlightEnvelope, PathLoad, JetRespawn, JetVisual, JetSpeedFx, JetVapour, JetControlSurfaces
+    Combat/   JetGun, JetMissiles, MissileGuidance, Ballistics, FallingWrecks, JetHealth, PracticeTarget, DroneBrain, EnemyFire, CombatFx, Explosions/
+    Cameras/  ChaseCamera, BlastShake, BlastFeedback
     UI/       FlightHud
     World/    Verkehr, Wetter, Luftverkehr, PerformanceGuard
   Tests/EditMode/               automatische Tests (JetWars → Run Tests)
@@ -210,13 +231,16 @@ Assets/
 
 Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und live ändern):
 
+- **JetFlightModel → Envelope**: `Turn Realism` (0 = altes Gefühl, 1 = echt, Standard 0,35),
+  `Load Limit` (G-Grenze über dem Tempo), `Turn Drag`, `Brake Turn Drag`, `Path Response`
+  (kleiner = schwerer), `Stall Warning Speed`, `Stall Nose Rate`.
+- **JetVapour**: `Start G`, `Full G`, `Cone From/To Speed`. **JetControlSurfaces**: Ausschläge.
 - **JetFlightModel**: `Pitch Rate`, `Max Bank Angle`, `Max Roll Rate`, `Bank Roll Gain`,
   `Bank To Turn Rate`, `Rotation Response`, `Velocity Align Rate`, `Top Speed`,
   `Max Thrust Acceleration`, `Afterburner Acceleration`, `Gravity Influence`, `Stall Speed`,
   `Enable Roll Maneuver`, `Roll Maneuver Rate` (Grad/s, Standard 430),
   `Roll Maneuver Ease Angle` (Abbremsbereich vor Waagerecht, Standard 60°),
-  `Max Pull G` (zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8),
-  `Energy Bleed Per G` (Fahrtverlust pro G über 1 in m/s², Standard 1,4),
+  `Max Pull G` und `Energy Bleed Per G` (wirken nur noch bei `Turn Realism` nahe 0; zusätzliche G bei vollem Ziehen und Top-Speed, Standard 8; Fahrtverlust pro G über 1 in m/s², Standard 1,4),
   `Manual Roll Control` (Startmodus: aus = Bank-Assist, an = direkte Rollrate; umschaltbar mit `C`/`LB`),
   `Airbrake Deceleration` (zusätzliche Bremsverzögerung in m/s², Standard 45; bleibt
   bei Dauerhalten oberhalb der Stallgeschwindigkeit),
@@ -239,8 +263,17 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
   `Fov Per Speed`, `High G Fov Narrowing` (Tunnelblick-Anteil bei hoher G-Last, Standard 0 = aus),
   `Blackout Fov Narrowing` (zusätzliche Verengung bei G-Blackout, Standard 0 = aus),
   `Recoil Kick`, `Recoil Pitch`, `Recoil Recovery`, `Recoil Max` (Kamerarückstoß).
-- **JetAudio**: `Master Volume` sowie eigene Lautstärken für `Engine`, `Airbrake`,
-  `Gun`, `Impact` und `Explosion`, `One Shot Voices`.
+- **JetAudio**: `Master Volume`, `Gun Volume`, `Gun Tail Volume`, `Hit/Miss/Kill Volume`, `Missile Volume`
+- **EnvironmentEcho**: `City Volume`, `Hill Volume`. **MissileAudio**: `Volume`
+- **MasterOutput** (an der Kamera): `Drive` (dichter und lauter), `Ceiling` (höchster Pegel), `Dull Hearing` (0 = aus)
+- **Explosionen**: je Art ein Profil in `Assets/Settings/Explosions` (`Fireball Size`, `Smoke Size`,
+  `Smoke Life`, `Drops`, `Burn Seconds`, `Damage Radius`, `Small Fires`, `Shake` …). Ein Szenenbau überschreibt sie nicht;
+  **JetWars → Reset Explosion Profiles** stellt die Startwerte wieder her.
+- **ExplosionDirector**: `Explosion Scale` (alle Explosionen größer oder kleiner), `Max Fires`. **ExplosionAudio**: `Volume`, `Pressure` (Bass), `Shock` (Dämpfen der übrigen Töne), `Piece Volume` (aufschlagende Wrackteile).
+- **BlastFeedback** (an der Kamera): `Explosion Shake` (0 = aus), `Jet Jolt`, `Smoke Tremble`, `Gamepad Rumble`
+- **BlastFlash**: `Explosion Flash` (0 = aus), `Extra Exposure`, `Recover Seconds`
+- **JetEngineAudio**: `Engine Volume`, `Afterburner Volume`, `Ignite Volume`
+- **AirflowAudio**: `Rush Volume`, `Buffet Volume`, `Brake Volume`
 - **JetVisual**: `Cruise/Afterburner Flame Length`, `Cruise/Afterburner Emission`,
   `Cruise/Afterburner Light Intensity`, `Flicker Amount`, `Length Sharpness`.
 - **JetRespawn**: `Spawn Speed`, `Min/Max Altitude`, `World Half Extent`.
@@ -265,5 +298,12 @@ Alle Werte sind im Inspector einstellbar (Objekt im Play-Modus anklicken und liv
 16. Tiefe Sonne, Wolkenschatten, Verkehr, Boote, Hubschrauber, Dampf. – umgesetzt (v0.17)
 17. Lenkraketen, Wracks, beleuchtete Wolken, Sonnenblendung, FPS-Schutz. – umgesetzt (v0.18)
 18. Realistischere Kanone und Raketen, Tests, Dokumentation. – umgesetzt (v0.19)
+19. Grafik-Umbau Teil 1: Himmel, Wolken, Wetter, Wasser, Jet, Drohnen, Effekte (`docs/GRAFIK.md`). – umgesetzt
+20. Flugphysik: Kurvenrate nach Tempo, ehrliche G-Last, Strömungsabriss, Dampf. – umgesetzt (v0.22)
+21. Explosionen nach Arten, Brände, Raketenschweif, Ton in Schichten, Kamerastoß. – im Spiel noch zu prüfen (v0.23)
+22. Sound: neue Aufnahmen in Schichten, Echo der Umgebung, Druckwelle, Begrenzer. – im Spiel noch zu prüfen (v0.24, an große Explosionen angepasst in v0.26)
+23. Gewaltige Explosionen: räumliches Feuer, doppelte Größe, Druckwelle, Zerstörung, Blendung. – im Spiel noch zu prüfen (v0.25)
+24. Grafik-Stufe 1: weiße Flecken hinter den Düsen behoben, Heck geschlossen, helle Raketenenden, Hilfe verdeckt nichts mehr. – im Spiel noch zu prüfen (v0.27)
+25. Zerstörung, Stufe 1: Feuer mit Tiefe, Feuerschein, Schadenskarte, Wald, Boden und Häuser reagieren. – im Spiel noch zu prüfen (v0.28)
 
 Wie es weitergeht, steht in der [Roadmap](docs/ROADMAP.md).

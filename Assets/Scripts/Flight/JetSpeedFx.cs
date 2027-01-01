@@ -5,7 +5,9 @@ namespace JetWars.Flight
 {
     /// <summary>
     /// Cosmetic sense of speed: vapour trails from the wing tips in hard turns and faint streaks
-    /// of air rushing past the camera at high speed. No gameplay effect, no camera movement.
+    /// of air rushing past the camera at high speed, and contrails high up.
+    /// The vapour over the wings themselves is JetVapour.
+    /// No gameplay effect, no camera movement.
     /// </summary>
     public sealed class JetSpeedFx : MonoBehaviour
     {
@@ -18,6 +20,13 @@ namespace JetWars.Flight
         [SerializeField] private float vapourStartG = 3.2f;
         [SerializeField] private float vapourFullG = 6.5f;
         [SerializeField, Range(0f, 1f)] private float vapourAlpha = 0.6f;
+
+        [Header("Contrails")]
+        [SerializeField] private TrailRenderer[] contrails;
+        [Tooltip("Height at which contrails start to form (m).")]
+        [SerializeField] private float contrailStartHeight = 1900f;
+        [SerializeField] private float contrailFullHeight = 2500f;
+        [SerializeField, Range(0f, 1f)] private float contrailAlpha = 0.55f;
 
         [Header("Air streaks")]
         [Tooltip("Speed at which the first streaks appear (m/s).")]
@@ -87,10 +96,16 @@ namespace JetWars.Flight
             _vapour = 0f;
             _pendingStreaks = 0f;
             if (_streaks != null) _streaks.Clear();
-            if (wingTrails == null) return;
-            for (int i = 0; i < wingTrails.Length; i++)
+            ClearTrails(wingTrails);
+            ClearTrails(contrails);
+        }
+
+        private static void ClearTrails(TrailRenderer[] trails)
+        {
+            if (trails == null) return;
+            for (int i = 0; i < trails.Length; i++)
             {
-                if (wingTrails[i] != null) wingTrails[i].Clear();
+                if (trails[i] != null) trails[i].Clear();
             }
         }
 
@@ -99,20 +114,36 @@ namespace JetWars.Flight
             if (flight == null) return;
             UpdateVapour(Time.deltaTime);
             UpdateStreaks(Time.deltaTime);
+            UpdateContrails();
         }
 
         private void UpdateVapour(float dt)
         {
             float target = flight.enabled ? Mathf.InverseLerp(vapourStartG, vapourFullG, flight.GLoad) : 0f;
-            _vapour = Mathf.MoveTowards(_vapour, target, dt * 3f);
+            // Appears at once, but the drawn line lingers so the flown curve stays readable.
+            _vapour = Mathf.MoveTowards(_vapour, target, dt * (target > _vapour ? 3f : 0.45f));
             if (wingTrails == null) return;
 
             for (int i = 0; i < wingTrails.Length; i++)
             {
                 TrailRenderer trail = wingTrails[i];
                 if (trail == null) continue;
-                trail.emitting = _vapour > 0.02f;
+                trail.emitting = target > 0.02f;
                 trail.startColor = new Color(1f, 1f, 1f, vapourAlpha * _vapour);
+                trail.endColor = new Color(1f, 1f, 1f, 0f);
+            }
+        }
+
+        private void UpdateContrails()
+        {
+            if (contrails == null) return;
+            float strength = flight.enabled ? Mathf.InverseLerp(contrailStartHeight, contrailFullHeight, transform.position.y) : 0f;
+            for (int i = 0; i < contrails.Length; i++)
+            {
+                TrailRenderer trail = contrails[i];
+                if (trail == null) continue;
+                trail.emitting = strength > 0.02f;
+                trail.startColor = new Color(1f, 1f, 1f, contrailAlpha * strength);
                 trail.endColor = new Color(1f, 1f, 1f, 0f);
             }
         }

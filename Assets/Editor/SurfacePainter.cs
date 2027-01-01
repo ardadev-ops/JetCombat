@@ -235,7 +235,7 @@ namespace JetWars.EditorTools
         {
             // Two-tone grey camouflage with a crisp edge.
             float shape = Noise(x, y, size / 4, size, 301) * 0.65f + Noise(x, y, size / 8, size, 302) * 0.35f;
-            Color paint = Color.Lerp(new Color(0.235f, 0.262f, 0.290f), new Color(0.360f, 0.385f, 0.405f), Mathf.Clamp01((shape - 0.49f) * 45f));
+            Color paint = Color.Lerp(new Color(0.345f, 0.372f, 0.400f), new Color(0.445f, 0.470f, 0.492f), Mathf.Clamp01((shape - 0.49f) * 45f));
             float streak = Noise(x, y, 8, size, 303) * 0.35f + Noise(x, y / 8, 16, size, 304) * 0.65f;
             float tone = 0.90f + streak * 0.16f + (Hash(x, y, 305) - 0.5f) * 0.03f;
 
@@ -275,6 +275,57 @@ namespace JetWars.EditorTools
         }
 
         // ------------------------------------------------------------------ water, meadow
+
+        private static readonly string[] Glyphs =
+        {
+            // 5 x 7 dots per sign, top row first: "J", "W", "-", "0", "7".
+            "00111 00010 00010 00010 00010 10010 01100",
+            "10001 10001 10001 10101 10101 11011 10001",
+            "00000 00000 00000 11111 00000 00000 00000",
+            "01110 10001 10011 10101 11001 10001 01110",
+            "11111 00001 00010 00100 01000 01000 01000",
+        };
+
+        /// <summary>
+        /// Markings of the jet: emblem in the upper left quarter, code number right above the
+        /// coloured fin stripes in the upper right one. Alpha 0 where the skin shows.
+        /// </summary>
+        public static Color JetMarkings(int x, int y, int size)
+        {
+            float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+            Color dark = new Color(0.13f, 0.145f, 0.16f, 0.92f), clear = new Color(0.13f, 0.145f, 0.16f, 0f);
+            float worn = Noise(x, y, 6, size, 321) * 0.5f + Hash(x, y, 322) * 0.5f > 0.9f ? 0.4f : 1f;
+            if (v < 0.5f) return clear;
+            if (u < 0.5f)
+            {
+                // Ring with a stylised arrowhead.
+                float px = (u - 0.25f) * 4.6f, py = (v - 0.75f) * 4.6f, d = Mathf.Sqrt(px * px + py * py);
+                bool ring = d < 1f && d > 0.84f;
+                float wing = 0.62f - Mathf.Abs(px) * 1.75f, notch = -0.12f - Mathf.Abs(px) * 0.75f;
+                bool arrow = py < wing && py > notch - 0.28f && !(py < notch && Mathf.Abs(px) < 0.12f) && d < 0.78f;
+                return Fade(dark, ring || arrow ? worn : 0f);
+            }
+            if (v < 0.75f)
+            {
+                float band = (v - 0.5f) * 4f;
+                Color orange = new Color(0.70f, 0.24f, 0.07f, 0.95f);
+                if (band > 0.12f && band < 0.62f) return Fade(orange, worn);
+                return Fade(dark, band > 0.72f && band < 0.90f ? worn : 0f);
+            }
+
+            int[] text = { 0, 1, 2, 3, 4 };
+            float across = (u - 0.52f) / 0.46f * text.Length, down = (0.96f - v) / 0.17f * 7f;
+            int sign = (int)Mathf.Floor(across);
+            if (sign < 0 || sign >= text.Length || down < 0f || down >= 7f) return clear;
+            int column = (int)((across - sign) * 6f);
+            bool ink = column < 5 && Glyphs[text[sign]][(int)down * 6 + column] == '1';
+            return Fade(dark, ink ? worn : 0f);
+        }
+
+        private static Color Fade(Color c, float alpha)
+        {
+            return new Color(c.r, c.g, c.b, c.a * alpha);
+        }
 
         public static Texel Water(int x, int y, int size)
         {

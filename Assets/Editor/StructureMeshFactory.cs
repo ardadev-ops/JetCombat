@@ -363,7 +363,11 @@ namespace JetWars.EditorTools
                 }
             }
 
-            /// <summary>Tree made of two crossed pictures and one seen from above: 12 vertices.</summary>
+            /// <summary>
+            /// Tree made of two crossed pictures and one seen from above: 12 vertices. The length of
+            /// their normals is the height of the tree: Foliage.hlsl finds the foot again with it and
+            /// can tip the whole tree over. Changes to the proportions here must be made there too.
+            /// </summary>
             public void Tree(Vector3 foot, float height, bool conifer)
             {
                 float angle = Mathf.Repeat((_origin.x + foot.x) * 0.37f + (_origin.z + foot.z) * 0.73f, 1f) * Mathf.PI;
@@ -371,14 +375,14 @@ namespace JetWars.EditorTools
                 float half = height * (conifer ? 0.55f : 0.52f);
                 Vector3 up = Vector3.up * height, base0 = foot + Vector3.down * 0.15f;
                 float u = conifer ? 0.5f : 0f;
-                Picture(base0 - d * half, base0 - d * half + up, base0 + d * half + up, base0 + d * half, u, 0f, foot);
-                Picture(base0 - n * half, base0 - n * half + up, base0 + n * half + up, base0 + n * half, u, 0f, foot);
+                Picture(base0 - d * half, base0 - d * half + up, base0 + d * half + up, base0 + d * half, u, 0f, foot, height);
+                Picture(base0 - n * half, base0 - n * half + up, base0 + n * half + up, base0 + n * half, u, 0f, foot, height);
                 float r = height * (conifer ? 0.36f : 0.50f);
                 Vector3 crown = foot + Vector3.up * (height * (conifer ? 0.28f : 0.62f));
-                Picture(crown - (d + n) * r, crown + (n - d) * r, crown + (d + n) * r, crown + (d - n) * r, u, 0.5f, foot);
+                Picture(crown - (d + n) * r, crown + (n - d) * r, crown + (d + n) * r, crown + (d - n) * r, u, 0.5f, foot, height);
             }
 
-            private void Picture(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u, float v, Vector3 foot)
+            private void Picture(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float u, float v, Vector3 foot, float height)
             {
                 const float inset = 0.004f;
                 int i = _vertices.Count;
@@ -392,7 +396,7 @@ namespace JetWars.EditorTools
                 {
                     Vector3 corner = k == i ? a : k == i + 1 ? b : k == i + 2 ? c : d;
                     Vector3 outward = Turn(new Vector3(corner.x - foot.x, 0f, corner.z - foot.z), _quarterTurns).normalized;
-                    _fixedNormals.Add(new KeyValuePair<int, Vector3>(k, (outward * 0.45f + Vector3.up).normalized));
+                    _fixedNormals.Add(new KeyValuePair<int, Vector3>(k, (outward * 0.45f + Vector3.up).normalized * height));
                 }
             }
 

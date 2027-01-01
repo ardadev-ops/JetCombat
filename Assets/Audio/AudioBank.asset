@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f183922edcd51f8a08ad3e782c172f7c, type: 3}
+  m_Name: AudioBank
+  m_EditorClassIdentifier: JetWars::JetWars.Audio.AudioBank
+  engineIdle: {fileID: 8300000, guid: 66b5b61679c3aafa8953fe4900993012, type: 3}
+  engineMid: {fileID: 8300000, guid: d26488a1f6f8834e58724990e6472643, type: 3}
+  engineHigh: {fileID: 8300000, guid: a521ee388b4aa2b9892a86e72a7f4e29, type: 3}
+  afterburner: {fileID: 8300000, guid: 3fee69ef6a1834355954a2a0d9e4b444, type: 3}
+  burnerIgnite: {fileID: 8300000, guid: ad3d53a4a0540264fa76ba1b91134ffa, type: 3}
+  airflow: {fileID: 8300000, guid: 191d3ed0a3f22e24e9cccba12765d940, type: 3}
+  cannonStarts:
+  - {fileID: 8300000, guid: 7a8a761185c9aa504ad307979ee74319, type: 3}
+  - {fileID: 8300000, guid: 8feda3dbb5dd32ce6a046441137b7b62, type: 3}
+  - {fileID: 8300000, guid: 100611d4df5aa2fbe8789499925acd20, type: 3}
+  - {fileID: 8300000, guid: b1cdb04ca2c84ee2f8f004bf3a8025c1, type: 3}
+  cannonLoop: {fileID: 8300000, guid: e3c8bbb465897ff08941f85e9cd8dfbe, type: 3}
+  cannonTails:
+  - {fileID: 8300000, guid: 634e326840dacac89a3ff6777baf4fbf, type: 3}
+  - {fileID: 8300000, guid: ba3bf626f66f24b859caab387dfd7cfd, type: 3}
+  - {fileID: 8300000, guid: f6dda20cb8ab74c529d69ca0bb2311be, type: 3}
+  - {fileID: 8300000, guid: 31b464d72d534bc1ba8665d501d00bf3, type: 3}
+  hits:
+  - {fileID: 8300000, guid: ec25882019d28cc959b5f75f4c1bf4fc, type: 3}
+  - {fileID: 8300000, guid: 1c4911f871488625cbcd6cd519785bfe, type: 3}
+  - {fileID: 8300000, guid: a31b10ce198df5afa9ed111962a4bd2d, type: 3}
+  - {fileID: 8300000, guid: 629b2b331947d2730a997d826ac65502, type: 3}
+  misses:
+  - {fileID: 8300000, guid: 182c0f707c565623b839d57f52a87a26, type: 3}
+  - {fileID: 8300000, guid: a38a2c3e8d2a09afa83be41e4ebf6efb, type: 3}
+  - {fileID: 8300000, guid: a57139942dafa6636bbca22accd3b9a2, type: 3}
+  - {fileID: 8300000, guid: 206d36bf6df1eba9c800d3e6a152bbd9, type: 3}
+  kill: {fileID: 8300000, guid: 30a98868fbffd5add8561de4da00a65c, type: 3}
+  missileRelease: {fileID: 8300000, guid: fe3380a6d08b2bdee95c89037a65f689, type: 3}
+  missileIgnitions:
+  - {fileID: 8300000, guid: e0d0e41cde16ddde9b7c05d848d06521, type: 3}
+  - {fileID: 8300000, guid: db451c3a12b9515a5bbe57ea299edec0, type: 3}
+  - {fileID: 8300000, guid: e003025a81b75eca2b70ecda06acc0ec, type: 3}
+  missileBurn: {fileID: 8300000, guid: 9632d887103c7a219be9e14951ae9c0d, type: 3}
+  enemyShot: {fileID: 8300000, guid: d045f258fa9d31006ab8585404ef8fdf, type: 3}
+  bulletPasses:
+  - {fileID: 8300000, guid: 196031384b525431496ff005828cbb33, type: 3}
+  - {fileID: 8300000, guid: 0476788216f85d219b2634d31b71450d, type: 3}
+  - {fileID: 8300000, guid: c97daf3c506eaed7ba51a9b56f8630b2, type: 3}
+  - {fileID: 8300000, guid: d3c105e3c3f00a41e877c1f9388f86fa, type: 3}
+  droneEngine: {fileID: 8300000, guid: 79623e4d5e25b4247ba02f57d8254fe4, type: 3}
+  blastsNear:
+  - {fileID: 8300000, guid: 2280666d796d3d6d2a51fe8964ee136c, type: 3}
+  - {fileID: 8300000, guid: ab9c0f02d54cfd861ae8d7886720771c, type: 3}
+  - {fileID: 8300000, guid: bfebc6767636701f0a1f9659945347ce, type: 3}
+  - {fileID: 8300000, guid: a55ddeeebbf8b342daa910ef9162293b, type: 3}
+  blastsMid:
+  - {fileID: 8300000, guid: 17ca03904e4603f14967f1e04a9c14ba, type: 3}
+  - {fileID: 8300000, guid: 99bae972accf51bbaa29f4e4eee76ebe, type: 3}
+  - {fileID: 8300000, guid: 862c6f9303a911d2ab18fff152d9637c, type: 3}
+  - {fileID: 8300000, guid: 922ec5848013d39e48b882a0190e4897, type: 3}
+  blastsFar:
+  - {fileID: 8300000, guid: 11391b9b9bf1522eeb10bea09f99e112, type: 3}
+  - {fileID: 8300000, guid: 0dfa2041e32a01ed3b8a2ac8f4936a95, type: 3}
+  - {fileID: 8300000, guid: 4816bd853f931830088e9fa9196ddf2f, type: 3}
+  - {fileID: 8300000, guid: b0e59a17c6fbdeb79b7e70e2635f2523, type: 3}
+  blastSub: {fileID: 8300000, guid: 432755332b56bebc0985fc93e131f4b1, type: 3}
+  debris:
+  - {fileID: 8300000, guid: 627c1e07d46764dcebe49b324df1edc9, type: 3}
+  - {fileID: 8300000, guid: e932872e285d27c1c80a355fd412f199, type: 3}
+  - {fileID: 8300000, guid: 325885abf298c0032a81338506f46483, type: 3}
+  - {fileID: 8300000, guid: 6d4a94641c8185210a2e862d28a8f58d, type: 3}
+  echoCity:
+  - {fileID: 8300000, guid: b4aeb33ddfe77710193ed949a5062b0b, type: 3}
+  - {fileID: 8300000, guid: 5bda7dcb44cade603a4451d7b6b468e5, type: 3}
+  - {fileID: 8300000, guid: b0ffd3f5427f9d430899a33efdb4b8f8, type: 3}
+  - {fileID: 8300000, guid: 2883eff3e888564cb9df6a3f34586a62, type: 3}
+  echoHills:
+  - {fileID: 8300000, guid: d339258e1475b900cae3314c0773d86d, type: 3}
+  - {fileID: 8300000, guid: 7ed9a3aaeb6f1c074944e7d2cb0c7f29, type: 3}
+  - {fileID: 8300000, guid: 0a2ac5ce39dc753998360dc4fc8be006, type: 3}
+  - {fileID: 8300000, guid: ccf5e49632c38544a81d95b8e28c48e9, type: 3}

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using JetWars.Audio;
 using JetWars.Core;
 using UnityEngine;
 
@@ -13,6 +12,7 @@ namespace JetWars.Combat
     public sealed class PracticeTarget : MonoBehaviour
     {
         [SerializeField] private Transform visual;
+        [SerializeField] private ExplosionDirector explosions;
         [SerializeField] private float maxHealth = 100f;
         [Tooltip("Seconds until a destroyed drone respawns.")]
         [SerializeField] private float respawnDelay = 4f;
@@ -119,12 +119,11 @@ namespace JetWars.Combat
             _flash = 0f;
             ApplyFlash();
             if (FallingWrecks.Instance != null) FallingWrecks.Instance.Spawn(Visual, Velocity);
+            if (explosions != null) explosions.ExplodeInAir(ExplosionKind.DroneKill, transform.position, Velocity);
             Velocity = Vector3.zero;
             _respawnAt = Time.time + Mathf.Max(0.1f, respawnDelay);
             SetVisible(false);
             SetColliders(false);
-            if (CombatFx.Instance != null) CombatFx.Instance.PlayExplosion(transform.position, 1f);
-            if (JetAudio.Instance != null) JetAudio.Instance.PlayExplosion(transform.position);
         }
 
         private void Respawn()
