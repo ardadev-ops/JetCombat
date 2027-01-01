@@ -904,6 +904,20 @@ namespace JetWars.EditorTools
 
             if (profile.TryGet(out Vignette vignette))
             {
+            if (!profile.TryGet(out MotionBlur blur))
+            {
+                blur = profile.Add<MotionBlur>();
+                blur.name = nameof(MotionBlur);
+                AssetDatabase.AddObjectToAsset(blur, profile);
+            }
+            // With the motion of objects: otherwise the jet, which flies along with the camera, would smear.
+            blur.active = true;
+            blur.mode.Override(MotionBlurMode.CameraAndObjects);
+            blur.quality.Override(MotionBlurQuality.Medium);
+            blur.intensity.Override(0.22f);
+            blur.clamp.Override(0.03f);
+            EditorUtility.SetDirty(blur);
+
                 vignette.intensity.Override(0.1f);
                 EditorUtility.SetDirty(vignette);
             }
@@ -2040,6 +2054,10 @@ namespace JetWars.EditorTools
             SetObjectReference(hud, "health", jet.GetComponent<JetHealth>());
         }
 
+
+            GraphicsOptions options = new GameObject("GraphicsOptions").AddComponent<GraphicsOptions>();
+            SetObjectReference(options, "volume", Object.FindAnyObjectByType<Volume>());
+            SetObjectReference(options, "input", jet.GetComponent<JetInputReader>());
         // ------------------------------------------------------------------ combat range
 
         private static void BuildCombatFx(Palette palette)
