@@ -16,6 +16,7 @@ namespace JetWars.Combat
         public const string Prefab = "GameExplosion";
         /// <summary>Diameters in metres that the two fireballs reach at size 1.</summary>
         private const float GroundWidth = 95f, AirWidth = 65f;
+        private const float Largest = 320f;
         private const float MostCoarse = 2f;
         private static readonly int CoarseId = Shader.PropertyToID("_JwVolumeCoarse");
 
@@ -74,6 +75,27 @@ namespace JetWars.Combat
             _blast.Settle(_craters);
         }
 
+        /// <summary>
+        /// Only the kinds and sizes the simulations were made for. Any other weapon, however large, keeps its own look.
+        /// </summary>
+        private static bool Knows(ExplosionProfile p)
+        {
+            switch (p.kind)
+            {
+                case ExplosionKind.MissileAir:
+                case ExplosionKind.DroneKill:
+                case ExplosionKind.Secondary:
+                case ExplosionKind.Ground:
+                case ExplosionKind.Building:
+                case ExplosionKind.WreckCrash:
+                case ExplosionKind.PlayerJet:
+                case ExplosionKind.Water:
+                    return p.fireballSize > 1f && p.fireballSize <= Largest;
+                default:
+                    return false;
+            }
+        }
+
         private ExplosionProfile Paint(ExplosionProfile p, Vector3 position, Vector3 normal, Vector3 velocity, BlastLights lights, Craters craters)
         {
             if (_craters == null && craters != null)
@@ -81,6 +103,7 @@ namespace JetWars.Combat
                 _craters = craters;
                 _craters.Opened += OnCrater;
             }
+            if (!Knows(p)) return null;
             bool crowded = _blast.Young >= fullQuality;
             bool surface = normal != Vector3.zero, water = p.kind == ExplosionKind.Water;
             BlastOrder order = new BlastOrder { Position = position, Foot = position, Velocity = velocity, Embers = crowded ? 0.4f : 1f };

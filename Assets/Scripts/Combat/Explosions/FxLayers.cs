@@ -183,6 +183,7 @@ namespace JetWars.Combat
 
         public void Emit(FxLayer layer, Vector3 position, Vector3 velocity, float size, float lifetime, Color color)
         {
+            if (!BlastPainter.Allows(position, velocity, size, lifetime)) return;
             ParticleSystem.EmitParams particle = new ParticleSystem.EmitParams
             {
                 position = position,

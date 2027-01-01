@@ -19,7 +19,9 @@ Zurück zu den alten Explosionen: **JetWars → Remove New Explosions**. Danach 
 
 Blitz, Licht, Druckwelle, Trümmer, Krater, Ton und Wackeln macht weiter das Spiel. Kleine Feuer abgestürzter Teile und die Rauchspuren sind noch die alten.
 
-Geändert werden drei neue Zeilen und eine angepasste Zeile in `ExplosionDirector.cs`. Eigene Änderungen in dieser Datei bleiben erhalten. Sieht die Datei anders aus als erwartet, ändert das Menü nichts und sagt es.
+Eigene Waffen wie die Atombombe und Feuerbälle über 320 m behalten ihr Aussehen.
+
+Geändert werden drei neue Zeilen und eine angepasste Zeile in `ExplosionDirector.cs`, dazu je eine Schutzzeile in `FxLayers.cs` und `SmokeTowers.cs`. Eigene Änderungen in diesen Dateien bleiben erhalten. Sieht eine Datei anders aus als erwartet, lässt das Menü sie in Ruhe und sagt es.
 
 ## Wenn es ruckelt
 Die Bremse arbeitet von selbst: Dauert ein Bild länger als 11 ms und mehr als 1,5-mal so lang wie ohne Explosion, wird der Rauch gröber gerechnet. Einstellen: `Assets/ExplosionTest/Resources/GameExplosion`, Bauteil **Game Explosions**.
@@ -27,6 +29,7 @@ Die Bremse arbeitet von selbst: Dauert ein Bild länger als 11 ms und mehr als 1
 ## Meldungen in der Console
 - `[JetWars] Explosion: … FPS im Schnitt`: was die ersten vier Sekunden einer Explosion kosten.
 - `[JetWars] SCHULDIG an den roten IsFinite-Meldungen`: nennt das Objekt, das an einem ungültigen Ort liegt. Partikel werden dabei gleich entfernt.
+- `[JetWars] … mit ungültigen Zahlen verhindert`: Der Schutz hat gegriffen. Hinter „Aufruf“ steht, welcher Code es war.
 
 ## Testszene
 Menü **JetWars → Explosion Test Scene**, Play startet von selbst.

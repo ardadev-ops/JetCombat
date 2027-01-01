@@ -30,6 +30,7 @@ namespace JetWars.Combat
 
         public void Raise(Vector3 foot, float height, float life, Color color)
         {
+            if (!BlastPainter.AllowsTower(foot, height)) return;
             _towers[_next] = new Tower { Foot = foot, Height = height, Life = life, Color = color };
             _next = (_next + 1) % Count;
         }

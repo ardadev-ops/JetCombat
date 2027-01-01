@@ -34,10 +34,15 @@ namespace JetWars.Rendering
         private Camera _mirror;
         private RenderTexture _image;
         private float _wanted = 1f;
+        private int _drawnFrame = -1;
+        private Camera _drawnFor;
 
         /// <summary>The player's choice (F6) and the frame budget; both must agree.</summary>
         public static bool Allowed { get; set; } = true;
         public static bool GovernorAllows { get; set; } = true;
+        /// <summary>The mirror draws the whole world again, so in Play mode one picture serves this many frames. The world
+        /// stands still and the shader looks it up with the matrix it was taken with, so it stays in place.</summary>
+        public static int FramesPerPicture { get; set; } = 2;
 
         /// <summary>True for the camera below the water, which needs haze but no clouds.</summary>
         public static Camera Current { get; private set; }
@@ -47,6 +52,7 @@ namespace JetWars.Rendering
         {
             Allowed = true;
             GovernorAllows = true;
+            FramesPerPicture = 2;
             Current = null;
         }
 
@@ -85,7 +91,15 @@ namespace JetWars.Rendering
             float strength = wanted * MirrorRules.Strength(height, MirrorRules.NearestInView(_view, water, eye.position));
             if (strength <= 0f) return;
 
-            Prepare(source);
+            bool sized = Prepare(source);
+            // The last picture is still young enough: show it again from where it was taken.
+            int age = Time.frameCount - _drawnFrame;
+            if (Application.isPlaying && sized && _drawnFor == source && age >= 0 && age < FramesPerPicture)
+            {
+                Publish(strength);
+                return;
+            }
+            Place(source);
             float bias = QualitySettings.lodBias;
             try
             {
@@ -100,12 +114,20 @@ namespace JetWars.Rendering
                 Current = null;
             }
             _image.GenerateMips();
+            _drawnFrame = Time.frameCount;
+            _drawnFor = source;
+            Publish(strength);
+        }
+
+        private void Publish(float strength)
+        {
             Shader.SetGlobalTexture(TextureId, _image);
             Shader.SetGlobalMatrix(MatrixId, _mirror.projectionMatrix * _mirror.worldToCameraMatrix);
             Shader.SetGlobalVector(InfoId, new Vector4(strength, waterHeight, _image.height, 0f));
         }
 
-        private void Prepare(Camera source)
+        /// <summary>Camera and picture. False if the picture is new and still empty.</summary>
+        private bool Prepare(Camera source)
         {
             if (_mirror == null)
             {
@@ -119,6 +141,21 @@ namespace JetWars.Rendering
                 data.requiresDepthOption = CameraOverrideOption.On; // for the haze
                 data.SetRenderer(rendererIndex);
             }
+            int width = Mathf.Max(16, Mathf.RoundToInt(source.pixelWidth * resolution)), high = Mathf.Max(16, Mathf.RoundToInt(source.pixelHeight * resolution));
+            if (_image != null && _image.width == width && _image.height == high) return true;
+            Release();
+            _image = new RenderTexture(width, high, 32, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
+            {
+                name = "WaterMirror", hideFlags = HideFlags.HideAndDontSave, useMipMap = true, autoGenerateMips = false,
+                filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp,
+            };
+            _image.Create();
+            _request.destination = _image;
+            return false;
+        }
+
+        private void Place(Camera source)
+        {
             MirrorRules.Place(source.transform.position, source.transform.rotation, waterHeight, out Vector3 position, out Quaternion rotation);
             _mirror.transform.SetPositionAndRotation(position, rotation);
             _mirror.nearClipPlane = source.nearClipPlane;
@@ -134,17 +171,6 @@ namespace JetWars.Rendering
             _mirror.allowMSAA = false;
             // For this kind of camera URP leaves out render scale and temporal upscaling.
             _mirror.cameraType = CameraType.Reflection;
-
-            int width = Mathf.Max(16, Mathf.RoundToInt(source.pixelWidth * resolution)), high = Mathf.Max(16, Mathf.RoundToInt(source.pixelHeight * resolution));
-            if (_image != null && _image.width == width && _image.height == high) return;
-            Release();
-            _image = new RenderTexture(width, high, 32, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear)
-            {
-                name = "WaterMirror", hideFlags = HideFlags.HideAndDontSave, useMipMap = true, autoGenerateMips = false,
-                filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp,
-            };
-            _image.Create();
-            _request.destination = _image;
         }
 
         private void Release()

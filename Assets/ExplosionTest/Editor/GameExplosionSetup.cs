@@ -16,12 +16,51 @@ namespace JetWars.EditorTools
         private const string Title = "JetWars", Folder = ExplosionTestScene.Root + "Resources", FlightScene = "Assets/Scenes/FlightPrototype.unity";
         private const string Director = "Assets/Scripts/Combat/Explosions/ExplosionDirector.cs";
 
+        private const string Layers = "Assets/Scripts/Combat/Explosions/FxLayers.cs", Towers = "Assets/Scripts/Combat/Explosions/SmokeTowers.cs";
+
         private const string Ask = "{0}// Simulated fire and smoke, if installed. What is left over comes from the particles.{1}"
             + "{0}ExplosionProfile rest = BlastPainter.Paint?.Invoke(p, position, normal, velocity, _lights, _devastation.Craters);{1}"
             + "{0}if (rest != null) p = rest;{1}";
         private static readonly Regex Start = new Regex(@"^([ \t]*)ExplosionProfile p = _byKind\[\(int\)kind\];[ \t]*(\r?\n)", RegexOptions.Multiline);
         private static readonly Regex Fire = new Regex(@"^([ \t]*)(_fx\.Fireballs\(p,)", RegexOptions.Multiline);
         private static readonly Regex Asked = new Regex(@"^[ \t]*// Simulated fire and smoke, if installed\.[^\n]*\n[^\n]*BlastPainter\.Paint[^\n]*\n[^\n]*if \(rest != null\) p = rest;[^\n]*\n", RegexOptions.Multiline);
+
+        /// <summary>One line at the start of a method that refuses impossible numbers.</summary>
+        private static readonly Guard[] Guards =
+        {
+            new Guard(Layers, @"^([ \t]*)public void Emit\(FxLayer layer, Vector3 position, Vector3 velocity, float size, float lifetime, Color color\)[ \t]*(\r?\n)[ \t]*\{[ \t]*\r?\n",
+                "if (!BlastPainter.Allows(position, velocity, size, lifetime)) return;"),
+            new Guard(Towers, @"^([ \t]*)public void Raise\(Vector3 foot, float height, float life, Color color\)[ \t]*(\r?\n)[ \t]*\{[ \t]*\r?\n",
+                "if (!BlastPainter.AllowsTower(foot, height)) return;"),
+        };
+
+        internal sealed class Guard
+        {
+            public readonly string File;
+            private readonly Regex _start, _line;
+            private readonly string _text;
+
+            public Guard(string file, string start, string text)
+            {
+                File = file;
+                _start = new Regex(start, RegexOptions.Multiline);
+                _text = text;
+                _line = new Regex(@"^[ \t]*" + Regex.Escape(text) + @"[ \t]*\r?\n", RegexOptions.Multiline);
+            }
+
+            /// <summary>The code with the line. Null if the method is not there exactly once.</summary>
+            public string Add(string code)
+            {
+                if (_line.IsMatch(code)) return code;
+                if (_start.Matches(code).Count != 1) return null;
+                return _start.Replace(code, m => m.Value + m.Groups[1].Value + "    " + _text + m.Groups[2].Value);
+            }
+
+            public string Remove(string code)
+            {
+                return _line.Replace(code, "");
+            }
+        }
 
         [MenuItem("JetWars/Install New Explosions")]
         private static void Install()
@@ -55,7 +94,8 @@ namespace JetWars.EditorTools
 
             OpenFlightScene();
             if (changed != text) File.WriteAllText(Director, changed);
-            Tell("Die neuen Explosionen sind im Spiel.\nWarte, bis Unity fertig geladen hat, dann drück Play.");
+            string missing = Protect();
+            Tell("Die neuen Explosionen sind im Spiel." + missing + "\nWarte, bis Unity fertig geladen hat, dann drück Play.");
             AssetDatabase.Refresh();
         }
 
@@ -66,8 +106,27 @@ namespace JetWars.EditorTools
             string text = File.ReadAllText(Director), changed = Remove(text);
             AssetDatabase.DeleteAsset(Folder + "/" + GameExplosions.Prefab + ".prefab");
             if (changed != text) File.WriteAllText(Director, changed);
+            foreach (Guard guard in Guards)
+            {
+                if (!File.Exists(guard.File)) continue;
+                string code = File.ReadAllText(guard.File), without = guard.Remove(code);
+                if (without != code) File.WriteAllText(guard.File, without);
+            }
             Tell("Die alten Explosionen sind wieder da.");
             AssetDatabase.Refresh();
+        }
+
+        /// <summary>Adds the guards. Returns a sentence about files that look different and were left alone.</summary>
+        private static string Protect()
+        {
+            string missing = "";
+            foreach (Guard guard in Guards)
+            {
+                string code = File.Exists(guard.File) ? File.ReadAllText(guard.File) : "", with = guard.Add(code);
+                if (with == null) missing += "\n" + guard.File;
+                else if (with != code) File.WriteAllText(guard.File, with);
+            }
+            return missing == "" ? "" : "\nDer Schutz vor roten Fehlern fehlt noch. Bitte schick Claude diese Dateien:" + missing + "\n";
         }
 
         private static bool Ready()
