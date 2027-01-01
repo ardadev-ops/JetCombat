@@ -866,15 +866,18 @@ namespace JetWars.EditorTools
                 grading.name = nameof(ColorAdjustments);
                 AssetDatabase.AddObjectToAsset(grading, profile);
             }
-            // The film curve already adds contrast and richer colours.
-            grading.postExposure.Override(0.35f);
-            grading.contrast.Override(6f);
-            grading.saturation.Override(-4f);
+            // AgX is neutral by itself, so a little contrast and colour comes back here.
+            grading.postExposure.Override(0.3f);
+            grading.contrast.Override(10f);
+            grading.saturation.Override(8f);
             EditorUtility.SetDirty(grading);
 
             if (profile.TryGet(out Tonemapping tonemapping))
             {
-                tonemapping.mode.Override(TonemappingMode.ACES);
+                // Bright colours fade to white as on film instead of turning neon.
+                tonemapping.mode.Override(TonemappingMode.AgX);
+                tonemapping.agxContrast.Override(1.5f);
+                tonemapping.agxMidGrey.Override(0.18f);
                 EditorUtility.SetDirty(tonemapping);
             }
             if (profile.TryGet(out Bloom bloom))
