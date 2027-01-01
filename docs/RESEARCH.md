@@ -425,3 +425,34 @@ Nachgestellt auf der Grafikkarte mit demselben Netz und derselben Formel, 4x MSA
 | `Stop NaNs` | fängt alles ab | kostet Leistung, versteckt Fehler, schwarzer Pixel bleibt |
 
 Zusätzlich begrenzt: `HeatHaze.shader` an derselben Stelle und der Himmel genau gegenüber der Sonne.
+
+# Zerstörung, Stufe 1: Die Welt reagiert (1. Januar 2027)
+
+## Wirklich gelesen
+- **Mit Code:** [GPU Gems 3, Kapitel 16 (Crysis-Vegetation)](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis): Pflanzen biegen sich im Vertex-Shader um ihren Fuß. Explosionen sind dort örtliche Windquellen.
+- **Mit Code:** [clicktorelease: Vertex displacement with a noise function](https://www.clicktorelease.com/blog/vertex-displacement-noise-3d-webgl-glsl-three-js/): Dasselbe Rauschen bestimmt Form und Farbe des Feuerballs, ein Verlauf von dunkel nach hell macht daraus Feuer.
+- [Simon Trümpler: The Mushroom Case](https://simonschreibt.de/gat/fallout-4-the-mushroom-case): Fallout 4 färbt graue Rauchbilder über einen Farbverlauf, der vom Alter abhängt.
+- [unity-mesh-fracture](https://github.com/sinanata/unity-mesh-fracture) (MIT, Unity 6, URP): Bruchstücke vorab berechnen, jedes ist ein eigenes Objekt.
+- [OpenFracture](https://github.com/dgreenheck/OpenFracture) (MIT): braucht geschlossene Meshes mit einem Material.
+- [SideFX: Realtime Destruction Techniques](https://www.sidefx.com/tutorials/realtime-destruction-techniques/) (nur die Übersichtsseite): grob simulieren, fein darstellen, Trümmer als Vertex-Animation abspielen.
+- [Game Developer: Creating fully destructible cities](https://gamedeveloper.com/design/creating-fully-destructible-cities-while-maintaining-60fps): Blöcke von 5 m mit Gelenken. Feinere Blöcke kosten in der dritten Potenz.
+- [80.lv: BeastLink](https://80.lv/articles/beastlink-devs-detail-the-tech-behind-its-massive-kaiju-destruction-with-millions-of-dynamic-pieces): Millionen Teile über die Grafikkarte, mit eigener Engine-Anpassung.
+- [Unity: Forward+](https://docs.unity.com/en-us/engine/6000.0/manual/render-pipelines/universal-render-pipeline/introduction/urp-concepts/rendering-paths/forward-rendering-paths): keine Grenze pro Objekt, Licht wird je Bildkachel zugeteilt.
+- [Beck et al. 2003: Sprengung eines Hauses mit 22 Stockwerken](https://metabunk.org/attachments/the-impact-of-a-building-implosion-on-airborne-particulate-matter-in-an-urban-community-pdf.18280): Die Staubwolke zog mit etwa 2,5 m/s, also so schnell wie der Wind.
+- [DNA EM-1, Kapitel 15: Blast and fire damage to forests](https://archive.org/download/DnaEm1CapabilitiesOfNuclearWeapons/ADA955399%20Capabilities%20of%20nuclear%20weapons%20DNA-EM-1%20revised%201978%20Blast%20and%20fire%20damage%20to%20forests.pdf): Schadensstufen von abgebrochenen Kronen bis zu 90 % entwurzelten Bäumen.
+- [Office of Technology Assessment: Blast](https://atomicarchive.com/resources/documents/effects/ota/chapter-2-2-2.html): Der Wind hinter der Druckwelle zerstört die Bäume, nicht der Druck selbst.
+
+**Nicht lesbar (Abruf gesperrt):** [GameDev.net: Buildings destruction for RTS games](https://gamedev.net/tutorials/programming/graphics/buildings-destruction-for-rts-games-r6036), HowStuffWorks zu Sprengungen, ModDB zu volumetrischen Explosionen.
+**Nur Suchtreffer:** Radio Viscera (Schadenstextur pro Wand), Alex Dunn „Realistic Volumetric Explosions“, GDC-Vortrag zur Vegetation von Horizon.
+
+## Antworten und Wahl
+| Frage | Möglichkeiten | Wahl und Grund |
+|---|---|---|
+| 1. Häuser zerbrechen | Bruchstücke als Objekte (flexibel, teuer), Physikblöcke (echt, sehr teuer), Ausschneiden im Shader (billig, grob) | Für Stufe 2: Shader plus wenige Bruchstücke aus einem Pool. Beide Unity-Werkzeuge erwarten einzelne, geschlossene Häuser, unsere stecken zu hunderten in einem Mesh. |
+| 2. Echter Einsturz | Reihenfolge, Staub | Nur teilweise belegt: Staub zieht danach mit dem Wind. Ablauf und Tempo werden in Stufe 2 geklärt. |
+| 3. Schäden speichern | Textur über die ganze Welt (ein Zugriff, aber 4 m grob und ohne Höhe), Liste im Shader (genau, aber 128 Prüfungen pro Pixel), **Liste plus Raster** | Liste mit 128 Einträgen und ein Raster mit 96 x 96 Zellen, je Zelle bis zu 8 Einträge. Genau, mit Höhe, und heile Gegenden kosten einen Zugriff. |
+| 4. Feuer mit Tiefe | Flipbooks, Raymarching, Farbrampe nach Alter oder nach Tiefe | Vorhandenes Raymarching, aber Farbe nach Tiefe der Fugen und zusätzliches feines Rauschen. |
+| 5. Feuerschein | Unity-Lichter (fallen quadratisch ab, in 250 m unsichtbar), eigene weiche Abnahme im Shader | Beides: Unity-Licht für den Jet, eigener Feuerschein für Boden, Häuser, Bäume. Ohne Schattenwurf, das ist der Preis. |
+| 6. Bäume, Staub | Physik je Baum (zu teuer), Vertex-Shader | Vertex-Shader: Stämme fallen vom Zentrum weg, weiter außen biegen sie sich mit der Druckwelle. Autos kommen in Stufe 2. |
+
+Übernommen wurde nur das Prinzip, kein fremder Code und keine fremden Dateien.
