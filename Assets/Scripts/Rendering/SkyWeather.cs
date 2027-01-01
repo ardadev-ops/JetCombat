@@ -36,6 +36,8 @@ namespace JetWars.Rendering
         [SerializeField] private ReflectionProbe skyProbe;
         [SerializeField] private Texture3D cloudNoise;
         [SerializeField] private Texture2D weatherMap;
+        [Tooltip("Strength of the blue haze of clean air. 1 = Earth; more makes the map look larger.")]
+        [SerializeField, Range(0f, 6f)] private float airScattering = 0.8f;
         [SerializeField] private Vector2 wind = new Vector2(14f, 6f);
         [SerializeField, Min(0.1f)] private float transitionSeconds = 5f;
         [SerializeField] private Preset[] presets =
@@ -44,28 +46,28 @@ namespace JetWars.Rendering
             {
                 Name = "Klar", SunHeight = 27f, Sun = new Color(3.0f, 2.62f, 2.1f), Zenith = new Color(0.085f, 0.21f, 0.50f),
                 Horizon = new Color(0.50f, 0.63f, 0.78f), Glow = new Color(1.0f, 0.72f, 0.42f), CloudShade = new Color(0.30f, 0.37f, 0.48f),
-                Visibility = 15000f, HazeHeight = 1500f, GlowStrength = 1f, Cirrus = 0.75f, Coverage = 0.50f,
+                Visibility = 34000f, HazeHeight = 1500f, GlowStrength = 1f, Cirrus = 0.75f, Coverage = 0.50f,
                 CloudBottom = 1150f, CloudTop = 3300f, CloudDensity = 0.02f, Flare = 0.55f,
             },
             new Preset
             {
                 Name = "Abendrot", SunHeight = 7f, Sun = new Color(3.4f, 1.65f, 0.70f), Zenith = new Color(0.085f, 0.14f, 0.33f),
                 Horizon = new Color(0.74f, 0.47f, 0.34f), Glow = new Color(1.8f, 0.72f, 0.22f), CloudShade = new Color(0.20f, 0.19f, 0.28f),
-                Visibility = 11000f, HazeHeight = 1200f, GlowStrength = 1.2f, Cirrus = 1f, Coverage = 0.52f,
+                Visibility = 21000f, HazeHeight = 1200f, GlowStrength = 1.2f, Cirrus = 1f, Coverage = 0.52f,
                 CloudBottom = 1250f, CloudTop = 3200f, CloudDensity = 0.02f, Flare = 0.7f,
             },
             new Preset
             {
                 Name = "Bedeckt", SunHeight = 35f, Sun = new Color(1.7f, 1.65f, 1.6f), Zenith = new Color(0.24f, 0.31f, 0.41f),
                 Horizon = new Color(0.55f, 0.60f, 0.66f), Glow = new Color(0.5f, 0.45f, 0.4f), CloudShade = new Color(0.22f, 0.26f, 0.32f),
-                Visibility = 9000f, HazeHeight = 1300f, GlowStrength = 0.5f, Cirrus = 0.2f, Coverage = 0.74f,
+                Visibility = 16000f, HazeHeight = 1300f, GlowStrength = 0.5f, Cirrus = 0.2f, Coverage = 0.74f,
                 CloudBottom = 1000f, CloudTop = 2500f, CloudDensity = 0.022f, Flare = 0.1f,
             },
             new Preset
             {
                 Name = "Sturm", SunHeight = 22f, Sun = new Color(0.95f, 0.95f, 1.0f), Zenith = new Color(0.10f, 0.135f, 0.19f),
                 Horizon = new Color(0.26f, 0.30f, 0.35f), Glow = new Color(0.3f, 0.28f, 0.25f), CloudShade = new Color(0.07f, 0.09f, 0.12f),
-                Visibility = 6500f, HazeHeight = 1500f, GlowStrength = 0.4f, Cirrus = 0f, Coverage = 0.86f,
+                Visibility = 10000f, HazeHeight = 1500f, GlowStrength = 0.4f, Cirrus = 0f, Coverage = 0.86f,
                 CloudBottom = 850f, CloudTop = 2900f, CloudDensity = 0.03f, Flare = 0f,
             },
         };
@@ -76,7 +78,8 @@ namespace JetWars.Rendering
         private static readonly int SunDirId = Shader.PropertyToID("_JwSunDir"), SunColorId = Shader.PropertyToID("_JwSunColor"),
             ZenithId = Shader.PropertyToID("_JwZenith"), HorizonId = Shader.PropertyToID("_JwHorizon"), GlowId = Shader.PropertyToID("_JwGlow"),
             CloudShadeId = Shader.PropertyToID("_JwCloudShade"), HazeId = Shader.PropertyToID("_JwHaze"), CloudId = Shader.PropertyToID("_JwCloud"),
-            WindId = Shader.PropertyToID("_JwWind"), NoiseId = Shader.PropertyToID("_JwNoise"), WeatherId = Shader.PropertyToID("_JwWeather");
+            WindId = Shader.PropertyToID("_JwWind"), NoiseId = Shader.PropertyToID("_JwNoise"), WeatherId = Shader.PropertyToID("_JwWeather"),
+            AirId = Shader.PropertyToID("_JwAir");
 
         private Preset _from, _shown;
         private float _blend = 1f;
@@ -155,6 +158,7 @@ namespace JetWars.Rendering
             Shader.SetGlobalVector(HorizonId, p.Horizon);
             Shader.SetGlobalVector(GlowId, p.Glow);
             Shader.SetGlobalVector(CloudShadeId, p.CloudShade);
+            Shader.SetGlobalFloat(AirId, airScattering);
             Shader.SetGlobalVector(HazeId, new Vector4(1f / Mathf.Max(500f, p.Visibility), p.HazeHeight, p.GlowStrength, p.Cirrus));
             Shader.SetGlobalVector(CloudId, new Vector4(p.CloudBottom, p.CloudTop, p.Coverage, p.CloudDensity));
 

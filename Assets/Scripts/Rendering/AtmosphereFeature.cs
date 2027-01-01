@@ -15,8 +15,6 @@ namespace JetWars.Rendering
     public sealed class AtmosphereFeature : ScriptableRendererFeature
     {
         [SerializeField] private Shader shader;
-        [Tooltip("The clouds are rendered at one over this fraction of the screen size.")]
-        [SerializeField, Range(1, 4)] private int downsample = 2;
 
         private Material _material;
         private AtmospherePass _pass;
@@ -34,7 +32,7 @@ namespace JetWars.Rendering
             if (shader == null || !SkyWeather.IsActive) return;
             if (_material == null) _material = CoreUtils.CreateEngineMaterial(shader);
 
-            _pass.Setup(_material, downsample);
+            _pass.Setup(_material, CloudQuality.Current);
             _pass.ConfigureInput(ScriptableRenderPassInput.Depth);
             renderer.EnqueuePass(_pass);
         }
@@ -50,24 +48,25 @@ namespace JetWars.Rendering
             private static readonly int BlitTextureId = Shader.PropertyToID("_BlitTexture");
             private static readonly int BlitScaleBiasId = Shader.PropertyToID("_BlitScaleBias");
             private static readonly int CloudSizeId = Shader.PropertyToID("_JwCloudSize");
+            private static readonly int CloudQualityId = Shader.PropertyToID("_JwCloudQuality");
 
             private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
             private Material _material;
-            private int _downsample;
+            private CloudSettings _quality;
 
             private sealed class PassData
             {
                 public Material Material;
                 public MaterialPropertyBlock Block;
                 public TextureHandle Clouds;
-                public Vector4 Size;
+                public Vector4 Size, Quality;
                 public int Pass;
             }
 
-            public void Setup(Material material, int downsample)
+            public void Setup(Material material, in CloudSettings quality)
             {
                 _material = material;
-                _downsample = Mathf.Max(1, downsample);
+                _quality = quality;
             }
 
             public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -76,8 +75,8 @@ namespace JetWars.Rendering
                 UniversalCameraData camera = frameData.Get<UniversalCameraData>();
                 if (!resources.cameraDepthTexture.IsValid()) return;
 
-                int width = Mathf.Max(1, camera.cameraTargetDescriptor.width / _downsample);
-                int height = Mathf.Max(1, camera.cameraTargetDescriptor.height / _downsample);
+                int width = Mathf.Max(1, camera.cameraTargetDescriptor.width / _quality.Downsample);
+                int height = Mathf.Max(1, camera.cameraTargetDescriptor.height / _quality.Downsample);
                 TextureHandle clouds = renderGraph.CreateTexture(new TextureDesc(width, height)
                 {
                     name = "_JwClouds",
@@ -100,6 +99,7 @@ namespace JetWars.Rendering
                     data.Block = _block;
                     data.Clouds = source;
                     data.Size = size;
+                    data.Quality = _quality.ToShader();
                     data.Pass = pass;
                     if (source.IsValid()) builder.UseTexture(source, AccessFlags.Read);
                     builder.UseTexture(resources.cameraDepthTexture, AccessFlags.Read);
@@ -110,6 +110,7 @@ namespace JetWars.Rendering
                         if (d.Pass == 1) d.Block.SetTexture(BlitTextureId, d.Clouds);
                         d.Block.SetVector(BlitScaleBiasId, new Vector4(1f, 1f, 0f, 0f));
                         d.Block.SetVector(CloudSizeId, d.Size);
+                        d.Block.SetVector(CloudQualityId, d.Quality);
                         context.cmd.DrawProcedural(Matrix4x4.identity, d.Material, d.Pass, MeshTopology.Triangles, 3, 1, d.Block);
                     });
                 }

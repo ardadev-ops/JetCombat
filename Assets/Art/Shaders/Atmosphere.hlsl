@@ -14,6 +14,8 @@ float3 _JwCloudShade;   // light that reaches the underside of clouds
 float4 _JwHaze;         // density per metre, height falloff in metres, strength of the sun glow, cirrus
 float4 _JwCloud;        // bottom, top, coverage 0..1, density
 float4 _JwWind;         // offset in metres (x, z), unused, unused
+float _JwAir;           // strength of the blue scattering of clean air, 1 = Earth
+float4 _JwCloudQuality; // steps, step size factor, farthest distance (m), detail distance (m)
 
 #define JW_PI 3.14159265
 
@@ -38,16 +40,23 @@ float3 JwInscatter(float3 dir)
     return JwSky(normalize(float3(dir.x, max(dir.y, 0.015), dir.z)));
 }
 
-/// Share of light per channel that survives the haze over the distance.
+/// Metres of sea-level air along a ray, for a layer that thins out with height (closed form).
+float JwAirMass(float cameraHeight, float rise, float distance, float falloff)
+{
+    float slope = rise * distance / falloff;
+    float along = abs(slope) > 0.001 ? (1.0 - exp(-clamp(slope, -30.0, 30.0))) / slope : 1.0;
+    return exp(-max(cameraHeight, 0.0) / falloff) * along * distance;
+}
+
+/// Share of light per channel that survives the air over the distance. Two layers, as in nature:
+/// low grey haze from dust and moisture, and clean air up to great heights that scatters blue.
 float3 JwTransmittance(float cameraHeight, float3 dir, float distance)
 {
-    float falloff = _JwHaze.y;
-    float start = exp(-max(cameraHeight, 0.0) / falloff);
-    float slope = dir.y * distance / falloff;
-    float along = abs(slope) > 0.001 ? (1.0 - exp(-slope)) / slope : 1.0;
-    float depth = _JwHaze.x * start * along * max(distance - 250.0, 0.0);
-    // Blue light scatters most, which is what turns distant mountains blue.
-    return exp(-min(depth, 20.0) * float3(0.78, 1.0, 1.38));
+    float far = max(distance - 250.0, 0.0);
+    float haze = _JwHaze.x * JwAirMass(cameraHeight, dir.y, far, _JwHaze.y);
+    float air = JwAirMass(cameraHeight, dir.y, far, 8000.0);
+    float3 depth = haze * float3(0.92, 1.0, 1.10) + air * _JwAir * float3(5.8, 13.5, 33.1) / 1000000.0;
+    return exp(-min(depth, 20.0));
 }
 
 // ------------------------------------------------------------------ clouds
@@ -115,7 +124,7 @@ float JwSunThrough(float3 p)
 /// rgb = light from the clouds, a = share of the background that shines through.
 float4 JwClouds(float3 origin, float3 dir, float sceneDistance, float jitter)
 {
-    const float farthest = 32000.0;
+    float farthest = _JwCloudQuality.z;
     float bottom = _JwCloud.x, top = _JwCloud.y;
     float enter = 0.0, leave = farthest;
     if (abs(dir.y) > 0.0001)
@@ -135,14 +144,16 @@ float4 JwClouds(float3 origin, float3 dir, float sceneDistance, float jitter)
 
     float3 light = float3(0.0, 0.0, 0.0);
     float through = 1.0, weighted = 0.0, weight = 0.0;
-    float t = enter + max(45.0, enter * 0.022) * jitter;
+    float grow = 0.022 * _JwCloudQuality.y, first = 45.0 * _JwCloudQuality.y;
+    float t = enter + max(first, enter * grow) * jitter;
+    int steps = int(_JwCloudQuality.x);
     bool inside = false;
-    for (int i = 0; i < 110; i++)
+    for (int i = 0; i < steps; i++)
     {
         if (t >= leave || through < 0.02) break;
-        float stride = max(45.0, t * 0.022);
+        float stride = max(first, t * grow);
         float3 p = origin + dir * t;
-        float density = JwCloudDensity(p, t < 14000.0);
+        float density = JwCloudDensity(p, t < _JwCloudQuality.w);
         if (density > 0.0)
         {
             if (!inside)
@@ -155,7 +166,7 @@ float4 JwClouds(float3 origin, float3 dir, float sceneDistance, float jitter)
             float extinction = density * _JwCloud.w;
             float passed = exp(-extinction * stride);
             float h = saturate((p.y - bottom) / (top - bottom));
-            float3 sun = _JwSunColor * JwSunThrough(p) * phase * 1.05;
+            float3 sun = _JwSunColor * JwSunThrough(p) * phase * 1.45;
             // Edges facing the viewer scatter less light, which draws out the billows.
             sun *= 1.0 - 0.55 * exp(-density * 6.0);
             float3 ambient = lerp(_JwCloudShade, _JwZenith * 0.5 + _JwHorizon * 0.32, h) * (0.55 + 0.45 * exp(-density * 1.2));
@@ -177,7 +188,7 @@ float4 JwClouds(float3 origin, float3 dir, float sceneDistance, float jitter)
     // Distant clouds sink into the haze like everything else.
     float distance = weighted / weight;
     float3 clear = JwTransmittance(origin.y, dir, distance);
-    clear *= 1.0 - JwRemap(distance, 20000.0, farthest);
+    clear *= 1.0 - JwRemap(distance, farthest * 0.62, farthest);
     light = light * clear + JwInscatter(dir) * (1.0 - clear) * (1.0 - through);
     return float4(light, through);
 }
