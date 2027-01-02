@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using JetWars.Combat;
 using JetWars.Flight;
+using JetWars.Rendering;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -42,6 +43,7 @@ namespace JetWars.UI
         private GUIStyle _boxValueShadow;
         private GUIStyle _headline;
         private GUIStyle _headlineShadow;
+        private readonly HudCanvas _canvas = new HudCanvas();
         private Camera _camera;
         private bool _showHelp = true;
         private float _helpHideAt = -1f;
@@ -58,11 +60,13 @@ namespace JetWars.UI
 
         private void Awake()
         {
+            useGUILayout = false; // everything has a fixed place; saves a second run per frame
             if (health == null) health = FindFirstObjectByType<JetHealth>();
         }
 
         private void OnDestroy()
         {
+            _canvas.Dispose();
             if (_white != null) Destroy(_white);
             if (_vignette != null) Destroy(_vignette);
             if (_disc != null) Destroy(_disc);
@@ -184,8 +188,9 @@ namespace JetWars.UI
 
         private void OnGUI()
         {
-            if (flight == null) return;
+            if (flight == null || Event.current.type != EventType.Repaint) return;
             EnsureStyles();
+            _canvas.Begin();
 
             float scale = Mathf.Max(0.5f, Screen.height / 1080f);
             float w = Screen.width / scale;
@@ -218,10 +223,12 @@ namespace JetWars.UI
                 DrawBombSight(scale);
                 DrawWarnings(cx, cy);
             }
+            _canvas.Flush(); // the panels below cover markers in the world
             DrawStatusPanel(h);
             DrawRadar(w, h);
             DrawHelp(w, h);
             DrawCornerInfo(w);
+            _canvas.Flush();
 
             GUI.matrix = previousMatrix;
             GUI.color = previousColor;
@@ -235,8 +242,9 @@ namespace JetWars.UI
             float level = Mathf.Clamp01(flight.GBlackout);
             if (level <= 0.001f) return;
 
-            DrawRect(new Rect(0f, 0f, w, h), new Color(0f, 0.01f, 0.02f, level * 0.22f));
             Color old = GUI.color;
+            GUI.color = new Color(0f, 0.01f, 0.02f, level * 0.22f);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), _white, ScaleMode.StretchToFill);
             GUI.color = new Color(0f, 0.01f, 0.03f, level * 0.95f);
             GUI.DrawTexture(new Rect(0f, 0f, w, h), _vignette, ScaleMode.StretchToFill);
             GUI.color = old;
@@ -306,7 +314,7 @@ namespace JetWars.UI
                 {
                     Color old = GUI.color;
                     GUI.color = new Color(1f, 1f, 1f, alpha * 2f);
-                    GUI.Label(new Rect(right.x + 6f, right.y - 13f, 60f, 26f), pitch.ToString(), _tick);
+                    _canvas.Text(new Rect(right.x + 6f, right.y - 13f, 60f, 26f), pitch.ToString(), _tick);
                     GUI.color = old;
                 }
             }
@@ -415,7 +423,7 @@ namespace JetWars.UI
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 Rect label = new Rect(x - 40f, y - 4f, 80f, 26f);
                 if (degrees % 45 == 0) Text(label, Compass[degrees / 45], _medium, _mediumShadow);
-                else GUI.Label(new Rect(x - 14f, y - 4f, 60f, 26f), degrees.ToString("000"), _tick);
+                else _canvas.Text(new Rect(x - 14f, y - 4f, 60f, 26f), degrees.ToString("000"), _tick);
                 GUI.color = old;
             }
 
@@ -811,7 +819,7 @@ namespace JetWars.UI
                 return;
             }
 
-            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F4 Wolken  ·  F5 Unschärfe  ·  F6 Spiegelung  ·  F1 Hilfe";
+            const string line1 = "W/S Nase runter / hoch  ·  A/D halten = kurven  ·  C = Manuell/Assist  ·  Shift AB  ·  X Luftbremse  ·  R Reset  ·  F3 Wetter  ·  F4 Wolken  ·  F5 Unschärfe  ·  F6 Spiegelung  ·  F7 Auflösung  ·  F1 Hilfe";
             const string line2 = "Q/E = Rolle links / rechts  ·  Gegenrichtung oder erneut drücken = Rolle abbrechen  ·  LMB Feuer  ·  Leertaste Rakete  ·  B Atombombe  ·  RMB Zielen  ·  I Pitch umkehren";
             const string line3 = "Gamepad: LS Nicken/Banken  ·  D-Pad ←/→ Rolle & Abbruch  ·  LT Zielen, RT Feuer, A Rakete, Y Atombombe  ·  RB AB, B Bremse, LB Modus  ·  Start Reset";
 
@@ -829,10 +837,10 @@ namespace JetWars.UI
 
         private float _fps;
 
-        /// <summary>Smoothed frame rate.</summary>
+        /// <summary>Smoothed frame rate and the resolution it was reached with.</summary>
         private void DrawFps(float w)
         {
-            string text = "FPS " + Mathf.RoundToInt(_fps);
+            string text = "FPS " + Mathf.RoundToInt(_fps) + "  ·  " + ResolutionOption.ShownPercent + " %";
             Text(new Rect(w - 330f, 2f, 294f, 30f), text, _medium, _mediumShadow);
         }
 
@@ -860,16 +868,13 @@ namespace JetWars.UI
 
         private void DrawRect(Rect rect, Color color)
         {
-            Color old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, _white, ScaleMode.StretchToFill);
-            GUI.color = old;
+            _canvas.Shape(rect, color, _white);
         }
 
-        private static void Text(Rect rect, string text, GUIStyle style, GUIStyle shadow)
+        private void Text(Rect rect, string text, GUIStyle style, GUIStyle shadow)
         {
-            GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, shadow);
-            GUI.Label(rect, text, style);
+            _canvas.Text(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, shadow);
+            _canvas.Text(rect, text, style);
         }
     }
 }

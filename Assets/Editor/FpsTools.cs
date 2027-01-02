@@ -12,7 +12,7 @@ namespace JetWars.EditorTools
     {
         private const string Title = "JetWars", Pending = "JetWars.FpsTestPending", FlightScene = "Assets/Scenes/FlightPrototype.unity";
 
-        [MenuItem("JetWars/FPS-Bremse suchen (etwa 50 Sekunden)")]
+        [MenuItem("JetWars/FPS-Bremse suchen (etwa 60 Sekunden)")]
         private static void Find()
         {
             if (!Ready()) return;

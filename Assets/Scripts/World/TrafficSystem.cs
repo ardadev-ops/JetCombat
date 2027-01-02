@@ -34,6 +34,17 @@ namespace JetWars.World
         [SerializeField] private Mesh wakeMesh;
         [SerializeField] private Material wakeMaterial;
 
+        /// <summary>Beyond this a car is a few pixels high and too small for contact shadows (SSAO).</summary>
+        private const float TinyBeyond = 600f;
+        /// <summary>The camera may still turn after this script has run, so the edge of the picture is wider by this share of the distance.</summary>
+        private const float TurnMargin = 0.07f;
+
+        /// <summary>False = every car of a lane in view is drawn in every pass, as before. For comparing.</summary>
+        public static bool Lean { get; set; } = true;
+
+        private Material _tiny;
+        private float[] _radius;
+        // For every mesh one batch, and after all of them one more for its tiny, distant cars.
         private Matrix4x4[][] _batches;
         private int[] _counts;
         private Bounds[] _bounds;
@@ -49,6 +60,17 @@ namespace JetWars.World
         }
 #endif
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticState()
+        {
+            Lean = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (_tiny != null) Destroy(_tiny);
+        }
+
         private void Start()
         {
             if (meshes == null || material == null || lanes == null)
@@ -56,9 +78,15 @@ namespace JetWars.World
                 enabled = false;
                 return;
             }
-            _batches = new Matrix4x4[meshes.Length][];
-            _counts = new int[meshes.Length];
-            for (int i = 0; i < meshes.Length; i++) _batches[i] = new Matrix4x4[BatchSize];
+            _batches = new Matrix4x4[meshes.Length * 2][];
+            _counts = new int[meshes.Length * 2];
+            for (int i = 0; i < _batches.Length; i++) _batches[i] = new Matrix4x4[BatchSize];
+            _radius = new float[meshes.Length];
+            for (int i = 0; i < meshes.Length; i++) _radius[i] = meshes[i].bounds.center.magnitude + meshes[i].bounds.extents.magnitude;
+            // The same paint without the extra pass for depth and normals: cars far away are drawn once instead of twice.
+            _tiny = new Material(material) { name = material.name + "_Tiny" };
+            _tiny.SetShaderPassEnabled("DepthNormals", false);
+            _tiny.SetShaderPassEnabled("DepthOnly", false);
             _bounds = new Bounds[lanes.Length];
             for (int i = 0; i < lanes.Length; i++)
             {
@@ -90,7 +118,7 @@ namespace JetWars.World
                 if (_bounds[i].SqrDistance(eye) > range * range || !GeometryUtility.TestPlanesAABB(_planes, _bounds[i])) continue;
                 AddLane(ref lanes[i], i, eye, range * range);
             }
-            for (int i = 0; i < meshes.Length; i++) Flush(i);
+            for (int i = 0; i < _batches.Length; i++) Flush(i);
         }
 
         private void AddLane(ref Lane lane, int seed, Vector3 eye, float range)
@@ -107,23 +135,35 @@ namespace JetWars.World
                 int segment = Mathf.Min(lane.points.Length - 2, (int)(distance / lane.step));
                 Vector3 a = lane.points[segment], b = lane.points[segment + 1];
                 Vector3 position = Vector3.LerpUnclamped(a, b, distance / lane.step - segment);
-                if ((position - eye).sqrMagnitude > range) continue;
+                float away = (position - eye).sqrMagnitude;
+                if (away > range) continue;
+                int mesh = lane.firstMesh + (int)((hash >> 16) % (uint)lane.meshCount);
+                if (Lean && !InPicture(position, _radius[mesh] + Mathf.Sqrt(away) * TurnMargin)) continue;
 
                 // Grow and shrink at the ends of the lane instead of popping.
                 float scale = Mathf.Clamp01(Mathf.Min(distance, length - distance) / 12f);
                 if (scale < 0.05f) continue;
-                int mesh = lane.firstMesh + (int)((hash >> 16) % (uint)lane.meshCount);
+                if (Lean && mesh < firstBoat && away > TinyBeyond * TinyBeyond) mesh += meshes.Length;
                 _batches[mesh][_counts[mesh]++] = Matrix4x4.TRS(position, Quaternion.LookRotation(b - a), new Vector3(scale, scale, scale));
                 if (_counts[mesh] == BatchSize) Flush(mesh);
             }
+        }
+
+        private bool InPicture(Vector3 position, float radius)
+        {
+            // Left, right, bottom, top. The lane as a whole was checked against all six.
+            for (int i = 0; i < 4; i++) if (_planes[i].GetDistanceToPoint(position) < -radius) return false;
+            return true;
         }
 
         private void Flush(int mesh)
         {
             if (_counts[mesh] > 0)
             {
-                Graphics.RenderMeshInstanced(_render, meshes[mesh], 0, _batches[mesh], _counts[mesh]);
-                if (mesh >= firstBoat && wakeMesh != null && wakeMaterial != null)
+                bool tiny = mesh >= meshes.Length;
+                _render.material = tiny ? _tiny : material;
+                Graphics.RenderMeshInstanced(_render, meshes[tiny ? mesh - meshes.Length : mesh], 0, _batches[mesh], _counts[mesh]);
+                if (!tiny && mesh >= firstBoat && wakeMesh != null && wakeMaterial != null)
                 {
                     // The wake is one metre long and wide; stretch it to the size of the boat.
                     Vector3 size = meshes[mesh].bounds.size;

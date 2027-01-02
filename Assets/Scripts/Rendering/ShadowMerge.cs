@@ -49,7 +49,7 @@ namespace JetWars.Rendering
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Begin()
         {
-            new GameObject("ShadowMerge") { hideFlags = HideFlags.DontSave }.AddComponent<ShadowMerge>();
+            new GameObject("ShadowMerge").AddComponent<ShadowMerge>();
         }
 
         private void OnEnable()
@@ -126,7 +126,7 @@ namespace JetWars.Rendering
             Mesh merged = Build(mesh, tree != null);
             _meshes.Add(merged);
 
-            GameObject go = new GameObject(block.name + "_Shadow") { hideFlags = HideFlags.DontSave, layer = block.gameObject.layer };
+            GameObject go = new GameObject(block.name + "_Shadow") { layer = block.gameObject.layer };
             go.transform.SetParent(block.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = merged;
             MeshRenderer standIn = go.AddComponent<MeshRenderer>();
@@ -160,7 +160,7 @@ namespace JetWars.Rendering
             Renumber(_walls, withUvs);
             Renumber(_trees, withUvs);
 
-            Mesh merged = new Mesh { name = source.name + "_Shadow", hideFlags = HideFlags.DontSave };
+            Mesh merged = new Mesh { name = source.name + "_Shadow" };
             merged.indexFormat = _newPoints.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             merged.SetVertices(_newPoints);
             merged.SetNormals(_newNormals);

@@ -16,7 +16,6 @@ namespace JetWars.World
     {
         [SerializeField] private float targetFps = 200f;
         [SerializeField, Range(0.35f, 1f)] private float minScale = 0.45f;
-        [SerializeField, Range(0.45f, 1f)] private float maxScale = 0.75f;
 
         private const float LogInterval = 20f;
         private const float WindowSeconds = 0.75f;
@@ -26,6 +25,7 @@ namespace JetWars.World
         private readonly FrameTiming[] _timing = new FrameTiming[1];
         private PipelineSwitches _switches;
         private QualityLadder _ladder;
+        private float _ceiling; // the player's choice (F7)
         private int _count;
         private float _logTime;
         private float _stepTime;
@@ -49,7 +49,8 @@ namespace JetWars.World
         private void OnEnable()
         {
             _switches = new PipelineSwitches();
-            _ladder = new QualityLadder(_switches.OriginalScale);
+            _ceiling = ResolutionOption.Chosen;
+            _ladder = new QualityLadder(_ceiling);
             _startTime = Time.unscaledTime;
             _started = false;
             _hitchesLogged = 0;
@@ -106,8 +107,13 @@ namespace JetWars.World
             if (!Application.isEditor && _stepTime >= WindowSeconds)
             {
                 float ms = _stepTime * 1000f / _stepFrames;
+                if (!Mathf.Approximately(_ceiling, ResolutionOption.Chosen))
+                {
+                    _ceiling = ResolutionOption.Chosen;
+                    _ladder = new QualityLadder(_ceiling);
+                }
                 QualityDecision decision = _ladder.Decide(ms, _timings > 0 ? _gpuMs / _timings : 0f, 1000f / targetFps,
-                    minScale, maxScale, GraphicsOptions.CloudCeiling, GraphicsOptions.MotionBlurAllowed);
+                    minScale, _ceiling, GraphicsOptions.CloudCeiling, GraphicsOptions.MotionBlurAllowed);
                 Apply(decision);
                 _stepTime = 0f;
                 _stepFrames = 0;
